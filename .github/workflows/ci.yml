@@ -4,12 +4,17 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-24.04  # Relate's Linux build needs glibc 2.39
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]  # Relate's Linux build needs glibc 2.39
+        python: ["3.11", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt
-      - run: python -m eidetic reset
       - run: python -m unittest -v
+      - run: python -m eidetic check "Priya Nair" "Payment Approver"

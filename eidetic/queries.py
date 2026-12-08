@@ -37,3 +37,33 @@ RETURN [n IN nodes(path) | coalesce(n.name, n.id)] AS route, toString(h.expires)
 ORDER BY permanent DESC, size(route)
 LIMIT 1
 """
+
+# Past decisions on the same risk, closest first, with their citation links.
+Q4_PRECEDENTS = """
+MATCH (requester:Person {id: $person})
+MATCH (d:Decision)-[:ON]->(q:Request)-[:TRIGGERS]->(:Risk {id: $risk})
+WHERE d.decided_at <= date($asOf)
+MATCH (q)-[:BY]->(p:Person), (q)-[:FOR]->(r:Role)
+OPTIONAL MATCH (d)-[:DECIDED_BY]->(a:Person)
+OPTIONAL MATCH (citing:Decision)-[:CITES]->(d) WHERE citing.decided_at <= date($asOf)
+OPTIONAL MATCH (d)-[:CITES]->(cited:Decision)
+WITH d, p, r, a, count(DISTINCT citing) AS times_cited, collect(DISTINCT cited.id) AS cites,
+  CASE WHEN p = requester OR EXISTS { (requester)-[:MEMBER_OF]->(:Team)<-[:MEMBER_OF]-(p) } THEN 1 ELSE 0 END AS same_team,
+  CASE WHEN r.id = $role THEN 1 ELSE 0 END AS same_role,
+  CASE WHEN p.dept IS NOT NULL AND p.dept = $dept THEN 1 ELSE 0 END AS same_dept
+RETURN d.id AS decision, d.outcome AS outcome, d.reason AS reason, d.conditions AS conditions,
+  toString(d.decided_at) AS decided_at, toString(d.expires) AS expires,
+  p.name AS person, r.name AS role, a.name AS approver,
+  same_role, same_team, same_dept, times_cited, cites,
+  coalesce(d.outcome = 'approved' AND d.expires >= date($asOf), false) AS still_active
+ORDER BY same_role DESC, same_team DESC, same_dept DESC, times_cited DESC, decided_at DESC, decision DESC
+LIMIT 5
+"""
+
+Q5_OWNER = "MATCH (:Role {id: $role})-[:OWNED_BY]->(o:Person) RETURN o.id AS id, o.name AS name"
+
+Q6_PERSON = ("MATCH (n:Person) WHERE n.id = $text OR toLower(n.name) = toLower($text) "
+             "RETURN n.id AS id, n.name AS name, n.dept AS dept")
+Q6_ROLE = ("MATCH (n:Role) WHERE n.id = $text OR toLower(n.name) = toLower($text) "
+           "RETURN n.id AS id, n.name AS name")
+ALL_NAMES = {"person": "MATCH (n:Person) RETURN n.name AS name", "role": "MATCH (n:Role) RETURN n.name AS name"}

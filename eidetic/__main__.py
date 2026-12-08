@@ -1,17 +1,46 @@
 import argparse
+import json
+import sys
+from datetime import date
+from pathlib import Path
 
 from . import db
 from .build import build, reset
+from .check import BadInput, check, render
+from .decide import decide
 from .generate import generate
 
 
-def main():
+def iso_date(text):
+    return date.fromisoformat(text).isoformat()
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m eidetic")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("generate", help="write the invented company to data/csv")
     commands.add_parser("build", help="load data/csv into data/seed").add_argument("--force", action="store_true")
     commands.add_parser("reset", help="make data/work a fresh copy of the seed data")
-    args = parser.parse_args()
+    ask = commands.add_parser("check", help="what would this role combine with, and what was decided before?")
+    ask.add_argument("person", help="name or id")
+    ask.add_argument("role", help="name or id")
+    ask.add_argument("--as-of", type=iso_date, default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
+    ask.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    ask.add_argument("--json", action="store_true")
+    ask.add_argument("--fail-on-risk", action="store_true", help="exit 1 if a risk is found")
+    save = commands.add_parser("decide", help="save a person's decision on a request")
+    save.add_argument("person", help="name or id")
+    save.add_argument("role", help="name or id")
+    save.add_argument("--outcome", required=True, choices=["approved", "denied"])
+    save.add_argument("--reason", required=True)
+    save.add_argument("--approver", required=True, help="name or id of the person deciding")
+    save.add_argument("--expires", type=iso_date, help="YYYY-MM-DD, required to approve")
+    save.add_argument("--conditions", help="required to approve a risky request")
+    save.add_argument("--cites", default="", help="past decisions relied on, e.g. DEC-0002,DEC-0003")
+    save.add_argument("--note")
+    save.add_argument("--as-of", type=iso_date, default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
+    save.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    args = parser.parse_args(argv)
 
     if args.command == "generate":
         data = generate()
@@ -23,9 +52,44 @@ def main():
             print(f"  {row['label']:<11}{row['n']}")
         conn.close()
         print(f"Built {db.SEED}")
-    else:
+    elif args.command == "reset":
         print(f"{db.WORK}: {reset()}")
+    else:
+        store = args.store or db.WORK
+        if not args.store and not store.exists():
+            reset()
+        if not store.exists():
+            print(f"No graph at {store}", file=sys.stderr)
+            return 2
+        # before connecting: even opening the committed store for writing would change its files
+        if args.command == "decide" and db.SEED.exists() and store.samefile(db.SEED):
+            print("data/seed is the committed copy; save decisions to data/work (leave --store out).",
+                  file=sys.stderr)
+            return 2
+        conn = db.connect(store, read_only=args.command == "check")
+        try:
+            if args.command == "check":
+                result = check(conn, args.person, args.role, args.as_of)
+            else:
+                result = decide(conn, args.person, args.role, outcome=args.outcome, reason=args.reason,
+                                approver_text=args.approver, as_of=args.as_of, expires=args.expires,
+                                conditions=args.conditions, cites=args.cites.split(","), note=args.note)
+        except BadInput as error:
+            print(error, file=sys.stderr)
+            return 2
+        finally:
+            conn.close()
+        if args.command == "decide":
+            until = f" until {result['expires']}" if result["expires"] else ""
+            print(f"Saved {result['decision']} ({result['request']}): {result['person']['name']}, "
+                  f"{result['role']['name']}: {result['outcome']}{until} by {result['approver']['name']}")
+            print(f"Risks recorded: {', '.join(result['risks']) or 'none'}"
+                  f"    Cites: {', '.join(result['cites']) or 'none'}")
+            return 0
+        print(json.dumps(result, indent=2) if args.json else render(result))
+        return 1 if args.fail_on_risk and result["risks"] else 0
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
