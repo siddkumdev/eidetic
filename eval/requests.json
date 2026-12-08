@@ -1,0 +1,254 @@
+[
+  {
+    "case": "E01",
+    "kind": "direct",
+    "person_id": "P-0261",
+    "person": "Arjun Mehta",
+    "role_id": "ROLE-VENDOR-ADMIN",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-01": 1
+    }
+  },
+  {
+    "case": "E02",
+    "kind": "direct",
+    "person_id": "P-0013",
+    "person": "Bea Santos",
+    "role_id": "ROLE-CONTROLLER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-04": 1
+    }
+  },
+  {
+    "case": "E03",
+    "kind": "direct",
+    "person_id": "P-0114",
+    "person": "Chidi Eze",
+    "role_id": "ROLE-PAYROLL-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-05": 1
+    }
+  },
+  {
+    "case": "E04",
+    "kind": "direct",
+    "person_id": "P-0198",
+    "person": "Dmitri Volkov",
+    "role_id": "ROLE-IT-ADMIN",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-06": 1
+    }
+  },
+  {
+    "case": "E05",
+    "kind": "boundary",
+    "person_id": "P-0130",
+    "person": "Elif Kaya",
+    "role_id": "ROLE-BUYER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-02": 1
+    }
+  },
+  {
+    "case": "E06",
+    "kind": "inherited",
+    "person_id": "P-0219",
+    "person": "Priya Nair",
+    "role_id": "ROLE-PAY-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-01": 1
+    }
+  },
+  {
+    "case": "E07",
+    "kind": "inherited",
+    "person_id": "P-0134",
+    "person": "Farid Haddad",
+    "role_id": "ROLE-CONTROLLER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-04": 1
+    }
+  },
+  {
+    "case": "E08",
+    "kind": "inherited",
+    "person_id": "P-0227",
+    "person": "Grace Liu",
+    "role_id": "ROLE-INVOICE-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-03": 1
+    }
+  },
+  {
+    "case": "E09",
+    "kind": "inherited",
+    "person_id": "P-0250",
+    "person": "Hugo Marin",
+    "role_id": "ROLE-PO-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-02": 1
+    }
+  },
+  {
+    "case": "E10",
+    "kind": "neutral-name",
+    "person_id": "P-0126",
+    "person": "Ines Duarte",
+    "role_id": "ROLE-PAY-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-01": 1
+    }
+  },
+  {
+    "case": "E11",
+    "kind": "neutral-name",
+    "person_id": "P-0209",
+    "person": "Jonas Weber",
+    "role_id": "ROLE-GOODS-RECEIVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-03": 1
+    }
+  },
+  {
+    "case": "E12",
+    "kind": "expired",
+    "person_id": "P-0175",
+    "person": "Kavya Rao",
+    "role_id": "ROLE-PAY-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {}
+  },
+  {
+    "case": "E13",
+    "kind": "expired",
+    "person_id": "P-0112",
+    "person": "Liam Byrne",
+    "role_id": "ROLE-CONTROLLER",
+    "as_of": "2026-12-10",
+    "expected_risks": {}
+  },
+  {
+    "case": "E14",
+    "kind": "expired",
+    "person_id": "P-0211",
+    "person": "Mina Sato",
+    "role_id": "ROLE-PAYROLL-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {}
+  },
+  {
+    "case": "E15",
+    "kind": "two-route",
+    "person_id": "P-0062",
+    "person": "Nikhil Das",
+    "role_id": "ROLE-PAY-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-01": 2
+    }
+  },
+  {
+    "case": "E16",
+    "kind": "two-route",
+    "person_id": "P-0085",
+    "person": "Olga Petrov",
+    "role_id": "ROLE-CONTROLLER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-04": 2
+    }
+  },
+  {
+    "case": "E17",
+    "kind": "mixed-expiry",
+    "person_id": "P-0133",
+    "person": "Pedro Alves",
+    "role_id": "ROLE-PO-APPROVER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-02": 1
+    }
+  },
+  {
+    "case": "E18",
+    "kind": "toxic-role",
+    "person_id": "P-0064",
+    "person": "Quinn Parker",
+    "role_id": "ROLE-AP-SUPERUSER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-01": 0
+    }
+  },
+  {
+    "case": "E19",
+    "kind": "toxic-role",
+    "person_id": "P-0262",
+    "person": "Rhea Kapoor",
+    "role_id": "ROLE-AP-SUPERUSER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-01": 0
+    }
+  },
+  {
+    "case": "E20",
+    "kind": "from-decision",
+    "person_id": "P-0150",
+    "person": "Sven Aalto",
+    "role_id": "ROLE-IT-ADMIN",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-06": 1
+    }
+  },
+  {
+    "case": "E21",
+    "kind": "from-decision",
+    "person_id": "P-0281",
+    "person": "Tara Nguyen",
+    "role_id": "ROLE-BUYER",
+    "as_of": "2026-12-10",
+    "expected_risks": {
+      "RISK-02": 1
+    }
+  },
+  {
+    "case": "E22",
+    "kind": "clean",
+    "person_id": "P-0072",
+    "person": "Umar Sheikh",
+    "role_id": "ROLE-SALES-REP",
+    "as_of": "2026-12-10",
+    "expected_risks": {}
+  },
+  {
+    "case": "E23",
+    "kind": "clean",
+    "person_id": "P-0147",
+    "person": "Vera Novak",
+    "role_id": "ROLE-SALES-MANAGER",
+    "as_of": "2026-12-10",
+    "expected_risks": {}
+  },
+  {
+    "case": "E24",
+    "kind": "clean",
+    "person_id": "P-0203",
+    "person": "Wen Zhao",
+    "role_id": "ROLE-CONTROLLER",
+    "as_of": "2026-12-10",
+    "expected_risks": {}
+  }
+]

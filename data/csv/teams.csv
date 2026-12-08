@@ -1,0 +1,41 @@
+id,name,level,parent_id
+T-001,Harbourline Supplies,0,
+T-002,Finance,1,T-001
+T-003,Accounts Payable,2,T-002
+T-004,AP Processing,3,T-003
+T-005,Supplier Relations,3,T-003
+T-006,Project Meridian,3,T-003
+T-007,General Accounting,2,T-002
+T-008,Ledger,3,T-007
+T-009,Reporting,3,T-007
+T-010,Month End,3,T-007
+T-011,Treasury,2,T-002
+T-012,Cash Desk,3,T-011
+T-013,Banking,3,T-011
+T-014,Operations,1,T-001
+T-015,Procurement,2,T-014
+T-016,Buying,3,T-015
+T-017,Contracts,3,T-015
+T-018,Team Kestrel,3,T-015
+T-019,Warehouse,2,T-014
+T-020,Inbound,3,T-019
+T-021,Outbound,3,T-019
+T-022,Stock Control,3,T-019
+T-023,Logistics,2,T-014
+T-024,Transport,3,T-023
+T-025,Dispatch,3,T-023
+T-026,Commercial,1,T-001
+T-027,Sales,2,T-026
+T-028,North Sales,3,T-027
+T-029,South Sales,3,T-027
+T-030,Key Accounts,3,T-027
+T-031,Customer Service,2,T-026
+T-032,Support,3,T-031
+T-033,Returns,3,T-031
+T-034,Corporate,1,T-001
+T-035,People,2,T-034
+T-036,Recruitment,3,T-035
+T-037,Payroll Office,3,T-035
+T-038,IT,2,T-034
+T-039,Service Desk,3,T-038
+T-040,Infrastructure,3,T-038

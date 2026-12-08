@@ -1,0 +1,23 @@
+id,name,system
+create_supplier,create supplier,ERP
+approve_payment,approve payment,ERP
+create_po,create po,ERP
+approve_po,approve po,ERP
+receive_goods,receive goods,ERP
+approve_invoice,approve invoice,ERP
+post_journal,post journal,ERP
+approve_journal,approve journal,ERP
+edit_payroll,edit payroll,Payroll
+approve_payroll,approve payroll,Payroll
+manage_user_access,manage user access,IT
+release_bank_payment,release bank payment,Bank
+view_reports,view reports,ERP
+view_ledger,view ledger,ERP
+enter_invoice,enter invoice,ERP
+view_payroll,view payroll,Payroll
+manage_inventory,manage inventory,ERP
+edit_customer,edit customer,CRM
+create_sales_order,create sales order,CRM
+approve_discount,approve discount,CRM
+reset_passwords,reset passwords,IT
+view_directory,view directory,IT
