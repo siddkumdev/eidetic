@@ -1,8 +1,8 @@
-# AccessRecall
+# Eidetic
 
 Before you grant access, see what it combines with and what you decided last time.
 
-AccessRecall is being built for the Relate by Neo4j Hackathon (December 2026). It uses
+Eidetic is being built for the Relate by Neo4j Hackathon (December 2026). It uses
 [Relate](https://github.com/relatedb/relate), an embedded graph database, to find risky permission
 combinations that a new role would create, including ones inherited through nested teams.
 
@@ -15,12 +15,12 @@ Needs Python 3.11 or newer. No API key.
 
 ```
 pip install -r requirements.txt
-python -m accessrecall reset
+python -m eidetic reset
 python -m unittest
 ```
 
 `reset` copies the committed graph in `data/seed` to a working copy in `data/work`.
-`python -m accessrecall generate` and `python -m accessrecall build --force` recreate the data and the graph.
+`python -m eidetic generate` and `python -m eidetic build --force` recreate the data and the graph.
 
 ## What is in the graph
 

@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from accessrecall import db, queries
-from accessrecall.build import build
-from accessrecall.generate import AS_OF, build_rows, holdings, role_permissions, solve
+from eidetic import db, queries
+from eidetic.build import build
+from eidetic.generate import AS_OF, build_rows, holdings, role_permissions, solve
 
 
 class Check(unittest.TestCase):

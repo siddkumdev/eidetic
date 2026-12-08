@@ -13,7 +13,7 @@ def read(csv_dir):
         with open(path, newline="", encoding="utf-8") as handle:
             tables[path.stem] = [{k: (v or None) for k, v in row.items()} for row in csv.DictReader(handle)]
     if not tables:
-        raise SystemExit(f"No CSV files in {csv_dir}. Run: python -m accessrecall generate")
+        raise SystemExit(f"No CSV files in {csv_dir}. Run: python -m eidetic generate")
     return tables
 
 
@@ -84,7 +84,7 @@ def reset(work=db.WORK, seed=db.SEED, csv_dir=db.CSV_DIR):
     """Fresh working copy. An existing one is reloaded in place: deleting it breaks a running MCP server."""
     if not work.exists():
         if not seed.exists():
-            raise SystemExit(f"No seed store at {seed}. Run: python -m accessrecall build")
+            raise SystemExit(f"No seed store at {seed}. Run: python -m eidetic build")
         shutil.copytree(seed, work)
         return "copied from seed"
     tables = read(csv_dir)

@@ -6,7 +6,7 @@ from .generate import generate
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="python -m accessrecall")
+    parser = argparse.ArgumentParser(prog="python -m eidetic")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("generate", help="write the invented company to data/csv")
     commands.add_parser("build", help="load data/csv into data/seed").add_argument("--force", action="store_true")

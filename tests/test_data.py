@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from accessrecall import db
-from accessrecall.build import build, reset
-from accessrecall.generate import build_rows, check_truth, generate
+from eidetic import db
+from eidetic.build import build, reset
+from eidetic.generate import build_rows, check_truth, generate
 
 
 def hashes(folder):
