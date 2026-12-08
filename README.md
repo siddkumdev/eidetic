@@ -6,8 +6,8 @@ Eidetic is being built for the Relate by Neo4j Hackathon (December 2026). It use
 [Relate](https://github.com/relatedb/relate), an embedded graph database, to find risky permission
 combinations that a new role would create, including ones inherited through nested teams.
 
-**Status: work in progress.** `check` and `decide` work. The Claude Code integration is not
-written yet.
+**Status: work in progress.** `check`, `decide` and the Claude Code integration work. The measured
+comparison and the user interface are not written yet.
 
 ## Try it
 
@@ -58,6 +58,34 @@ The second `check` lists the new decision. `python -m eidetic reset` removes it 
 **Limits:** there is no login, so the approver's name is not verified. A request that raises no risk
 is saved, but later checks list past decisions only under a risk. Each check shows at most five
 past decisions per risk, closest first.
+
+## Use it with Claude Code
+
+Ask in plain English; Claude runs the check, asks for your decision and saves it.
+
+1. Install the `relate` program from [relatedb.ai](https://relatedb.ai). `pip` does not include it.
+2. In the project folder, with the Python environment that has the requirements active:
+   ```
+   python -m eidetic reset
+   claude
+   ```
+3. Approve the `relate` MCP server when Claude Code asks.
+4. Ask, for example, "Should Priya Nair get Payment Approver?" and then "Could anyone else in
+   that team take the role without the same risk?"
+
+`.claude/skills/eidetic/SKILL.md` tells Claude how to run `check` and `decide`. `.mcp.json` starts
+Relate's MCP server on `data/work`, read-only and live, so Claude can explore the graph and sees
+new decisions without a restart. Run `reset` first: the server does not start without that folder.
+Claude writes only through `decide`. "Never choose the outcome" is an instruction to Claude, not
+something the code can enforce.
+
+**Claude Desktop** can explore the graph (without the skill). Run `reset`, then add this to its
+configuration with your own absolute path (on Windows, write each `\` as `\`):
+
+```json
+{ "mcpServers": { "eidetic": { "command": "relate",
+  "args": ["serve", "--database", "/absolute/path/to/eidetic/data/work", "--mcp", "stdio", "--read-only=live"] } } }
+```
 
 ## How it uses Relate
 
