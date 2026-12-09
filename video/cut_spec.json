@@ -1,0 +1,241 @@
+{
+ "_about": "The storyboard (SCRIPT.md). at = event anchor from run/events.txt, off = seconds from it, len = seconds on screen, minLen = footage to cut when a shot needs more than it shows.",
+ "_fps": 30,
+ "hook": [
+  {
+   "at": "route",
+   "off": -0.3,
+   "len": 7,
+   "caption": {
+    "kicker": "Access request",
+    "line": "Priya asks to approve payments. Looks routine.",
+    "accent": "routine",
+    "hold": 5.5
+   },
+   "focus": [
+    60,
+    52
+   ],
+   "zoom": [
+    1.0,
+    1.28
+   ]
+  }
+ ],
+ "titlePlate": [
+  {
+   "at": "route",
+   "off": 5,
+   "len": 0,
+   "minLen": 6,
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.0
+   ]
+  }
+ ],
+ "main": [
+  {
+   "at": "hover",
+   "off": -0.2,
+   "len": 6,
+   "caption": {
+    "kicker": "The hidden half",
+    "line": "She can already create suppliers, through her team's parent team.",
+    "accent": "parent"
+   },
+   "focus": [
+    60,
+    56
+   ],
+   "zoom": [
+    1.22,
+    1.32
+   ]
+  },
+  {
+   "at": "replay",
+   "off": -0.4,
+   "len": 7.5,
+   "caption": {
+    "kicker": "Relate",
+    "line": "One Cypher query walks the team tree to find it.",
+    "accent": "Cypher",
+    "hold": 6
+   },
+   "focus": [
+    58,
+    62
+   ],
+   "zoom": [
+    1.08,
+    1.16
+   ]
+  },
+  {
+   "at": "fixes",
+   "off": 0.2,
+   "len": 8,
+   "caption": {
+    "kicker": "The fixes",
+    "line": "Every way to remove it, and who else each one hits.",
+    "accent": "who",
+    "hold": 6.5
+   },
+   "focus": [
+    62,
+    52
+   ],
+   "zoom": [
+    1.1,
+    1.2
+   ]
+  },
+  {
+   "at": "ledger",
+   "off": -0.6,
+   "len": 4.5,
+   "caption": {
+    "kicker": "Memory",
+    "line": "What was decided last time, by whom, and why.",
+    "accent": "why",
+    "hold": 3.6
+   },
+   "focus": [
+    62,
+    72
+   ],
+   "zoom": [
+    1.18,
+    1.28
+   ]
+  },
+  {
+   "at": "decide",
+   "off": -0.2,
+   "len": 13.2,
+   "caption": {
+    "kicker": "A person decides",
+    "line": "The decision and the reasons behind it go into the graph.",
+    "accent": "graph",
+    "hold": 5
+   },
+   "focus": [
+    60,
+    66
+   ],
+   "zoom": [
+    1.1,
+    1.18
+   ]
+  },
+  {
+   "at": "next",
+   "off": -1.2,
+   "len": 5.5,
+   "focus": [
+    60,
+    50
+   ],
+   "zoom": [
+    1.05,
+    1.15
+   ]
+  },
+  {
+   "at": "recall",
+   "off": -0.4,
+   "len": 4.6,
+   "caption": {
+    "kicker": "Recall",
+    "line": "The next reviewer starts from it.",
+    "accent": "starts",
+    "hold": 3.8
+   },
+   "focus": [
+    62,
+    60
+   ],
+   "zoom": [
+    1.18,
+    1.28
+   ]
+  },
+  {
+   "at": "scan",
+   "off": -1.3,
+   "len": 2.4,
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "at": "ibrahim",
+   "off": -0.1,
+   "len": 7.5,
+   "caption": {
+    "kicker": "Across the company",
+    "line": "Who already holds both halves? One query, 300 people.",
+    "accent": "300",
+    "hold": 6
+   },
+   "focus": [
+    56,
+    32
+   ],
+   "zoom": [
+    1.14,
+    1.26
+   ]
+  },
+  {
+   "at": "graph",
+   "off": -0.4,
+   "len": 9,
+   "caption": {
+    "kicker": "The whole graph",
+    "line": "People, teams, roles and decisions, in one Relate store.",
+    "accent": "Relate",
+    "hold": 7
+   },
+   "focus": [
+    66,
+    56
+   ],
+   "zoom": [
+    1.0,
+    1.4
+   ]
+  }
+ ],
+ "proof": [
+  {
+   "at": "graph",
+   "off": 8.6,
+   "len": 6.5,
+   "caption": {
+    "kicker": "Measured",
+    "line": "Reading the same files, Claude missed 2 of 24. The graph missed none.",
+    "accent": "none",
+    "hold": 5.8
+   },
+   "focus": [
+    66,
+    56
+   ],
+   "zoom": [
+    1.4,
+    1.5
+   ]
+  }
+ ]
+}

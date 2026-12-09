@@ -223,6 +223,11 @@ Built during the hackathon with Relate 1.5.0, Python and, in the browser view,
 force-graph 1.52.1 and the IBM Plex typefaces, with substantial help from Claude Code
 (Anthropic), which wrote much of the code under my direction.
 
+The demo video is real footage of the page, driven by `video/record.mjs` (Playwright) and edited
+in Remotion. Its title, caption and outro shots are adapted from
+[video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft) by Wei Yihao (Apache-2.0); see
+`video/NOTICE.md`. How to remake it is in `video/SCRIPT.md`.
+
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).

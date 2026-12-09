@@ -4,3 +4,7 @@ data/work/
 __pycache__/
 _notes/
 .claude/launch.json
+video/node_modules/
+video/public/
+video/out/
+video/run/

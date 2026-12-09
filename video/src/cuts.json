@@ -1,0 +1,239 @@
+{
+ "hook": [
+  {
+   "from": 0.66,
+   "len": 7,
+   "caption": {
+    "kicker": "Access request",
+    "line": "Priya asks to approve payments. Looks routine.",
+    "accent": "routine",
+    "hold": 5.5
+   },
+   "focus": [
+    60,
+    52
+   ],
+   "zoom": [
+    1.0,
+    1.28
+   ],
+   "src": "footage/clips/hook_0.mp4"
+  }
+ ],
+ "titlePlate": [
+  {
+   "from": 5.96,
+   "len": 0,
+   "minLen": 6,
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "src": "footage/clips/titlePlate_0.mp4"
+  }
+ ],
+ "main": [
+  {
+   "from": 7.27,
+   "len": 6,
+   "caption": {
+    "kicker": "The hidden half",
+    "line": "She can already create suppliers, through her team's parent team.",
+    "accent": "parent"
+   },
+   "focus": [
+    60,
+    56
+   ],
+   "zoom": [
+    1.22,
+    1.32
+   ],
+   "src": "footage/clips/main_0.mp4"
+  },
+  {
+   "from": 17.27,
+   "len": 7.5,
+   "caption": {
+    "kicker": "Relate",
+    "line": "One Cypher query walks the team tree to find it.",
+    "accent": "Cypher",
+    "hold": 6
+   },
+   "focus": [
+    58,
+    62
+   ],
+   "zoom": [
+    1.08,
+    1.16
+   ],
+   "src": "footage/clips/main_1.mp4"
+  },
+  {
+   "from": 25.51,
+   "len": 8,
+   "caption": {
+    "kicker": "The fixes",
+    "line": "Every way to remove it, and who else each one hits.",
+    "accent": "who",
+    "hold": 6.5
+   },
+   "focus": [
+    62,
+    52
+   ],
+   "zoom": [
+    1.1,
+    1.2
+   ],
+   "src": "footage/clips/main_2.mp4"
+  },
+  {
+   "from": 35.09,
+   "len": 4.5,
+   "caption": {
+    "kicker": "Memory",
+    "line": "What was decided last time, by whom, and why.",
+    "accent": "why",
+    "hold": 3.6
+   },
+   "focus": [
+    62,
+    72
+   ],
+   "zoom": [
+    1.18,
+    1.28
+   ],
+   "src": "footage/clips/main_3.mp4"
+  },
+  {
+   "from": 39.4,
+   "len": 13.2,
+   "caption": {
+    "kicker": "A person decides",
+    "line": "The decision and the reasons behind it go into the graph.",
+    "accent": "graph",
+    "hold": 5
+   },
+   "focus": [
+    60,
+    66
+   ],
+   "zoom": [
+    1.1,
+    1.18
+   ],
+   "src": "footage/clips/main_4.mp4"
+  },
+  {
+   "from": 52.99,
+   "len": 5.5,
+   "focus": [
+    60,
+    50
+   ],
+   "zoom": [
+    1.05,
+    1.15
+   ],
+   "src": "footage/clips/main_5.mp4"
+  },
+  {
+   "from": 60.29,
+   "len": 4.6,
+   "caption": {
+    "kicker": "Recall",
+    "line": "The next reviewer starts from it.",
+    "accent": "starts",
+    "hold": 3.8
+   },
+   "focus": [
+    62,
+    60
+   ],
+   "zoom": [
+    1.18,
+    1.28
+   ],
+   "src": "footage/clips/main_6.mp4"
+  },
+  {
+   "from": 66.8,
+   "len": 2.4,
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.0
+   ],
+   "src": "footage/clips/main_7.mp4"
+  },
+  {
+   "from": 69.22,
+   "len": 7.5,
+   "caption": {
+    "kicker": "Across the company",
+    "line": "Who already holds both halves? One query, 300 people.",
+    "accent": "300",
+    "hold": 6
+   },
+   "focus": [
+    56,
+    32
+   ],
+   "zoom": [
+    1.14,
+    1.26
+   ],
+   "src": "footage/clips/main_8.mp4"
+  },
+  {
+   "from": 78.75,
+   "len": 9,
+   "caption": {
+    "kicker": "The whole graph",
+    "line": "People, teams, roles and decisions, in one Relate store.",
+    "accent": "Relate",
+    "hold": 7
+   },
+   "focus": [
+    66,
+    56
+   ],
+   "zoom": [
+    1.0,
+    1.4
+   ],
+   "src": "footage/clips/main_9.mp4"
+  }
+ ],
+ "proof": [
+  {
+   "from": 87.75,
+   "len": 6.5,
+   "caption": {
+    "kicker": "Measured",
+    "line": "Reading the same files, Claude missed 2 of 24. The graph missed none.",
+    "accent": "none",
+    "hold": 5.8
+   },
+   "focus": [
+    66,
+    56
+   ],
+   "zoom": [
+    1.4,
+    1.5
+   ],
+   "src": "footage/clips/proof_0.mp4"
+  }
+ ]
+}
