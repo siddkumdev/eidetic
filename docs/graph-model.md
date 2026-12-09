@@ -48,7 +48,7 @@ There are 406 nodes and 534 relationships.
 
 ## Why it is shaped this way
 
-**Teams hold roles, not just people.** This is how most companies grant access: everyone in Accounts Payable gets Vendor Admin. It is also why risks hide. A person can get one half of a forbidden pair through a team three levels up and the other half through a different team. No single grant looks risky, which is why a list of each person's own grants misses it. The query follows `MEMBER_OF` up any number of levels (`-[:MEMBER_OF]->{0,5}`), so it finds both halves wherever they come from. In the comparison in [eval/RESULTS.md](../eval/RESULTS.md), the only requests Claude missed when reading the same data as files were these nested cases.
+**Teams hold roles, not just people.** This is how most companies grant access: everyone in Accounts Payable gets Vendor Admin. It is also why risks hide. A person can get one half of a forbidden pair through a team three levels up and the other half through a different team. No single grant looks risky, which is why a list of each person's own grants misses it. The query follows `MEMBER_OF` up to five levels (`-[:MEMBER_OF]->{0,5}`), so it finds both halves wherever they come from. In the comparison in [eval/RESULTS.md](../eval/RESULTS.md), the only requests Claude missed when reading the same data as files were these nested cases.
 
 **Risks are nodes, linked to the two permissions they forbid.** Adding a rule is one node and two `PART_OF` relationships. Checking a request is one path: from what the person holds, through the risk, back to what the role would add.
 

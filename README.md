@@ -2,9 +2,17 @@
 
 Before you grant access, see what it combines with and what you decided last time.
 
-Eidetic is being built for the Relate by Neo4j Hackathon (December 2026). It uses
-[Relate](https://github.com/relatedb/relate), an embedded graph database, to find risky permission
-combinations that a new role would create, including ones inherited through nested teams.
+**Who it is for:** the finance controller or IT lead who approves access at a company of a few
+hundred people, without a dedicated identity-governance product, working from tickets and chat
+messages. Two things go wrong there. A person already gets half of a forbidden pair through a team
+two or three levels up, so the request looks harmless. And the reasons and conditions of last
+quarter's decision on the same risk are in someone's inbox, so each reviewer starts from nothing.
+
+Eidetic answers both from one graph. It uses [Relate](https://github.com/relatedb/relate), an
+embedded graph database, to find the risky combinations a new role would create, including ones
+inherited through nested teams, and keeps every decision, who made it and why, in the same graph.
+The reviewer still decides; Eidetic never recommends an outcome. Built for the Relate by Neo4j
+Hackathon (December 2026).
 
 ## Try it
 
@@ -148,7 +156,18 @@ levels of nested teams. That is one run of one model, so treat it as a hint, not
 differed every time was the cost of an answer: the query took a few milliseconds and used no
 language model; Claude took about 8 seconds and 21,000 tokens reading the files, and about 18
 seconds and 69,000 tokens with code. That compares the `check` command, not asking through Claude
-Code, which uses Claude too.
+Code, which uses Claude too. (The token counts include cached input, which is billed at a lower
+rate, so the code runs used more tokens but cost less.)
+
+Why the two misses matter:
+- **They are the case the tool exists for.** Nested-team inheritance is where a request looks
+  harmless and is not, for a person reading the records as much as for a model.
+- **They failed in the unsafe direction.** Both answers said "no risk", which is the answer that
+  gets an approval through. A false alarm costs a second look; a missed conflict lets the
+  fraud the rule exists to stop go through.
+- **A company has more than 24 questions.** `scan` checks all 300 people against every rule in one
+  query, in about a tenth of a second, offline. Asking Claude about each person instead, at about 18 seconds
+  each, would take an hour and a half, and the answers could differ between runs.
 
 ```
 python -m eidetic eval
@@ -160,9 +179,13 @@ Claude allowance).
 
 ## How it uses Relate
 
-**Mode: directory.** A directory store lets a read-only Relate MCP server keep running while new
-decisions are written, whereas a single file is locked. In JSON format, the saved graph is also
-readable on GitHub.
+**Mode: directory, saved as JSON.** Two reasons:
+- **It can be read while it is written.** A directory store lets Relate's own MCP server keep
+  running read-only and live (`--read-only=live` in `.mcp.json`) while the page or `decide` writes
+  new decisions; Claude sees each one without a restart. A single `.rl` file is locked by its writer.
+- **You can inspect it without running anything.** With `RELATE_SNAPSHOT_FORMAT=json`, the
+  committed graph is `data/seed/graph.json`, plain JSON you can open on GitHub or with any JSON
+  tool.
 
 **Where the data lives**
 - `data/seed/` is the committed store. `data/seed/graph.json` holds the graph.
