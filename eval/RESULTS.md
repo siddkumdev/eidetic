@@ -5,18 +5,18 @@ Written by `python -m eidetic eval`. Claude runs: claude-sonnet-5-5 on 2026-12-0
 | | Eidetic (graph query) | Claude reading the files | Claude with files and code |
 |---|---|---|---|
 | Requests answered | 24 | 24 | 24 |
-| Exactly the right risks | 24/24 | 24/24 | 24/24 |
-| Every route complete, none invented | 18/18 | 18/18 | 18/18 |
-| Right list of past decisions | 18/18 | 18/18 | 18/18 |
+| Exactly the right risks | 24/24 | 22/24 | 24/24 |
+| Every route complete, none invented | 18/18 | 16/18 | 18/18 |
+| Right list of past decisions | 18/18 | 16/18 | 18/18 |
 | False alarms on expired access | 0/3 | 0/3 | 0/3 |
 | Unreadable answers | 0 | 0 | 0 |
-| Average seconds | 0.002 | 9 | 20 |
-| Average tokens | 0 | 20,735 | 64,160 |
-| Average list price, USD | 0.000 | 0.085 | 0.052 |
+| Average seconds | 0.013 | 8 | 18 |
+| Average tokens | 0 | 20,986 | 69,200 |
+| Average list price, USD | 0.000 | 0.086 | 0.057 |
 
 - Eidetic (graph query): cases not fully right: none.
-- Claude reading the files: cases not fully right: none.
-- Claude with files and code: cases not fully right: none. Blocked tool calls: 13.
+- Claude reading the files: cases not fully right: E08, E17.
+- Claude with files and code: cases not fully right: none. Blocked tool calls: 19.
 
 ## Read before quoting these numbers
 

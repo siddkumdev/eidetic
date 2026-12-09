@@ -1,23 +1,23 @@
 id,name,system
-create_supplier,create supplier,ERP
-approve_payment,approve payment,ERP
-create_po,create po,ERP
-approve_po,approve po,ERP
-receive_goods,receive goods,ERP
-approve_invoice,approve invoice,ERP
-post_journal,post journal,ERP
-approve_journal,approve journal,ERP
-edit_payroll,edit payroll,Payroll
-approve_payroll,approve payroll,Payroll
-manage_user_access,manage user access,IT
-release_bank_payment,release bank payment,Bank
-view_reports,view reports,ERP
-view_ledger,view ledger,ERP
-enter_invoice,enter invoice,ERP
-view_payroll,view payroll,Payroll
-manage_inventory,manage inventory,ERP
-edit_customer,edit customer,CRM
-create_sales_order,create sales order,CRM
-approve_discount,approve discount,CRM
-reset_passwords,reset passwords,IT
-view_directory,view directory,IT
+FK01,Create vendor,SAP S/4HANA
+F110,Run automatic payments,SAP S/4HANA
+ME21N,Create purchase order,SAP S/4HANA
+ME28,Release purchase order,SAP S/4HANA
+MIGO,Post goods receipt,SAP S/4HANA
+MRBR,Release blocked invoices,SAP S/4HANA
+FB50,Post G/L journal entry,SAP S/4HANA
+FBV0,Post parked journal,SAP S/4HANA
+MIRO,Enter supplier invoice,SAP S/4HANA
+FBL3N,Display G/L line items,SAP S/4HANA
+FS10N,Display G/L balances,SAP S/4HANA
+MI07,Post inventory differences,SAP S/4HANA
+wd.comp.edit,Edit worker pay,Workday
+wd.payroll.complete,Complete payroll run,Workday
+wd.payroll.view,View payroll results,Workday
+okta.groups.manage,Manage group membership,Okta
+okta.users.reset,Reset passwords,Okta
+okta.users.read,View the directory,Okta
+kyriba.pay.release,Release bank payments,Kyriba
+sf.account.edit,Edit customer accounts,Salesforce
+sf.order.create,Create sales orders,Salesforce
+sf.discount.approve,Approve quote discounts,Salesforce

@@ -34,7 +34,7 @@ class CheckCommand(unittest.TestCase):
         code, text, _ = self.run_check("priya nair", "ROLE-PAY-APPROVER")
         self.assertEqual(code, 0)
         self.assertIn("RISK-01 Fake supplier", text)
-        self.assertIn("Priya Nair -> AP Processing -> Accounts Payable -> Vendor Admin -> create_supplier", text)
+        self.assertIn("Priya Nair -> AP Processing -> Accounts Payable -> Vendor Admin -> FK01", text)
         risk = self.result("Priya Nair", "Payment Approver")["risks"][0]
         # same team first, then the most cited, then the rest
         self.assertEqual([p["decision"] for p in risk["precedents"]], ["DEC-0002", "DEC-0001", "DEC-0003"])

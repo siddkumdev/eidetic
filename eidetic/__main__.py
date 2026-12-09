@@ -6,10 +6,10 @@ from pathlib import Path
 
 from . import db
 from .build import build, reset
-from .check import BadInput, check, render
+from .check import BadInput, check, render, scan
 from .decide import decide
 from .evaluate import report, run_claude
-from .generate import generate
+from .generate import AS_OF, generate
 
 
 def iso_date(text):
@@ -25,10 +25,13 @@ def main(argv=None):
     ask = commands.add_parser("check", help="what would this role combine with, and what was decided before?")
     ask.add_argument("person", help="name or id")
     ask.add_argument("role", help="name or id")
-    ask.add_argument("--as-of", type=iso_date, default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
+    ask.add_argument("--as-of", type=iso_date, default=AS_OF, help=f"YYYY-MM-DD (default {AS_OF}, the sample company's today)")
     ask.add_argument("--store", type=Path, help="graph folder (default data/work)")
     ask.add_argument("--json", action="store_true")
     ask.add_argument("--fail-on-risk", action="store_true", help="exit 1 if a risk is found")
+    sweep = commands.add_parser("scan", help="who already holds both halves of a forbidden pair?")
+    sweep.add_argument("--as-of", type=iso_date, default=AS_OF, help=f"YYYY-MM-DD (default {AS_OF}, the sample company's today)")
+    sweep.add_argument("--store", type=Path, help="graph folder (default data/work)")
     save = commands.add_parser("decide", help="save a person's decision on a request")
     save.add_argument("person", help="name or id")
     save.add_argument("role", help="name or id")
@@ -39,8 +42,10 @@ def main(argv=None):
     save.add_argument("--conditions", help="required to approve a risky request")
     save.add_argument("--cites", default="", help="past decisions relied on, e.g. DEC-0002,DEC-0003")
     save.add_argument("--note")
-    save.add_argument("--as-of", type=iso_date, default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
+    save.add_argument("--as-of", type=iso_date, default=AS_OF, help=f"YYYY-MM-DD (default {AS_OF}, the sample company's today)")
     save.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    commands.add_parser("ui", help="open the one-screen view in your browser").add_argument(
+        "--port", type=int, default=8457)
     measure = commands.add_parser("eval", help="score the 24 test requests and write eval/RESULTS.md")
     measure.add_argument("--claude", choices=["files", "code"],
                          help="first ask Claude the requests not yet saved (needs Claude Code; uses your allowance)")
@@ -57,6 +62,9 @@ def main(argv=None):
             print(f"  {row['label']:<11}{row['n']}")
         conn.close()
         print(f"Built {db.SEED}")
+    elif args.command == "ui":
+        from .web import serve
+        serve(args.port)
     elif args.command == "eval":
         if args.claude:
             run_claude(args.claude, args.only and args.only.split(","))
@@ -75,8 +83,17 @@ def main(argv=None):
             print("data/seed is the committed copy; save decisions to data/work (leave --store out).",
                   file=sys.stderr)
             return 2
-        conn = db.connect(store, read_only=args.command == "check")
+        conn = db.connect(store, read_only=args.command != "decide")
         try:
+            if args.command == "scan":
+                found = scan(conn, args.as_of)["conflicts"]
+                for hit in found:
+                    print(f"{hit['severity'].upper():<7}{hit['person']['name']} ({hit['person']['dept']}): {hit['risk']} {hit['name']}")
+                    for route in hit["routes"]:
+                        by = f"  (granted by {route['decision']})" if route["decision"] else ""
+                        print("         " + " -> ".join(route["route"]) + by)
+                print(f"{len(found)} people hold both halves of a forbidden pair on {args.as_of}.")
+                return 0
             if args.command == "check":
                 result = check(conn, args.person, args.role, args.as_of)
             else:

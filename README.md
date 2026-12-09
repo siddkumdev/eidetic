@@ -6,9 +6,6 @@ Eidetic is being built for the Relate by Neo4j Hackathon (December 2026). It use
 [Relate](https://github.com/relatedb/relate), an embedded graph database, to find risky permission
 combinations that a new role would create, including ones inherited through nested teams.
 
-**Status: work in progress.** `check`, `decide`, the Claude Code integration and the measured
-comparison work. The user interface is not written yet.
-
 ## Try it
 
 Needs Python 3.11 or newer. No API key.
@@ -23,9 +20,15 @@ Part of the output:
 ```
 RISK  RISK-01 Fake supplier  (high)
       One person could create a supplier and pay it
-      Would gain: approve_payment
-      Already has: create_supplier
-      Route: Priya Nair -> AP Processing -> Accounts Payable -> Vendor Admin -> create_supplier
+      Would gain: F110 (Run automatic payments)
+      Already has: FK01 (Create vendor)
+      Route: Priya Nair -> AP Processing -> Accounts Payable -> Vendor Admin -> FK01
+
+WAYS TO REMOVE RISK-01
+  removes it  Take Priya Nair out of AP Processing
+               Only Priya Nair, who loses every role that comes through AP Processing: AP Clerk, Vendor Admin
+  removes it  Take Vendor Admin away from Accounts Payable
+               42 people lose Vendor Admin: Aisha Ito, Aisha Singh, Amara Ito and 39 more
 
 PAST DECISIONS ON RISK-01
   DEC-0002  approved  2026-09-14  Omar Reyes, Payment Approver  (same role, same team, same department)  [cited 1x | cites DEC-0001]
@@ -36,6 +39,53 @@ Other things to try: `check "Marcus Bell" "Buyer"` (a conflict that already exis
 `check "Olga Petrov" "Journal Approver"` (two routes to one risk) and
 `check "Quinn Parker" "AP Superuser"` (a role that is risky by itself).
 Add `--json` for machine-readable output.
+
+Each risk also lists the single changes that would remove it, and who else each change takes access
+from. A change counts only if every route runs through it, so for Olga, who reaches the risk through
+two teams, taking her out of one team is marked "not enough".
+
+To find everyone who **already** holds both halves of a forbidden pair, across the whole company:
+
+```
+python -m eidetic scan --as-of 2026-12-10
+```
+
+It finds Marcus Bell (one half granted by an earlier decision) and Ibrahim Nasser, who gets each
+half through a different team.
+
+## See it in your browser
+
+```
+python -m eidetic ui
+```
+
+Then open http://127.0.0.1:8457/. On the left are twelve access requests waiting at the sample
+company. Pick one and a single screen shows:
+
+- **The request and a one-line verdict**: what approving it would let the person do.
+- **The routes**: how they would end up holding both halves of the forbidden pair, through nested
+  teams and roles. Each line is labelled (member of, part of, has role, includes), and the same
+  routes are written out in plain sentences underneath. Click a line to see where that step comes from.
+  **Show the query** displays the Cypher that found them, and **Replay** draws the routes again step by
+  step, lighting up the matching line of the query.
+- **Ways to remove the conflict**: each single change that would remove it, marked "removes it" or
+  "not enough alone", with how many other people would lose access. Point at one to see the line it cuts.
+- **Decided before on this risk**: past decisions by id, closest first, with who decided, why, and
+  why each ranks where it does (same role, same team, how often it was relied on). Cite the ones you rely on.
+- **Your decision**: approve or deny with a reason. It is saved in the graph with the decisions you cited,
+  you get a receipt with its id, and the next request on the same risk shows it above.
+
+**Check anyone** at the bottom of the list checks any person and role. **Conflicts today** lists
+everyone who already holds a forbidden pair, with their routes; approve a risky request and the count
+goes up. **Whole company graph** shows everyone, faded, then zooms into the open request.
+
+![Priya's request in the browser view](docs/screen.jpg)
+
+The page uses only Python's standard library and works on `data/work`, like the commands. It
+listens on 127.0.0.1 only. The company graph tab loads
+[force-graph](https://github.com/vasturiano/force-graph) (MIT) from a CDN, so it needs an internet
+connection; the rest works offline. The page uses IBM Plex Sans and Mono (SIL Open Font License,
+included in `eidetic/static/fonts`). Use `--port` if 8457 is taken.
 
 ## Decide, then recall
 
@@ -80,7 +130,7 @@ Claude writes only through `decide`. "Never choose the outcome" is an instructio
 something the code can enforce.
 
 **Claude Desktop** can explore the graph (without the skill). Run `reset`, then add this to its
-configuration with your own absolute path (on Windows, write each `\` as `\`):
+configuration with your own absolute path (on Windows, write each `\` as `\` or use `/`):
 
 ```json
 { "mcpServers": { "eidetic": { "command": "relate",
@@ -92,11 +142,13 @@ configuration with your own absolute path (on Windows, write each `\` as `\`):
 24 test requests, answered by Eidetic's query, by Claude reading the same CSV files, and by Claude
 allowed to write and run code. Full table and warnings: [eval/RESULTS.md](eval/RESULTS.md).
 
-**All three got every request right.** At this size (300 people, written rules) the graph was not
-more accurate than Claude. What differed was the cost of an answer: the query took a few
-milliseconds and used no language model; Claude took about 9 seconds and 21,000 tokens reading the
-files, and about 20 seconds and 64,000 tokens with code. That compares the `check` command, not
-asking through Claude Code, which uses Claude too.
+**Eidetic and Claude with code got all 24 right; Claude reading the files got 22.** Its two misses
+(E08, E17) both answered "no risk" where the conflicting permission was inherited through three
+levels of nested teams. That is one run of one model, so treat it as a hint, not a finding. What
+differed every time was the cost of an answer: the query took a few milliseconds and used no
+language model; Claude took about 8 seconds and 21,000 tokens reading the files, and about 18
+seconds and 69,000 tokens with code. That compares the `check` command, not asking through Claude
+Code, which uses Claude too.
 
 ```
 python -m eidetic eval
@@ -133,11 +185,14 @@ on the same risk and the links between them. The queries are in `eidetic/queries
 
 **Tests:** `python -m unittest`
 
-All people, the company and the data are invented. The risk pairs are examples of separation of duties.
+All people, the company and the data are invented. The systems (SAP S/4HANA, Workday, Okta,
+Salesforce, Kyriba) and SAP transaction codes are named only so the sample reads like a real
+company's access data; nothing here comes from those products. The risk pairs are examples of separation of duties.
 
 ## Tools
 
-Built during the hackathon with Relate 1.5.0 and Python, with substantial help from Claude Code
+Built during the hackathon with Relate 1.5.0, Python and, in the browser view,
+force-graph 1.52.1 and the IBM Plex typefaces, with substantial help from Claude Code
 (Anthropic), which wrote much of the code under my direction.
 
 ## Licence

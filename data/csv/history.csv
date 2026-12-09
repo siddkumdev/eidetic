@@ -4,8 +4,8 @@ REQ-0002,DEC-0002,P-0102,ROLE-PAY-APPROVER,2026-09-14,approved,Month-end cover d
 REQ-0003,DEC-0003,P-0042,ROLE-PAY-APPROVER,2026-11-02,denied,No second approver available this period,,,P-0247,RISK-01,DEC-0002
 REQ-0004,DEC-0004,P-0150,ROLE-TREASURY,2026-07-20,approved,Regional cash collection pilot,Daily limit; reviewed monthly,2027-07-31,P-0247,,
 REQ-0005,DEC-0005,P-0281,ROLE-PO-APPROVER,2026-08-05,approved,Approves return-related purchases,Returns orders only,2027-07-31,P-0116,,
-REQ-0006,DEC-0006,P-0247,ROLE-CONTROLLER,2026-04-02,approved,Head of Finance signs journals,Does not post journals,2027-07-31,P-0247,,
+REQ-0006,DEC-0006,P-0247,ROLE-CONTROLLER,2026-04-02,approved,Head of Finance signs journals,Does not post journals,2027-07-31,P-0174,,
 REQ-0007,DEC-0007,P-0134,ROLE-CONTROLLER,2026-05-18,denied,Posts journals daily; reviewer must be independent,,,P-0247,RISK-04,
 REQ-0008,DEC-0008,P-0227,ROLE-INVOICE-APPROVER,2026-06-09,denied,Receives goods on the same shift,,,P-0247,RISK-03,
 REQ-0009,DEC-0009,P-0250,ROLE-PO-APPROVER,2026-06-25,approved,Weekend dispatch cover,Cannot approve own orders; weekly review,2026-09-30,P-0116,RISK-02,
-REQ-0010,DEC-0010,P-0116,ROLE-PO-APPROVER,2026-10-12,approved,Peak season approvals,Peer review of own-team orders,2027-07-31,P-0116,RISK-02,DEC-0009
+REQ-0010,DEC-0010,P-0116,ROLE-PO-APPROVER,2026-10-12,approved,Peak season approvals,Peer review of own-team orders,2027-07-31,P-0247,RISK-02,DEC-0009

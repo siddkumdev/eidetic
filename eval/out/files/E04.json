@@ -9,17 +9,17 @@
           [
             "Dmitri Volkov",
             "Treasury Operator",
-            "release_bank_payment"
+            "kyriba.pay.release"
           ]
         ],
         "past_decisions": []
       }
     ]
   },
-  "seconds": 8.7,
-  "tokens_in": 19947,
-  "tokens_out": 764,
-  "list_price_usd": 0.08489290000000001,
+  "seconds": 7.9,
+  "tokens_in": 20146,
+  "tokens_out": 751,
+  "list_price_usd": 0.0855589,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

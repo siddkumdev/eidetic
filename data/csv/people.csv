@@ -1,301 +1,301 @@
 id,name,title,dept
-P-0001,Carmen Olsen,Cash Desk Associate,Treasury
-P-0002,Noah Olsen,North Sales Associate,Sales
-P-0003,Elena Hansen,Month End Associate,General Accounting
-P-0004,Theo Usman,Month End Associate,General Accounting
-P-0005,Amara Patel,Buying Associate,Procurement
-P-0006,Gita Hansen,Service Desk Associate,IT
-P-0007,Emeka Ito,Reporting Associate,General Accounting
-P-0008,Emeka Tanaka,Banking Associate,Treasury
-P-0009,Gita Chen,Returns Associate,Customer Service
-P-0010,Sara Chen,Key Accounts Associate,Sales
-P-0011,Gita Usman,Dispatch Associate,Logistics
-P-0012,Bruno Farah,Transport Associate,Logistics
-P-0013,Bea Santos,Support Associate,Customer Service
-P-0014,Mateo Moreno,Reporting Associate,General Accounting
-P-0015,Yusuf Park,Outbound Associate,Warehouse
-P-0016,Lucas Rossi,Ledger Associate,General Accounting
-P-0017,Jamal Moreno,Service Desk Associate,IT
-P-0018,Lucas Hansen,North Sales Associate,Sales
-P-0019,Anton Costa,Support Associate,Customer Service
-P-0020,Lucas Chen,Contracts Associate,Procurement
-P-0021,Alex Kim,Team Kestrel Associate,Procurement
-P-0022,Karim Tanaka,Infrastructure Associate,IT
-P-0023,Mateo Chen,Supplier Relations Associate,Accounts Payable
-P-0024,Daniel Rossi,Supplier Relations Associate,Accounts Payable
-P-0025,Isla Kim,Transport Associate,Logistics
-P-0026,Fatima Rossi,AP Processing Associate,Accounts Payable
-P-0027,Deepa Hansen,Payroll Office Associate,People
-P-0028,Zara Larsen,Contracts Associate,Procurement
-P-0029,Anika Nasser,Payroll Office Associate,People
-P-0030,Hana Park,Supplier Relations Associate,Accounts Payable
-P-0031,Nadia Gupta,AP Processing Associate,Accounts Payable
-P-0032,Deepa Khan,Returns Associate,Customer Service
-P-0033,Ibrahim Singh,Outbound Associate,Warehouse
-P-0034,Rafael Nasser,Reporting Associate,General Accounting
-P-0035,Zara Nasser,Stock Control Associate,Warehouse
-P-0036,Carmen Moreno,Contracts Associate,Procurement
-P-0037,Hana Larsen,Inbound Associate,Warehouse
-P-0038,Rafael Evans,Support Associate,Customer Service
-P-0039,Mateo Dubois,Ledger Associate,General Accounting
-P-0040,Rafael Khan,Returns Associate,Customer Service
-P-0041,Karim Adeyemi,Buying Associate,Procurement
+P-0001,Carmen Olsen,Cash Manager,Treasury
+P-0002,Noah Olsen,Sales Development Rep,Sales
+P-0003,Elena Hansen,Staff Accountant,General Accounting
+P-0004,Theo Usman,GL Accountant,General Accounting
+P-0005,Amara Patel,Purchasing Specialist,Procurement
+P-0006,Gita Hansen,IT Support Technician,IT
+P-0007,Emeka Ito,Staff Accountant,General Accounting
+P-0008,Emeka Tanaka,Cash Manager,Treasury
+P-0009,Gita Chen,Returns Coordinator,Customer Service
+P-0010,Sara Chen,Sales Development Rep,Sales
+P-0011,Gita Usman,Logistics Coordinator,Logistics
+P-0012,Bruno Farah,Logistics Coordinator,Logistics
+P-0013,Bea Santos,Returns Coordinator,Customer Service
+P-0014,Mateo Moreno,Staff Accountant,General Accounting
+P-0015,Yusuf Park,Inventory Controller,Warehouse
+P-0016,Lucas Rossi,Senior Accountant,General Accounting
+P-0017,Jamal Moreno,IT Support Technician,IT
+P-0018,Lucas Hansen,Account Executive,Sales
+P-0019,Anton Costa,Returns Coordinator,Customer Service
+P-0020,Lucas Chen,Procurement Analyst,Procurement
+P-0021,Alex Kim,Category Manager,Procurement
+P-0022,Karim Tanaka,Service Desk Analyst,IT
+P-0023,Mateo Chen,AP Analyst,Accounts Payable
+P-0024,Daniel Rossi,AP Analyst,Accounts Payable
+P-0025,Isla Kim,Transport Planner,Logistics
+P-0026,Fatima Rossi,Senior AP Specialist,Accounts Payable
+P-0027,Deepa Hansen,Payroll Specialist,People
+P-0028,Zara Larsen,Procurement Analyst,Procurement
+P-0029,Anika Nasser,Payroll Specialist,People
+P-0030,Hana Park,Senior AP Specialist,Accounts Payable
+P-0031,Nadia Gupta,AP Analyst,Accounts Payable
+P-0032,Deepa Khan,Customer Service Advisor,Customer Service
+P-0033,Ibrahim Singh,Inventory Controller,Warehouse
+P-0034,Rafael Nasser,GL Accountant,General Accounting
+P-0035,Zara Nasser,Warehouse Associate,Warehouse
+P-0036,Carmen Moreno,Procurement Analyst,Procurement
+P-0037,Hana Larsen,Shift Supervisor,Warehouse
+P-0038,Rafael Evans,Customer Service Advisor,Customer Service
+P-0039,Mateo Dubois,Senior Accountant,General Accounting
+P-0040,Rafael Khan,Customer Service Advisor,Customer Service
+P-0041,Karim Adeyemi,Purchasing Specialist,Procurement
 P-0042,Lena Fischer,AP Specialist,Accounts Payable
-P-0043,Amara Dubois,South Sales Associate,Sales
-P-0044,Pooja Silva,Transport Associate,Logistics
-P-0045,Deepa Nasser,Cash Desk Associate,Treasury
-P-0046,Carmen Singh,Month End Associate,General Accounting
-P-0047,Sara Olsen,Returns Associate,Customer Service
-P-0048,Jamal Evans,Reporting Associate,General Accounting
-P-0049,Yusuf Dubois,Contracts Associate,Procurement
-P-0050,Bruno Patel,Reporting Associate,General Accounting
-P-0051,Anton Jovanovic,Service Desk Associate,IT
-P-0052,Zara Khan,Outbound Associate,Warehouse
-P-0053,Deepa Evans,Reporting Associate,General Accounting
-P-0054,Anika Silva,Supplier Relations Associate,Accounts Payable
-P-0055,Nadia Bianchi,Team Kestrel Associate,Procurement
-P-0056,Elena Evans,Support Associate,Customer Service
-P-0057,Bruno Tanaka,Transport Associate,Logistics
-P-0058,Karim Usman,Month End Associate,General Accounting
-P-0059,Deepa Park,AP Processing Associate,Accounts Payable
-P-0060,Karim Baker,Payroll Office Associate,People
-P-0061,Leila Hansen,Month End Associate,General Accounting
-P-0062,Nikhil Das,AP Processing Associate,Accounts Payable
-P-0063,Leila Patel,Infrastructure Associate,IT
-P-0064,Quinn Parker,Support Associate,Customer Service
-P-0065,Anika Costa,Supplier Relations Associate,Accounts Payable
-P-0066,Zara Farah,Outbound Associate,Warehouse
-P-0067,Leila Adeyemi,Dispatch Associate,Logistics
-P-0068,Theo Gupta,Support Associate,Customer Service
-P-0069,Karim Nasser,Stock Control Associate,Warehouse
-P-0070,Noah Khan,Project Meridian Associate,Accounts Payable
-P-0071,Theo Mbeki,Project Meridian Associate,Accounts Payable
-P-0072,Umar Sheikh,Support Associate,Customer Service
-P-0073,Elena Moreno,Service Desk Associate,IT
-P-0074,Sara Tanaka,Dispatch Associate,Logistics
-P-0075,Fatima Olsen,Dispatch Associate,Logistics
-P-0076,Noah Usman,Inbound Associate,Warehouse
-P-0077,Pooja Bianchi,Outbound Associate,Warehouse
-P-0078,Hana Costa,Key Accounts Associate,Sales
-P-0079,Bruno Ito,Project Meridian Associate,Accounts Payable
-P-0080,Gita Walsh,Project Meridian Associate,Accounts Payable
-P-0081,Amara Hansen,Infrastructure Associate,IT
-P-0082,Anika Gupta,Ledger Associate,General Accounting
+P-0043,Amara Dubois,Account Executive,Sales
+P-0044,Pooja Silva,Logistics Coordinator,Logistics
+P-0045,Deepa Nasser,Treasury Analyst,Treasury
+P-0046,Carmen Singh,Senior Accountant,General Accounting
+P-0047,Sara Olsen,Customer Service Advisor,Customer Service
+P-0048,Jamal Evans,Staff Accountant,General Accounting
+P-0049,Yusuf Dubois,Purchasing Specialist,Procurement
+P-0050,Bruno Patel,Staff Accountant,General Accounting
+P-0051,Anton Jovanovic,Systems Engineer,IT
+P-0052,Zara Khan,Warehouse Associate,Warehouse
+P-0053,Deepa Evans,GL Accountant,General Accounting
+P-0054,Anika Silva,Accounts Payable Specialist,Accounts Payable
+P-0055,Nadia Bianchi,Purchasing Specialist,Procurement
+P-0056,Elena Evans,Customer Service Advisor,Customer Service
+P-0057,Bruno Tanaka,Transport Planner,Logistics
+P-0058,Karim Usman,Senior Accountant,General Accounting
+P-0059,Deepa Park,AP Analyst,Accounts Payable
+P-0060,Karim Baker,HR Generalist,People
+P-0061,Leila Hansen,GL Accountant,General Accounting
+P-0062,Nikhil Das,Senior AP Specialist,Accounts Payable
+P-0063,Leila Patel,IT Support Technician,IT
+P-0064,Quinn Parker,Returns Coordinator,Customer Service
+P-0065,Anika Costa,Senior AP Specialist,Accounts Payable
+P-0066,Zara Farah,Warehouse Associate,Warehouse
+P-0067,Leila Adeyemi,Logistics Coordinator,Logistics
+P-0068,Theo Gupta,Customer Service Advisor,Customer Service
+P-0069,Karim Nasser,Warehouse Associate,Warehouse
+P-0070,Noah Khan,AP Analyst,Accounts Payable
+P-0071,Theo Mbeki,Senior AP Specialist,Accounts Payable
+P-0072,Umar Sheikh,Returns Coordinator,Customer Service
+P-0073,Elena Moreno,Service Desk Analyst,IT
+P-0074,Sara Tanaka,Logistics Coordinator,Logistics
+P-0075,Fatima Olsen,Transport Planner,Logistics
+P-0076,Noah Usman,Shift Supervisor,Warehouse
+P-0077,Pooja Bianchi,Warehouse Associate,Warehouse
+P-0078,Hana Costa,Account Executive,Sales
+P-0079,Bruno Ito,Accounts Payable Specialist,Accounts Payable
+P-0080,Gita Walsh,Senior AP Specialist,Accounts Payable
+P-0081,Amara Hansen,IT Support Technician,IT
+P-0082,Anika Gupta,GL Accountant,General Accounting
 P-0083,Tomas Lind,Head of IT,IT
-P-0084,Noah Larsen,Cash Desk Associate,Treasury
-P-0085,Olga Petrov,Ledger Associate,General Accounting
-P-0086,Nadia Mbeki,Stock Control Associate,Warehouse
-P-0087,Isla Walsh,Recruitment Associate,People
-P-0088,Deepa Rossi,Month End Associate,General Accounting
-P-0089,Rafael Baker,Service Desk Associate,IT
-P-0090,Noah Mbeki,South Sales Associate,Sales
-P-0091,Aisha Adeyemi,Contracts Associate,Procurement
-P-0092,Fatima Kim,North Sales Associate,Sales
-P-0093,Alex Nasser,Contracts Associate,Procurement
-P-0094,Lucas Patel,Contracts Associate,Procurement
-P-0095,Isla Jovanovic,Payroll Office Associate,People
-P-0096,Sara Kim,Infrastructure Associate,IT
-P-0097,Carmen Evans,Inbound Associate,Warehouse
-P-0098,Amara Walsh,Transport Associate,Logistics
-P-0099,Aisha Patel,Ledger Associate,General Accounting
-P-0100,Lucas Costa,Dispatch Associate,Logistics
-P-0101,Emeka Evans,Outbound Associate,Warehouse
+P-0084,Noah Larsen,Cash Manager,Treasury
+P-0085,Olga Petrov,Staff Accountant,General Accounting
+P-0086,Nadia Mbeki,Warehouse Associate,Warehouse
+P-0087,Isla Walsh,HR Generalist,People
+P-0088,Deepa Rossi,Staff Accountant,General Accounting
+P-0089,Rafael Baker,Systems Engineer,IT
+P-0090,Noah Mbeki,Sales Development Rep,Sales
+P-0091,Aisha Adeyemi,Category Manager,Procurement
+P-0092,Fatima Kim,Key Account Manager,Sales
+P-0093,Alex Nasser,Purchasing Specialist,Procurement
+P-0094,Lucas Patel,Purchasing Specialist,Procurement
+P-0095,Isla Jovanovic,HR Generalist,People
+P-0096,Sara Kim,Systems Engineer,IT
+P-0097,Carmen Evans,Warehouse Associate,Warehouse
+P-0098,Amara Walsh,Logistics Coordinator,Logistics
+P-0099,Aisha Patel,Senior Accountant,General Accounting
+P-0100,Lucas Costa,Logistics Coordinator,Logistics
+P-0101,Emeka Evans,Inventory Controller,Warehouse
 P-0102,Omar Reyes,AP Specialist,Accounts Payable
-P-0103,Deepa Silva,Payroll Office Associate,People
-P-0104,Julia Gupta,Recruitment Associate,People
-P-0105,Maya Jovanovic,Outbound Associate,Warehouse
-P-0106,Zara Kim,Stock Control Associate,Warehouse
-P-0107,Anton Khan,Key Accounts Associate,Sales
-P-0108,Anika Usman,Ledger Associate,General Accounting
-P-0109,Daniel Mbeki,AP Processing Associate,Accounts Payable
+P-0103,Deepa Silva,Payroll Specialist,People
+P-0104,Julia Gupta,Payroll Specialist,People
+P-0105,Maya Jovanovic,Warehouse Associate,Warehouse
+P-0106,Zara Kim,Warehouse Associate,Warehouse
+P-0107,Anton Khan,Sales Development Rep,Sales
+P-0108,Anika Usman,Senior Accountant,General Accounting
+P-0109,Daniel Mbeki,Accounts Payable Specialist,Accounts Payable
 P-0110,Rosa Imani,Head of Commercial,Sales
-P-0111,Anton Chen,Ledger Associate,General Accounting
-P-0112,Liam Byrne,South Sales Associate,Sales
-P-0113,Lucas Nasser,Banking Associate,Treasury
-P-0114,Chidi Eze,Recruitment Associate,People
-P-0115,Pooja Nasser,Cash Desk Associate,Treasury
+P-0111,Anton Chen,GL Accountant,General Accounting
+P-0112,Liam Byrne,Account Executive,Sales
+P-0113,Lucas Nasser,Treasury Analyst,Treasury
+P-0114,Chidi Eze,Recruiter,People
+P-0115,Pooja Nasser,Cash Manager,Treasury
 P-0116,Marcus Bell,Head of Operations,Procurement
-P-0117,Daniel Singh,Transport Associate,Logistics
-P-0118,Julia Baker,Team Kestrel Associate,Procurement
-P-0119,Sara Mbeki,Contracts Associate,Procurement
-P-0120,Yusuf Tanaka,Month End Associate,General Accounting
-P-0121,Leila Costa,AP Processing Associate,Accounts Payable
-P-0122,Leila Vargas,Service Desk Associate,IT
-P-0123,Nadia Evans,Transport Associate,Logistics
-P-0124,Fatima Quiroga,Banking Associate,Treasury
-P-0125,Anton Park,AP Processing Associate,Accounts Payable
-P-0126,Ines Duarte,Project Meridian Associate,Accounts Payable
-P-0127,Mateo Usman,South Sales Associate,Sales
-P-0128,Bruno Garcia,Supplier Relations Associate,Accounts Payable
-P-0129,Gita Ito,Dispatch Associate,Logistics
-P-0130,Elif Kaya,Key Accounts Associate,Sales
-P-0131,Pooja Usman,Transport Associate,Logistics
-P-0132,Karim Jovanovic,Banking Associate,Treasury
-P-0133,Pedro Alves,Dispatch Associate,Logistics
-P-0134,Farid Haddad,Ledger Associate,General Accounting
-P-0135,Isla Gupta,Buying Associate,Procurement
-P-0136,Gita Olsen,Support Associate,Customer Service
-P-0137,Jamal Park,Outbound Associate,Warehouse
-P-0138,Deepa Kim,North Sales Associate,Sales
-P-0139,Ibrahim Khan,Team Kestrel Associate,Procurement
-P-0140,Felix Quiroga,Cash Desk Associate,Treasury
-P-0141,Julia Farah,Payroll Office Associate,People
-P-0142,Zara Mbeki,Dispatch Associate,Logistics
-P-0143,Aisha Evans,Stock Control Associate,Warehouse
-P-0144,Fatima Dubois,Infrastructure Associate,IT
-P-0145,Rafael Kim,Returns Associate,Customer Service
-P-0146,Elena Khan,Infrastructure Associate,IT
-P-0147,Vera Novak,Buying Associate,Procurement
-P-0148,Deepa Farah,Buying Associate,Procurement
-P-0149,Pooja Gupta,Ledger Associate,General Accounting
-P-0150,Sven Aalto,North Sales Associate,Sales
-P-0151,Elena Walsh,Recruitment Associate,People
-P-0152,Isla Rossi,Team Kestrel Associate,Procurement
-P-0153,Amara Gupta,Transport Associate,Logistics
-P-0154,Maya Tanaka,Buying Associate,Procurement
-P-0155,Carmen Gupta,Recruitment Associate,People
-P-0156,Anton Silva,Buying Associate,Procurement
-P-0157,Rafael Ito,Cash Desk Associate,Treasury
-P-0158,Theo Patel,Banking Associate,Treasury
-P-0159,Carmen Khan,North Sales Associate,Sales
-P-0160,Karim Gupta,Stock Control Associate,Warehouse
-P-0161,Ibrahim Gupta,Cash Desk Associate,Treasury
-P-0162,Julia Olsen,Recruitment Associate,People
-P-0163,Emeka Adeyemi,Buying Associate,Procurement
-P-0164,Ibrahim Nasser,Infrastructure Associate,IT
-P-0165,Hana Nasser,Supplier Relations Associate,Accounts Payable
-P-0166,Emeka Chen,Service Desk Associate,IT
-P-0167,Amara Usman,Payroll Office Associate,People
-P-0168,Karim Evans,Cash Desk Associate,Treasury
-P-0169,Pooja Jovanovic,Key Accounts Associate,Sales
-P-0170,Karim Quiroga,Month End Associate,General Accounting
-P-0171,Yusuf Rossi,Recruitment Associate,People
-P-0172,Amara Farah,Ledger Associate,General Accounting
-P-0173,Karim Ito,Returns Associate,Customer Service
+P-0117,Daniel Singh,Transport Planner,Logistics
+P-0118,Julia Baker,Category Manager,Procurement
+P-0119,Sara Mbeki,Category Manager,Procurement
+P-0120,Yusuf Tanaka,Senior Accountant,General Accounting
+P-0121,Leila Costa,AP Analyst,Accounts Payable
+P-0122,Leila Vargas,IT Support Technician,IT
+P-0123,Nadia Evans,Logistics Coordinator,Logistics
+P-0124,Fatima Quiroga,Cash Manager,Treasury
+P-0125,Anton Park,Senior AP Specialist,Accounts Payable
+P-0126,Ines Duarte,Accounts Payable Specialist,Accounts Payable
+P-0127,Mateo Usman,Account Executive,Sales
+P-0128,Bruno Garcia,Accounts Payable Specialist,Accounts Payable
+P-0129,Gita Ito,Logistics Coordinator,Logistics
+P-0130,Elif Kaya,Sales Development Rep,Sales
+P-0131,Pooja Usman,Transport Planner,Logistics
+P-0132,Karim Jovanovic,Treasury Analyst,Treasury
+P-0133,Pedro Alves,Logistics Coordinator,Logistics
+P-0134,Farid Haddad,Staff Accountant,General Accounting
+P-0135,Isla Gupta,Procurement Analyst,Procurement
+P-0136,Gita Olsen,Returns Coordinator,Customer Service
+P-0137,Jamal Park,Shift Supervisor,Warehouse
+P-0138,Deepa Kim,Sales Development Rep,Sales
+P-0139,Ibrahim Khan,Purchasing Specialist,Procurement
+P-0140,Felix Quiroga,Treasury Analyst,Treasury
+P-0141,Julia Farah,HR Generalist,People
+P-0142,Zara Mbeki,Logistics Coordinator,Logistics
+P-0143,Aisha Evans,Inventory Controller,Warehouse
+P-0144,Fatima Dubois,Systems Engineer,IT
+P-0145,Rafael Kim,Customer Service Advisor,Customer Service
+P-0146,Elena Khan,Service Desk Analyst,IT
+P-0147,Vera Novak,Procurement Analyst,Procurement
+P-0148,Deepa Farah,Category Manager,Procurement
+P-0149,Pooja Gupta,Staff Accountant,General Accounting
+P-0150,Sven Aalto,Sales Development Rep,Sales
+P-0151,Elena Walsh,Recruiter,People
+P-0152,Isla Rossi,Procurement Analyst,Procurement
+P-0153,Amara Gupta,Logistics Coordinator,Logistics
+P-0154,Maya Tanaka,Procurement Analyst,Procurement
+P-0155,Carmen Gupta,Payroll Specialist,People
+P-0156,Anton Silva,Procurement Analyst,Procurement
+P-0157,Rafael Ito,Cash Manager,Treasury
+P-0158,Theo Patel,Cash Manager,Treasury
+P-0159,Carmen Khan,Sales Development Rep,Sales
+P-0160,Karim Gupta,Shift Supervisor,Warehouse
+P-0161,Ibrahim Gupta,Cash Manager,Treasury
+P-0162,Julia Olsen,HR Generalist,People
+P-0163,Emeka Adeyemi,Category Manager,Procurement
+P-0164,Ibrahim Nasser,IT Support Technician,IT
+P-0165,Hana Nasser,Accounts Payable Specialist,Accounts Payable
+P-0166,Emeka Chen,Service Desk Analyst,IT
+P-0167,Amara Usman,Recruiter,People
+P-0168,Karim Evans,Treasury Analyst,Treasury
+P-0169,Pooja Jovanovic,Key Account Manager,Sales
+P-0170,Karim Quiroga,Staff Accountant,General Accounting
+P-0171,Yusuf Rossi,Recruiter,People
+P-0172,Amara Farah,GL Accountant,General Accounting
+P-0173,Karim Ito,Returns Coordinator,Customer Service
 P-0174,Helen Okafor,Head of People,People
-P-0175,Kavya Rao,North Sales Associate,Sales
-P-0176,Theo Chen,Ledger Associate,General Accounting
-P-0177,Anika Khan,Inbound Associate,Warehouse
-P-0178,Zara Silva,Returns Associate,Customer Service
-P-0179,Mateo Ito,Contracts Associate,Procurement
-P-0180,Julia Ito,Month End Associate,General Accounting
-P-0181,Aisha Singh,Project Meridian Associate,Accounts Payable
-P-0182,Maya Khan,Returns Associate,Customer Service
-P-0183,Aisha Olsen,Stock Control Associate,Warehouse
-P-0184,Anton Mbeki,Month End Associate,General Accounting
-P-0185,Pooja Rossi,Buying Associate,Procurement
-P-0186,Pooja Khan,Supplier Relations Associate,Accounts Payable
-P-0187,Emeka Baker,Dispatch Associate,Logistics
-P-0188,Deepa Vargas,Recruitment Associate,People
-P-0189,Emeka Kim,Team Kestrel Associate,Procurement
-P-0190,Lucas Bianchi,Reporting Associate,General Accounting
-P-0191,Amara Khan,Project Meridian Associate,Accounts Payable
-P-0192,Maya Singh,Stock Control Associate,Warehouse
-P-0193,Yusuf Patel,Inbound Associate,Warehouse
-P-0194,Maya Vargas,Outbound Associate,Warehouse
-P-0195,Noah Baker,Supplier Relations Associate,Accounts Payable
-P-0196,Rafael Jovanovic,Supplier Relations Associate,Accounts Payable
-P-0197,Emeka Costa,Project Meridian Associate,Accounts Payable
-P-0198,Dmitri Volkov,Returns Associate,Customer Service
-P-0199,Rafael Larsen,Supplier Relations Associate,Accounts Payable
-P-0200,Julia Bianchi,Support Associate,Customer Service
-P-0201,Deepa Larsen,Banking Associate,Treasury
-P-0202,Nadia Kim,Transport Associate,Logistics
-P-0203,Wen Zhao,AP Processing Associate,Accounts Payable
-P-0204,Yusuf Jovanovic,Payroll Office Associate,People
-P-0205,Nadia Vargas,Reporting Associate,General Accounting
-P-0206,Anton Quiroga,North Sales Associate,Sales
-P-0207,Karim Dubois,AP Processing Associate,Accounts Payable
-P-0208,Alex Usman,Recruitment Associate,People
-P-0209,Jonas Weber,Team Kestrel Associate,Procurement
-P-0210,Mateo Larsen,Ledger Associate,General Accounting
-P-0211,Mina Sato,Support Associate,Customer Service
-P-0212,Anton Adeyemi,Infrastructure Associate,IT
-P-0213,Carmen Ito,Stock Control Associate,Warehouse
-P-0214,Anika Kim,Contracts Associate,Procurement
-P-0215,Theo Walsh,Reporting Associate,General Accounting
-P-0216,Mateo Tanaka,Payroll Office Associate,People
-P-0217,Theo Kim,North Sales Associate,Sales
-P-0218,Felix Bianchi,Key Accounts Associate,Sales
-P-0219,Priya Nair,AP Processing Associate,Accounts Payable
-P-0220,Sara Gupta,Banking Associate,Treasury
-P-0221,Felix Kim,Infrastructure Associate,IT
-P-0222,Anika Quiroga,Team Kestrel Associate,Procurement
-P-0223,Alex Walsh,Key Accounts Associate,Sales
-P-0224,Noah Tanaka,Banking Associate,Treasury
-P-0225,Anika Chen,Banking Associate,Treasury
-P-0226,Nadia Ito,South Sales Associate,Sales
-P-0227,Grace Liu,Inbound Associate,Warehouse
-P-0228,Anton Patel,Support Associate,Customer Service
-P-0229,Felix Nasser,Support Associate,Customer Service
-P-0230,Deepa Singh,Cash Desk Associate,Treasury
-P-0231,Pooja Costa,Buying Associate,Procurement
-P-0232,Amara Jovanovic,Team Kestrel Associate,Procurement
-P-0233,Yusuf Mbeki,Project Meridian Associate,Accounts Payable
-P-0234,Isla Olsen,Stock Control Associate,Warehouse
-P-0235,Sara Park,Inbound Associate,Warehouse
-P-0236,Lucas Khan,Team Kestrel Associate,Procurement
-P-0237,Jamal Singh,Cash Desk Associate,Treasury
-P-0238,Pooja Kim,Payroll Office Associate,People
-P-0239,Amara Ito,Project Meridian Associate,Accounts Payable
-P-0240,Nadia Silva,South Sales Associate,Sales
-P-0241,Anton Garcia,Team Kestrel Associate,Procurement
-P-0242,Aisha Farah,Contracts Associate,Procurement
-P-0243,Hana Adeyemi,Support Associate,Customer Service
-P-0244,Carmen Larsen,Cash Desk Associate,Treasury
-P-0245,Sara Usman,Stock Control Associate,Warehouse
-P-0246,Fatima Adeyemi,Key Accounts Associate,Sales
+P-0175,Kavya Rao,Key Account Manager,Sales
+P-0176,Theo Chen,Staff Accountant,General Accounting
+P-0177,Anika Khan,Warehouse Associate,Warehouse
+P-0178,Zara Silva,Returns Coordinator,Customer Service
+P-0179,Mateo Ito,Category Manager,Procurement
+P-0180,Julia Ito,Staff Accountant,General Accounting
+P-0181,Aisha Singh,Accounts Payable Specialist,Accounts Payable
+P-0182,Maya Khan,Customer Service Advisor,Customer Service
+P-0183,Aisha Olsen,Shift Supervisor,Warehouse
+P-0184,Anton Mbeki,Senior Accountant,General Accounting
+P-0185,Pooja Rossi,Purchasing Specialist,Procurement
+P-0186,Pooja Khan,Senior AP Specialist,Accounts Payable
+P-0187,Emeka Baker,Transport Planner,Logistics
+P-0188,Deepa Vargas,HR Generalist,People
+P-0189,Emeka Kim,Procurement Analyst,Procurement
+P-0190,Lucas Bianchi,Senior Accountant,General Accounting
+P-0191,Amara Khan,AP Analyst,Accounts Payable
+P-0192,Maya Singh,Inventory Controller,Warehouse
+P-0193,Yusuf Patel,Inventory Controller,Warehouse
+P-0194,Maya Vargas,Shift Supervisor,Warehouse
+P-0195,Noah Baker,Accounts Payable Specialist,Accounts Payable
+P-0196,Rafael Jovanovic,AP Analyst,Accounts Payable
+P-0197,Emeka Costa,Senior AP Specialist,Accounts Payable
+P-0198,Dmitri Volkov,Returns Coordinator,Customer Service
+P-0199,Rafael Larsen,AP Analyst,Accounts Payable
+P-0200,Julia Bianchi,Returns Coordinator,Customer Service
+P-0201,Deepa Larsen,Cash Manager,Treasury
+P-0202,Nadia Kim,Logistics Coordinator,Logistics
+P-0203,Wen Zhao,Senior AP Specialist,Accounts Payable
+P-0204,Yusuf Jovanovic,Recruiter,People
+P-0205,Nadia Vargas,Senior Accountant,General Accounting
+P-0206,Anton Quiroga,Key Account Manager,Sales
+P-0207,Karim Dubois,Accounts Payable Specialist,Accounts Payable
+P-0208,Alex Usman,Payroll Specialist,People
+P-0209,Jonas Weber,Procurement Analyst,Procurement
+P-0210,Mateo Larsen,Staff Accountant,General Accounting
+P-0211,Mina Sato,Returns Coordinator,Customer Service
+P-0212,Anton Adeyemi,Service Desk Analyst,IT
+P-0213,Carmen Ito,Inventory Controller,Warehouse
+P-0214,Anika Kim,Purchasing Specialist,Procurement
+P-0215,Theo Walsh,Senior Accountant,General Accounting
+P-0216,Mateo Tanaka,HR Generalist,People
+P-0217,Theo Kim,Account Executive,Sales
+P-0218,Felix Bianchi,Sales Development Rep,Sales
+P-0219,Priya Nair,Senior AP Specialist,Accounts Payable
+P-0220,Sara Gupta,Cash Manager,Treasury
+P-0221,Felix Kim,Systems Engineer,IT
+P-0222,Anika Quiroga,Purchasing Specialist,Procurement
+P-0223,Alex Walsh,Key Account Manager,Sales
+P-0224,Noah Tanaka,Treasury Analyst,Treasury
+P-0225,Anika Chen,Treasury Analyst,Treasury
+P-0226,Nadia Ito,Sales Development Rep,Sales
+P-0227,Grace Liu,Inventory Controller,Warehouse
+P-0228,Anton Patel,Returns Coordinator,Customer Service
+P-0229,Felix Nasser,Returns Coordinator,Customer Service
+P-0230,Deepa Singh,Treasury Analyst,Treasury
+P-0231,Pooja Costa,Purchasing Specialist,Procurement
+P-0232,Amara Jovanovic,Procurement Analyst,Procurement
+P-0233,Yusuf Mbeki,Accounts Payable Specialist,Accounts Payable
+P-0234,Isla Olsen,Shift Supervisor,Warehouse
+P-0235,Sara Park,Warehouse Associate,Warehouse
+P-0236,Lucas Khan,Category Manager,Procurement
+P-0237,Jamal Singh,Treasury Analyst,Treasury
+P-0238,Pooja Kim,Recruiter,People
+P-0239,Amara Ito,Accounts Payable Specialist,Accounts Payable
+P-0240,Nadia Silva,Sales Development Rep,Sales
+P-0241,Anton Garcia,Purchasing Specialist,Procurement
+P-0242,Aisha Farah,Procurement Analyst,Procurement
+P-0243,Hana Adeyemi,Customer Service Advisor,Customer Service
+P-0244,Carmen Larsen,Treasury Analyst,Treasury
+P-0245,Sara Usman,Inventory Controller,Warehouse
+P-0246,Fatima Adeyemi,Key Account Manager,Sales
 P-0247,Dana Whitfield,Head of Finance,Treasury
-P-0248,Rafael Vargas,North Sales Associate,Sales
-P-0249,Pooja Garcia,Inbound Associate,Warehouse
-P-0250,Hugo Marin,Dispatch Associate,Logistics
-P-0251,Anton Walsh,AP Processing Associate,Accounts Payable
-P-0252,Maya Chen,Recruitment Associate,People
-P-0253,Aisha Chen,Dispatch Associate,Logistics
-P-0254,Lucas Mbeki,Service Desk Associate,IT
-P-0255,Gita Khan,South Sales Associate,Sales
-P-0256,Felix Garcia,North Sales Associate,Sales
-P-0257,Zara Usman,Buying Associate,Procurement
-P-0258,Gita Farah,Reporting Associate,General Accounting
-P-0259,Julia Mbeki,Key Accounts Associate,Sales
-P-0260,Ibrahim Jovanovic,North Sales Associate,Sales
-P-0261,Arjun Mehta,North Sales Associate,Sales
-P-0262,Rhea Kapoor,Recruitment Associate,People
-P-0263,Bruno Chen,Service Desk Associate,IT
-P-0264,Daniel Bianchi,Returns Associate,Customer Service
-P-0265,Bruno Quiroga,Banking Associate,Treasury
-P-0266,Anton Baker,Key Accounts Associate,Sales
-P-0267,Gita Quiroga,Month End Associate,General Accounting
-P-0268,Theo Olsen,South Sales Associate,Sales
-P-0269,Isla Park,Outbound Associate,Warehouse
-P-0270,Felix Mbeki,Project Meridian Associate,Accounts Payable
-P-0271,Sara Larsen,Dispatch Associate,Logistics
-P-0272,Maya Hansen,Service Desk Associate,IT
-P-0273,Nadia Larsen,Banking Associate,Treasury
-P-0274,Karim Singh,South Sales Associate,Sales
-P-0275,Deepa Costa,Recruitment Associate,People
-P-0276,Aisha Usman,Infrastructure Associate,IT
-P-0277,Elena Jovanovic,South Sales Associate,Sales
-P-0278,Aisha Ito,AP Processing Associate,Accounts Payable
-P-0279,Maya Silva,AP Processing Associate,Accounts Payable
-P-0280,Anika Dubois,Support Associate,Customer Service
-P-0281,Tara Nguyen,Returns Associate,Customer Service
-P-0282,Karim Chen,Buying Associate,Procurement
-P-0283,Nadia Garcia,Reporting Associate,General Accounting
-P-0284,Anton Vargas,Team Kestrel Associate,Procurement
-P-0285,Leila Usman,AP Processing Associate,Accounts Payable
-P-0286,Yusuf Adeyemi,Transport Associate,Logistics
-P-0287,Alex Adeyemi,Key Accounts Associate,Sales
-P-0288,Alex Bianchi,South Sales Associate,Sales
-P-0289,Amara Park,North Sales Associate,Sales
-P-0290,Noah Nasser,Project Meridian Associate,Accounts Payable
-P-0291,Amara Adeyemi,Outbound Associate,Warehouse
-P-0292,Carmen Mbeki,Key Accounts Associate,Sales
-P-0293,Felix Baker,Inbound Associate,Warehouse
-P-0294,Maya Mbeki,Inbound Associate,Warehouse
-P-0295,Sara Nasser,Inbound Associate,Warehouse
-P-0296,Ibrahim Vargas,Returns Associate,Customer Service
-P-0297,Alex Mbeki,Ledger Associate,General Accounting
-P-0298,Elena Dubois,South Sales Associate,Sales
-P-0299,Gita Vargas,Inbound Associate,Warehouse
-P-0300,Maya Park,Dispatch Associate,Logistics
+P-0248,Rafael Vargas,Account Executive,Sales
+P-0249,Pooja Garcia,Warehouse Associate,Warehouse
+P-0250,Hugo Marin,Logistics Coordinator,Logistics
+P-0251,Anton Walsh,Senior AP Specialist,Accounts Payable
+P-0252,Maya Chen,Recruiter,People
+P-0253,Aisha Chen,Transport Planner,Logistics
+P-0254,Lucas Mbeki,Service Desk Analyst,IT
+P-0255,Gita Khan,Account Executive,Sales
+P-0256,Felix Garcia,Sales Development Rep,Sales
+P-0257,Zara Usman,Procurement Analyst,Procurement
+P-0258,Gita Farah,GL Accountant,General Accounting
+P-0259,Julia Mbeki,Sales Development Rep,Sales
+P-0260,Ibrahim Jovanovic,Account Executive,Sales
+P-0261,Arjun Mehta,Account Executive,Sales
+P-0262,Rhea Kapoor,HR Generalist,People
+P-0263,Bruno Chen,Service Desk Analyst,IT
+P-0264,Daniel Bianchi,Returns Coordinator,Customer Service
+P-0265,Bruno Quiroga,Treasury Analyst,Treasury
+P-0266,Anton Baker,Account Executive,Sales
+P-0267,Gita Quiroga,GL Accountant,General Accounting
+P-0268,Theo Olsen,Sales Development Rep,Sales
+P-0269,Isla Park,Shift Supervisor,Warehouse
+P-0270,Felix Mbeki,AP Analyst,Accounts Payable
+P-0271,Sara Larsen,Transport Planner,Logistics
+P-0272,Maya Hansen,Systems Engineer,IT
+P-0273,Nadia Larsen,Treasury Analyst,Treasury
+P-0274,Karim Singh,Key Account Manager,Sales
+P-0275,Deepa Costa,HR Generalist,People
+P-0276,Aisha Usman,Service Desk Analyst,IT
+P-0277,Elena Jovanovic,Key Account Manager,Sales
+P-0278,Aisha Ito,AP Analyst,Accounts Payable
+P-0279,Maya Silva,Accounts Payable Specialist,Accounts Payable
+P-0280,Anika Dubois,Customer Service Advisor,Customer Service
+P-0281,Tara Nguyen,Customer Service Advisor,Customer Service
+P-0282,Karim Chen,Category Manager,Procurement
+P-0283,Nadia Garcia,Senior Accountant,General Accounting
+P-0284,Anton Vargas,Procurement Analyst,Procurement
+P-0285,Leila Usman,Accounts Payable Specialist,Accounts Payable
+P-0286,Yusuf Adeyemi,Transport Planner,Logistics
+P-0287,Alex Adeyemi,Account Executive,Sales
+P-0288,Alex Bianchi,Account Executive,Sales
+P-0289,Amara Park,Key Account Manager,Sales
+P-0290,Noah Nasser,AP Analyst,Accounts Payable
+P-0291,Amara Adeyemi,Inventory Controller,Warehouse
+P-0292,Carmen Mbeki,Account Executive,Sales
+P-0293,Felix Baker,Shift Supervisor,Warehouse
+P-0294,Maya Mbeki,Inventory Controller,Warehouse
+P-0295,Sara Nasser,Inventory Controller,Warehouse
+P-0296,Ibrahim Vargas,Returns Coordinator,Customer Service
+P-0297,Alex Mbeki,Staff Accountant,General Accounting
+P-0298,Elena Dubois,Key Account Manager,Sales
+P-0299,Gita Vargas,Inventory Controller,Warehouse
+P-0300,Maya Park,Transport Planner,Logistics

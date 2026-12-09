@@ -1,0 +1,154 @@
+"""One-screen browser view: `python -m eidetic ui`. Standard library only; works on data/work."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from . import db
+from .check import BadInput, check, scan
+from .generate import AS_OF, INBOX
+from .decide import decide
+from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
+
+STATIC = Path(__file__).with_name("static")
+PAGE = STATIC / "index.html"
+FONTS = {p.name: p for p in (STATIC / "fonts").glob("*.woff2")}
+def with_query(found):
+    # a role that is risky by itself is found by Q2, not by the route query
+    toxic = found["risks"] and all(r["toxic_role"] for r in found["risks"])
+    return {**found, "query": (Q2_TOXIC_ROLE if toxic else Q1_RISKS).strip()}
+
+
+LOCK = threading.Lock()  # one store operation at a time; Relate's thread safety is unproven
+
+NAMES = """
+MATCH (p:Person) RETURN 'person' AS kind, p.id AS id, p.name AS name, p.title + ', ' + p.dept AS detail
+UNION ALL
+MATCH (r:Role) OPTIONAL MATCH (r)-[:OWNED_BY]->(o:Person)
+RETURN 'role' AS kind, r.id AS id, r.name AS name, r.system + ', owner ' + coalesce(o.name, 'none') AS detail
+"""
+DECIDED = """
+MATCH (d:Decision)-[:ON]->(q:Request {note: $ticket}) OPTIONAL MATCH (d)-[:DECIDED_BY]->(a:Person)
+OPTIONAL MATCH (d)-[:CITES]->(c:Decision)
+WITH d, q, a, collect(c.id) AS cites
+RETURN d.id AS decision, q.id AS request, d.outcome AS outcome, d.reason AS reason, d.conditions AS conditions,
+  toString(d.decided_at) AS decided_at, toString(d.expires) AS expires, a.name AS approver, cites ORDER BY d.id DESC LIMIT 1
+"""
+GRAPH_NODES = """
+MATCH (n) WHERE n:Person OR n:Team OR n:Role OR n:Permission OR n:Risk
+RETURN n.id AS id, coalesce(n.name, n.id) AS name, labels(n)[0] AS kind
+"""
+GRAPH_LINKS = f"""
+MATCH (a)-[r:MEMBER_OF|GRANTS|PART_OF]->(b) RETURN a.id AS source, b.id AS target, type(r) AS kind
+UNION ALL
+MATCH (a)-[h:HAS_ROLE]->(b) WHERE {active('h')} RETURN a.id AS source, b.id AS target, type(h) AS kind
+"""
+
+
+def store():
+    if not db.WORK.exists():
+        from .build import reset
+        reset()
+    return db.WORK  # never data/seed: the browser view always writes to the working copy
+
+
+def inbox(conn, as_of):
+    """The waiting requests, each with what a check finds and any decision already recorded for it."""
+    out = []
+    for ticket, person, role, requested, why in INBOX:
+        result = check(conn, person, f"ROLE-{role}", as_of)
+        done = db.rows(conn, DECIDED, {"ticket": ticket})
+        out.append({"ticket": ticket, "requested": requested, "justification": why,
+                    "person": result["person"], "role": result["role"],
+                    "risks": [r["risk"] for r in result["risks"]], "decision": done[0] if done else None,
+                    "severity": "high" if any(r["severity"] == "high" for r in result["risks"])
+                    else result["risks"][0]["severity"] if result["risks"] else None})
+    return {"as_of": as_of, "requests": out}
+
+
+def run(read_only, work):
+    with LOCK:
+        conn = db.connect(store(), read_only=read_only)
+        try:
+            return work(conn)
+        finally:
+            conn.close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, status, body, kind="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def trusted(self):
+        """Refuse other sites' pages and DNS rebinding: only our own host name, JSON for writes."""
+        port = self.server.server_address[1]
+        if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            self.send(403, {"error": "Open this page at http://127.0.0.1:%d/" % port})
+            return False
+        return True
+
+    def do_GET(self):
+        if not self.trusted():
+            return
+        url = urlparse(self.path)
+        ask = {k: v[0] for k, v in parse_qs(url.query).items()}
+        try:
+            if url.path == "/":
+                self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif url.path.startswith("/fonts/") and url.path[7:] in FONTS:
+                self.send(200, FONTS[url.path[7:]].read_bytes(), "font/woff2")
+            elif url.path == "/api/names":
+                self.send(200, run(True, lambda c: db.rows(c, NAMES)))
+            elif url.path == "/api/inbox":
+                # the sample company's own today, so the demo reads the same whenever it is opened
+                self.send(200, run(True, lambda c: inbox(c, ask.get("as_of") or AS_OF)))
+            elif url.path == "/api/check":
+                self.send(200, run(True, lambda c: with_query(check(c, ask["person"], ask["role"], ask["as_of"]))))
+            elif url.path == "/api/scan":
+                self.send(200, run(True, lambda c: dict(scan(c, ask.get("as_of") or AS_OF), query=SCAN.strip())))
+            elif url.path == "/api/graph":
+                self.send(200, run(True, lambda c: {
+                    "nodes": db.rows(c, GRAPH_NODES), "links": db.rows(c, GRAPH_LINKS, {"asOf": ask["as_of"]})}))
+            else:
+                self.send(404, {"error": "Not found"})
+        except (BadInput, KeyError) as error:
+            self.send(400, {"error": str(error) if isinstance(error, BadInput) else f"Missing {error}"})
+
+    def do_POST(self):
+        if not self.trusted():
+            return
+        if self.path != "/api/decide":
+            return self.send(404, {"error": "Not found"})
+        if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            return self.send(415, {"error": "Send JSON"})
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            self.send(200, run(False, lambda c: decide(
+                c, body["person"], body["role"], outcome=body["outcome"], reason=body["reason"],
+                approver_text=body["approver"], as_of=body["as_of"], expires=body.get("expires") or None,
+                conditions=body.get("conditions"), cites=body.get("cites") or [], note=body.get("note"))))
+        except (BadInput, ValueError) as error:
+            self.send(400, {"error": str(error)})
+        except (KeyError, TypeError) as error:
+            self.send(400, {"error": f"Missing or wrong field: {error}"})
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(port=8457):
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"Eidetic is open at http://127.0.0.1:{server.server_address[1]}/  (Ctrl+C to stop)", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

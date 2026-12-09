@@ -59,7 +59,7 @@ def decide(conn, person_text, role_text, *, outcome, reason, approver_text, as_o
         risks = [r["risk"] for r in found["risks"]]
         if approver["id"] == person["id"]:
             raise BadInput("People cannot approve or deny their own request.")
-        if found["holds_role"] and not found["holds_role"]["expires"]:
+        if outcome == "approved" and found["holds_role"] and not found["holds_role"]["expires"]:
             raise BadInput(f"{person['name']} already holds {role['name']} with no expiry.")
         known = {row["id"] for row in db.rows(
             conn, "MATCH (d:Decision) WHERE d.id IN $ids AND d.decided_at <= date($asOf) RETURN d.id AS id",

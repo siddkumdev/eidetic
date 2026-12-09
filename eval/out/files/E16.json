@@ -11,14 +11,14 @@
             "Ledger",
             "General Accounting",
             "Accountant",
-            "post_journal"
+            "FB50"
           ],
           [
             "Olga Petrov",
             "Month End",
             "General Accounting",
             "Accountant",
-            "post_journal"
+            "FB50"
           ]
         ],
         "past_decisions": [
@@ -27,10 +27,10 @@
       }
     ]
   },
-  "seconds": 9.9,
-  "tokens_in": 19945,
-  "tokens_out": 929,
-  "list_price_usd": 0.0865349,
+  "seconds": 7.5,
+  "tokens_in": 20143,
+  "tokens_out": 772,
+  "list_price_usd": 0.0857569,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

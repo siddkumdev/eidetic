@@ -59,11 +59,12 @@ def answer_key(data, case):
 
 def score(answer, key, data):
     """answer is {"risks": [...]} or None when the reply could not be read."""
-    names = {x["id"].lower(): x["name"] for table in ("people", "teams", "roles") for x in data[table]}
+    names = {x["id"].lower(): x["name"] for table in ("people", "teams", "roles", "permissions") for x in data[table]}
 
-    def plain(step):  # accept an id for a name, and "create supplier" for create_supplier
+    def plain(step):  # accept an id or a name, or "FK01 Create vendor"
         step = str(step).strip()
-        return names.get(step.lower(), step).lower().replace("_", " ")
+        step = names.get(step.lower()) or names.get(step.split(" ")[0].lower()) or step
+        return step.lower().replace("_", " ")
 
     try:
         given = {r["risk"]: {"routes": {tuple(map(plain, route)) for route in r.get("routes") or []},

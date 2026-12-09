@@ -9,19 +9,19 @@
           [
             "Sven Aalto",
             "Treasury Operator",
-            "release_bank_payment"
+            "kyriba.pay.release"
           ]
         ],
         "past_decisions": []
       }
     ]
   },
-  "seconds": 23.6,
-  "tokens_in": 74429,
-  "tokens_out": 2461,
-  "list_price_usd": 0.06067839999999999,
+  "seconds": 17.6,
+  "tokens_in": 76399,
+  "tokens_out": 1839,
+  "list_price_usd": 0.056055499999999994,
   "tool_calls": 5,
-  "denied": 1,
+  "denied": 0,
   "ended": "success",
   "left_folder": false
 }

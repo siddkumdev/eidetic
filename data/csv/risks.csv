@@ -1,7 +1,7 @@
 id,name,why,severity,perm_a,perm_b
-RISK-01,Fake supplier,One person could create a supplier and pay it,high,create_supplier,approve_payment
-RISK-02,Self-approved purchase,One person could order and approve the same purchase,medium,create_po,approve_po
-RISK-03,Phantom delivery,One person could confirm goods that never came and approve the bill,high,receive_goods,approve_invoice
-RISK-04,Hidden journal,One person could change the books and approve the change,high,post_journal,approve_journal
-RISK-05,Ghost employee,One person could add a fake employee and approve their pay,high,edit_payroll,approve_payroll
-RISK-06,Self-granted access,One person could give themselves bank rights and release money,high,manage_user_access,release_bank_payment
+RISK-01,Fake supplier,One person could create a supplier and pay it,high,FK01,F110
+RISK-02,Self-approved purchase,One person could order and approve the same purchase,medium,ME21N,ME28
+RISK-03,Phantom delivery,One person could confirm goods that never came and approve the bill,high,MIGO,MRBR
+RISK-04,Hidden journal,One person could change the books and approve the change,high,FB50,FBV0
+RISK-05,Ghost employee,One person could add a fake employee and approve their pay,high,wd.comp.edit,wd.payroll.complete
+RISK-06,Self-granted access,One person could give themselves bank rights and release money,high,okta.groups.manage,kyriba.pay.release

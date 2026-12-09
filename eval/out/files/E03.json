@@ -9,17 +9,17 @@
           [
             "Chidi Eze",
             "Payroll Admin",
-            "edit_payroll"
+            "wd.comp.edit"
           ]
         ],
         "past_decisions": []
       }
     ]
   },
-  "seconds": 9.4,
-  "tokens_in": 19948,
-  "tokens_out": 879,
-  "list_price_usd": 0.08604690000000001,
+  "seconds": 8.3,
+  "tokens_in": 20153,
+  "tokens_out": 824,
+  "list_price_usd": 0.08631689999999999,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

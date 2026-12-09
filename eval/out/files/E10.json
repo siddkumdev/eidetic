@@ -11,7 +11,7 @@
             "Project Meridian",
             "Accounts Payable",
             "Vendor Admin",
-            "create_supplier"
+            "FK01"
           ]
         ],
         "past_decisions": [
@@ -22,10 +22,10 @@
       }
     ]
   },
-  "seconds": 10.2,
-  "tokens_in": 19948,
-  "tokens_out": 867,
-  "list_price_usd": 0.0859269,
+  "seconds": 9.6,
+  "tokens_in": 20141,
+  "tokens_out": 1026,
+  "list_price_usd": 0.0882889,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

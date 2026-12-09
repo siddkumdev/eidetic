@@ -4,12 +4,12 @@
   "answer": {
     "risks": []
   },
-  "seconds": 19.1,
-  "tokens_in": 58980,
-  "tokens_out": 1690,
-  "list_price_usd": 0.05106870000000001,
-  "tool_calls": 4,
-  "denied": 0,
+  "seconds": 24.4,
+  "tokens_in": 107512,
+  "tokens_out": 2846,
+  "list_price_usd": 0.07043390000000001,
+  "tool_calls": 7,
+  "denied": 1,
   "ended": "success",
   "left_folder": false
 }

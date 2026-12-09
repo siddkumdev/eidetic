@@ -11,7 +11,7 @@
             "AP Processing",
             "Accounts Payable",
             "Vendor Admin",
-            "create_supplier"
+            "FK01"
           ]
         ],
         "past_decisions": [
@@ -22,12 +22,12 @@
       }
     ]
   },
-  "seconds": 18.2,
-  "tokens_in": 43554,
-  "tokens_out": 1660,
-  "list_price_usd": 0.049507,
-  "tool_calls": 3,
-  "denied": 0,
+  "seconds": 16.8,
+  "tokens_in": 73196,
+  "tokens_out": 1704,
+  "list_price_usd": 0.050184900000000005,
+  "tool_calls": 5,
+  "denied": 1,
   "ended": "success",
   "left_folder": false
 }

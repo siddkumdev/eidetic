@@ -11,7 +11,7 @@
             "Inbound",
             "Warehouse",
             "Goods Receiver",
-            "receive_goods"
+            "MIGO"
           ]
         ],
         "past_decisions": [
@@ -20,12 +20,12 @@
       }
     ]
   },
-  "seconds": 21.7,
-  "tokens_in": 60049,
-  "tokens_out": 2521,
-  "list_price_usd": 0.0637522,
+  "seconds": 18.4,
+  "tokens_in": 57119,
+  "tokens_out": 2290,
+  "list_price_usd": 0.054784400000000004,
   "tool_calls": 4,
-  "denied": 0,
+  "denied": 1,
   "ended": "success",
   "left_folder": false
 }

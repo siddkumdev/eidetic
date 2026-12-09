@@ -9,7 +9,7 @@
           [
             "Arjun Mehta",
             "Payment Approver",
-            "approve_payment"
+            "F110"
           ]
         ],
         "past_decisions": [
@@ -20,12 +20,12 @@
       }
     ]
   },
-  "seconds": 25.0,
-  "tokens_in": 58198,
-  "tokens_out": 2561,
-  "list_price_usd": 0.0590102,
+  "seconds": 17.4,
+  "tokens_in": 56790,
+  "tokens_out": 2251,
+  "list_price_usd": 0.08949270000000001,
   "tool_calls": 4,
-  "denied": 0,
+  "denied": 1,
   "ended": "success",
   "left_folder": false
 }

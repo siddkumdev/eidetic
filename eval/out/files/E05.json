@@ -9,7 +9,7 @@
           [
             "Elif Kaya",
             "Purchase Order Approver",
-            "approve_po"
+            "ME28"
           ]
         ],
         "past_decisions": [
@@ -19,10 +19,10 @@
       }
     ]
   },
-  "seconds": 9.7,
-  "tokens_in": 19946,
-  "tokens_out": 843,
-  "list_price_usd": 0.0856789,
+  "seconds": 7.9,
+  "tokens_in": 20142,
+  "tokens_out": 850,
+  "list_price_usd": 0.08653290000000001,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

@@ -11,7 +11,7 @@
             "Ledger",
             "General Accounting",
             "Accountant",
-            "post_journal"
+            "FB50"
           ]
         ],
         "past_decisions": [
@@ -20,10 +20,10 @@
       }
     ]
   },
-  "seconds": 9.6,
-  "tokens_in": 19939,
-  "tokens_out": 811,
-  "list_price_usd": 0.0853309,
+  "seconds": 9.3,
+  "tokens_in": 20146,
+  "tokens_out": 944,
+  "list_price_usd": 0.0874889,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

@@ -3,3 +3,4 @@ data/work/
 .claude/settings.local.json
 __pycache__/
 _notes/
+.claude/launch.json

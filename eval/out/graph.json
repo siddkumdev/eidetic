@@ -1,6 +1,6 @@
 {
   "E01": {
-    "seconds": 0.004,
+    "seconds": 0.0201,
     "answer": {
       "risks": [
         {
@@ -9,7 +9,7 @@
             [
               "Arjun Mehta",
               "Payment Approver",
-              "approve_payment"
+              "F110"
             ]
           ],
           "past_decisions": [
@@ -22,7 +22,7 @@
     }
   },
   "E02": {
-    "seconds": 0.002,
+    "seconds": 0.0176,
     "answer": {
       "risks": [
         {
@@ -31,7 +31,7 @@
             [
               "Bea Santos",
               "Accountant",
-              "post_journal"
+              "FB50"
             ]
           ],
           "past_decisions": [
@@ -42,7 +42,7 @@
     }
   },
   "E03": {
-    "seconds": 0.0019,
+    "seconds": 0.017,
     "answer": {
       "risks": [
         {
@@ -51,7 +51,7 @@
             [
               "Chidi Eze",
               "Payroll Admin",
-              "edit_payroll"
+              "wd.comp.edit"
             ]
           ],
           "past_decisions": []
@@ -60,7 +60,7 @@
     }
   },
   "E04": {
-    "seconds": 0.0016,
+    "seconds": 0.0169,
     "answer": {
       "risks": [
         {
@@ -69,7 +69,7 @@
             [
               "Dmitri Volkov",
               "Treasury Operator",
-              "release_bank_payment"
+              "kyriba.pay.release"
             ]
           ],
           "past_decisions": []
@@ -78,7 +78,7 @@
     }
   },
   "E05": {
-    "seconds": 0.0019,
+    "seconds": 0.0166,
     "answer": {
       "risks": [
         {
@@ -87,7 +87,7 @@
             [
               "Elif Kaya",
               "Purchase Order Approver",
-              "approve_po"
+              "ME28"
             ]
           ],
           "past_decisions": [
@@ -99,7 +99,7 @@
     }
   },
   "E06": {
-    "seconds": 0.0019,
+    "seconds": 0.017,
     "answer": {
       "risks": [
         {
@@ -110,7 +110,7 @@
               "AP Processing",
               "Accounts Payable",
               "Vendor Admin",
-              "create_supplier"
+              "FK01"
             ]
           ],
           "past_decisions": [
@@ -123,7 +123,7 @@
     }
   },
   "E07": {
-    "seconds": 0.0019,
+    "seconds": 0.0162,
     "answer": {
       "risks": [
         {
@@ -134,7 +134,7 @@
               "Ledger",
               "General Accounting",
               "Accountant",
-              "post_journal"
+              "FB50"
             ]
           ],
           "past_decisions": [
@@ -145,7 +145,7 @@
     }
   },
   "E08": {
-    "seconds": 0.0019,
+    "seconds": 0.0159,
     "answer": {
       "risks": [
         {
@@ -156,7 +156,7 @@
               "Inbound",
               "Warehouse",
               "Goods Receiver",
-              "receive_goods"
+              "MIGO"
             ]
           ],
           "past_decisions": [
@@ -167,7 +167,7 @@
     }
   },
   "E09": {
-    "seconds": 0.0018,
+    "seconds": 0.0165,
     "answer": {
       "risks": [
         {
@@ -179,7 +179,7 @@
               "Logistics",
               "Operations",
               "Buyer",
-              "create_po"
+              "ME21N"
             ]
           ],
           "past_decisions": [
@@ -191,7 +191,7 @@
     }
   },
   "E10": {
-    "seconds": 0.0021,
+    "seconds": 0.0164,
     "answer": {
       "risks": [
         {
@@ -202,7 +202,7 @@
               "Project Meridian",
               "Accounts Payable",
               "Vendor Admin",
-              "create_supplier"
+              "FK01"
             ]
           ],
           "past_decisions": [
@@ -215,7 +215,7 @@
     }
   },
   "E11": {
-    "seconds": 0.0019,
+    "seconds": 0.0162,
     "answer": {
       "risks": [
         {
@@ -225,7 +225,7 @@
               "Jonas Weber",
               "Team Kestrel",
               "Invoice Approver",
-              "approve_invoice"
+              "MRBR"
             ]
           ],
           "past_decisions": [
@@ -236,25 +236,25 @@
     }
   },
   "E12": {
-    "seconds": 0.0015,
+    "seconds": 0.0014,
     "answer": {
       "risks": []
     }
   },
   "E13": {
-    "seconds": 0.0014,
+    "seconds": 0.0015,
     "answer": {
       "risks": []
     }
   },
   "E14": {
-    "seconds": 0.0014,
+    "seconds": 0.0015,
     "answer": {
       "risks": []
     }
   },
   "E15": {
-    "seconds": 0.002,
+    "seconds": 0.0163,
     "answer": {
       "risks": [
         {
@@ -263,14 +263,14 @@
             [
               "Nikhil Das",
               "Vendor Admin",
-              "create_supplier"
+              "FK01"
             ],
             [
               "Nikhil Das",
               "AP Processing",
               "Accounts Payable",
               "Vendor Admin",
-              "create_supplier"
+              "FK01"
             ]
           ],
           "past_decisions": [
@@ -283,7 +283,7 @@
     }
   },
   "E16": {
-    "seconds": 0.002,
+    "seconds": 0.0166,
     "answer": {
       "risks": [
         {
@@ -294,14 +294,14 @@
               "Month End",
               "General Accounting",
               "Accountant",
-              "post_journal"
+              "FB50"
             ],
             [
               "Olga Petrov",
               "Ledger",
               "General Accounting",
               "Accountant",
-              "post_journal"
+              "FB50"
             ]
           ],
           "past_decisions": [
@@ -312,7 +312,7 @@
     }
   },
   "E17": {
-    "seconds": 0.0019,
+    "seconds": 0.0165,
     "answer": {
       "risks": [
         {
@@ -324,7 +324,7 @@
               "Logistics",
               "Operations",
               "Buyer",
-              "create_po"
+              "ME21N"
             ]
           ],
           "past_decisions": [
@@ -336,7 +336,7 @@
     }
   },
   "E18": {
-    "seconds": 0.0021,
+    "seconds": 0.0163,
     "answer": {
       "risks": [
         {
@@ -352,7 +352,7 @@
     }
   },
   "E19": {
-    "seconds": 0.002,
+    "seconds": 0.0183,
     "answer": {
       "risks": [
         {
@@ -368,7 +368,7 @@
     }
   },
   "E20": {
-    "seconds": 0.0019,
+    "seconds": 0.017,
     "answer": {
       "risks": [
         {
@@ -377,7 +377,7 @@
             [
               "Sven Aalto",
               "Treasury Operator",
-              "release_bank_payment"
+              "kyriba.pay.release"
             ]
           ],
           "past_decisions": []
@@ -386,7 +386,7 @@
     }
   },
   "E21": {
-    "seconds": 0.0017,
+    "seconds": 0.0167,
     "answer": {
       "risks": [
         {
@@ -395,7 +395,7 @@
             [
               "Tara Nguyen",
               "Purchase Order Approver",
-              "approve_po"
+              "ME28"
             ]
           ],
           "past_decisions": [
@@ -407,19 +407,19 @@
     }
   },
   "E22": {
-    "seconds": 0.0014,
+    "seconds": 0.0015,
     "answer": {
       "risks": []
     }
   },
   "E23": {
-    "seconds": 0.0013,
+    "seconds": 0.0016,
     "answer": {
       "risks": []
     }
   },
   "E24": {
-    "seconds": 0.0014,
+    "seconds": 0.0016,
     "answer": {
       "risks": []
     }

@@ -4,10 +4,10 @@
   "answer": {
     "risks": []
   },
-  "seconds": 18.4,
-  "tokens_in": 74032,
-  "tokens_out": 1465,
-  "list_price_usd": 0.0503745,
+  "seconds": 19.8,
+  "tokens_in": 74130,
+  "tokens_out": 2344,
+  "list_price_usd": 0.05881550000000001,
   "tool_calls": 5,
   "denied": 1,
   "ended": "success",

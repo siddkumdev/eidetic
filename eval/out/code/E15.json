@@ -11,12 +11,12 @@
             "AP Processing",
             "Accounts Payable",
             "Vendor Admin",
-            "create_supplier"
+            "FK01"
           ],
           [
             "Nikhil Das",
             "Vendor Admin",
-            "create_supplier"
+            "FK01"
           ]
         ],
         "past_decisions": [
@@ -27,10 +27,10 @@
       }
     ]
   },
-  "seconds": 18.7,
-  "tokens_in": 58213,
-  "tokens_out": 2159,
-  "list_price_usd": 0.05461730000000001,
+  "seconds": 17.5,
+  "tokens_in": 56775,
+  "tokens_out": 2170,
+  "list_price_usd": 0.0528558,
   "tool_calls": 4,
   "denied": 1,
   "ended": "success",

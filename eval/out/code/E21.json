@@ -9,7 +9,7 @@
           [
             "Tara Nguyen",
             "Purchase Order Approver",
-            "approve_po"
+            "ME28"
           ]
         ],
         "past_decisions": [
@@ -19,11 +19,11 @@
       }
     ]
   },
-  "seconds": 18.8,
-  "tokens_in": 55125,
-  "tokens_out": 1474,
-  "list_price_usd": 0.044163,
-  "tool_calls": 4,
+  "seconds": 21.5,
+  "tokens_in": 71284,
+  "tokens_out": 2508,
+  "list_price_usd": 0.060151399999999994,
+  "tool_calls": 5,
   "denied": 1,
   "ended": "success",
   "left_folder": false

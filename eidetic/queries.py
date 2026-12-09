@@ -15,7 +15,8 @@ OPTIONAL MATCH (gd:Decision {{id: h.decision_id}})
 RETURN risk.id AS risk, risk.name AS name, risk.why AS why, risk.severity AS severity,
   gain.id AS would_gain, held.id AS already_has,
   [n IN nodes(path)[0..-1] | coalesce(n.name, n.id)] + [held.id] AS route,
-  toString(h.expires) AS existing_expires, h.decision_id AS granted_by_decision,
+  [n IN nodes(path)[0..-1] | n.id] + [held.id] AS route_ids,
+  toString(h.since) AS existing_since, toString(h.expires) AS existing_expires, h.decision_id AS granted_by_decision,
   gd.reason AS existing_reason, gd.conditions AS existing_conditions,
   EXISTS {{ MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[other:HAS_ROLE]->(:Role)-[:GRANTS]->(gain)
            WHERE {active('other')} }} AS already_exists
@@ -47,14 +48,15 @@ MATCH (q)-[:BY]->(p:Person), (q)-[:FOR]->(r:Role)
 OPTIONAL MATCH (d)-[:DECIDED_BY]->(a:Person)
 OPTIONAL MATCH (citing:Decision)-[:CITES]->(d) WHERE citing.decided_at <= date($asOf)
 OPTIONAL MATCH (d)-[:CITES]->(cited:Decision)
-WITH d, p, r, a, count(DISTINCT citing) AS times_cited, collect(DISTINCT cited.id) AS cites,
+WITH d, p, r, a, count(DISTINCT citing) AS times_cited, collect(DISTINCT citing.id) AS cited_by,
+  collect(DISTINCT cited.id) AS cites,
   CASE WHEN p = requester OR EXISTS { (requester)-[:MEMBER_OF]->(:Team)<-[:MEMBER_OF]-(p) } THEN 1 ELSE 0 END AS same_team,
   CASE WHEN r.id = $role THEN 1 ELSE 0 END AS same_role,
   CASE WHEN p.dept IS NOT NULL AND p.dept = $dept THEN 1 ELSE 0 END AS same_dept
 RETURN d.id AS decision, d.outcome AS outcome, d.reason AS reason, d.conditions AS conditions,
   toString(d.decided_at) AS decided_at, toString(d.expires) AS expires,
   p.name AS person, r.name AS role, a.name AS approver,
-  same_role, same_team, same_dept, times_cited, cites,
+  same_role, same_team, same_dept, times_cited, cites, cited_by,
   coalesce(d.outcome = 'approved' AND d.expires >= date($asOf), false) AS still_active
 ORDER BY same_role DESC, same_team DESC, same_dept DESC, times_cited DESC, decided_at DESC, decision DESC
 LIMIT 5
@@ -63,7 +65,32 @@ LIMIT 5
 Q5_OWNER = "MATCH (:Role {id: $role})-[:OWNED_BY]->(o:Person) RETURN o.id AS id, o.name AS name"
 
 Q6_PERSON = ("MATCH (n:Person) WHERE n.id = $text OR toLower(n.name) = toLower($text) "
-             "RETURN n.id AS id, n.name AS name, n.dept AS dept")
+             "RETURN n.id AS id, n.name AS name, n.dept AS dept, n.title AS title")
 Q6_ROLE = ("MATCH (n:Role) WHERE n.id = $text OR toLower(n.name) = toLower($text) "
-           "RETURN n.id AS id, n.name AS name")
+           "RETURN n.id AS id, n.name AS name, n.system AS system")
+PERMISSIONS = "MATCH (n:Permission) RETURN n.id AS id, n.name AS name, n.system AS system"
 ALL_NAMES = {"person": "MATCH (n:Person) RETURN n.name AS name", "role": "MATCH (n:Role) RETURN n.name AS name"}
+
+# Every active route from every person to every role: what each fix would take away, and from whom.
+ALL_ROUTES = f"""
+MATCH path = (p:Person)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->(r:Role)
+WHERE {active('h')}
+RETURN p.id AS person, [n IN nodes(path) | n.id] AS ids, [n IN nodes(path) | n.name] AS names
+"""
+ROLE_GRANTS = "MATCH (r:Role)-[:GRANTS]->(p:Permission) RETURN r.id AS role, p.id AS perm"
+
+# Everyone who holds both halves of a forbidden pair today, with every route to each half.
+SCAN = f"""
+MATCH (risk:Risk)<-[:PART_OF]-(perm:Permission)
+MATCH path = (p:Person)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->(via:Role)-[:GRANTS]->(perm)
+WHERE {active('h')}
+  AND EXISTS {{ MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[other:HAS_ROLE]->(:Role)-[:GRANTS]->(half:Permission)-[:PART_OF]->(risk)
+               WHERE half <> perm AND {active('other')} }}
+RETURN p.id AS person, p.name AS name, p.title AS title, p.dept AS dept,
+  risk.id AS risk, risk.name AS risk_name, risk.why AS why, risk.severity AS severity, perm.id AS perm,
+  [n IN nodes(path)[0..-1] | coalesce(n.name, n.id)] + [perm.id] AS route,
+  h.decision_id AS decision, toString(h.expires) AS expires
+ORDER BY risk, name, perm, size(route)
+"""
+ALL_NAMES_IDS = "MATCH (n) WHERE n:Person OR n:Team OR n:Role RETURN n.id AS id, n.name AS name"
+ROOT_TEAMS = "MATCH (t:Team) WHERE NOT EXISTS { (t)-[:MEMBER_OF]->() } RETURN t.id AS id"

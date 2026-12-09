@@ -14,10 +14,10 @@
       }
     ]
   },
-  "seconds": 10.6,
-  "tokens_in": 19952,
-  "tokens_out": 852,
-  "list_price_usd": 0.08579289999999999,
+  "seconds": 8.1,
+  "tokens_in": 20148,
+  "tokens_out": 739,
+  "list_price_usd": 0.0854469,
   "tool_calls": 0,
   "denied": 0,
   "ended": "success",

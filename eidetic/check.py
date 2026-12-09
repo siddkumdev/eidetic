@@ -41,15 +41,19 @@ def check(conn, person_text, role_text, as_of):
         if row["would_gain"] not in risk["would_gain"]:
             risk["would_gain"].append(row["would_gain"])
         risk["routes"].append({
-            "already_has": row["already_has"], "route": row["route"], "expires": row["existing_expires"],
+            "already_has": row["already_has"], "route": row["route"], "since": row["existing_since"],
+            "expires": row["existing_expires"],
             "decision": row["granted_by_decision"], "reason": row["existing_reason"],
-            "conditions": row["existing_conditions"]})
+            "conditions": row["existing_conditions"], "ids": row["route_ids"]})
     for risk in risks.values():
         risk["precedents"] = db.rows(conn, queries.Q4_PRECEDENTS,
                                      dict(ask, risk=risk["risk"], dept=person["dept"]))
         for past in risk["precedents"]:
             past["cites"].sort()  # collect() has no fixed order
+            past["cited_by"].sort()
 
+    if risks:
+        add_fixes(conn, list(risks.values()), role, as_of)
     holds = db.rows(conn, queries.Q3_HOLDS_ROLE, ask)
     owner = db.rows(conn, queries.Q5_OWNER, {"role": role["id"]})
     return {
@@ -57,11 +61,109 @@ def check(conn, person_text, role_text, as_of):
         "owner": owner[0] if owner else None,
         "holds_role": {"route": holds[0]["route"], "expires": holds[0]["expires"]} if holds else None,
         "risks": [risks[key] for key in sorted(risks)],
+        "permissions": {p["id"]: {"name": p["name"], "system": p["system"]}
+                        for p in db.rows(conn, queries.PERMISSIONS)},
     }
+
+
+def add_fixes(conn, risks, role, as_of):
+    """For each risk, the single changes that would remove it, and who else each one takes access from."""
+    routes, names = {}, {}
+    for row in db.rows(conn, queries.ALL_ROUTES, {"asOf": as_of}):
+        routes.setdefault(row["person"], []).append(row["ids"])
+        names.update(zip(row["ids"], row["names"]))
+    gives = {}
+    for row in db.rows(conn, queries.ROLE_GRANTS):
+        gives.setdefault(row["role"], set()).add(row["perm"])
+    names.update({p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)})
+    roots = {r["id"] for r in db.rows(conn, queries.ROOT_TEAMS)}
+
+    def losers(cut):  # people for whom every route to what is cut runs through the cut
+        out = []
+        for person, held in routes.items():
+            reach = [ids for ids in held if cut["reaches"](ids)]
+            if reach and all(cut["through"](ids) for ids in reach):
+                out.append(person)
+        return out
+
+    def lose_text(lose, what, nobody):
+        if not lose:
+            return nobody
+        return f"{len(lose)} {'person loses' if len(lose) == 1 else 'people lose'} {what}: {people(lose)}"
+
+    def people(ids):
+        shown = [names[i] for i in sorted(ids, key=lambda i: names[i])[:3]]
+        more = len(ids) - len(shown)
+        return ", ".join(shown) + (f" and {more} more" if more else "")
+
+    for risk in risks:
+        fixes = {}
+        if risk["toxic_role"]:
+            for perm in risk["would_gain"]:
+                lose = losers({"reaches": lambda ids, p=perm: p in gives.get(ids[-1], ()),
+                               "through": lambda ids: ids[-1] == role["id"]})
+                fixes[("perm", role["id"], perm)] = {"cut": [role["name"], perm],
+                    "change": f"Take {perm} out of the {role['name']} role", "count": len(lose),
+                    "effect": lose_text(lose, perm, f"Nobody holds {role['name']} today, so no one's access changes")}
+        for route in risk["routes"]:
+            ids = route["ids"]  # person, teams..., role, permission
+            person, holder, via, perm = ids[0], ids[-3], ids[-2], ids[-1]
+            if len(ids) > 3:
+                team = ids[1]
+                mine = routes.get(person, [])
+                # roles every one of whose routes runs through this team; company-wide roles come back with any team
+                lost = sorted({x[-1] for x in mine if all(len(y) > 2 and y[1] == team for y in mine if y[-1] == x[-1])
+                               and not any(y[-2] in roots for y in mine if y[-1] == x[-1])}, key=names.get)
+                fixes.setdefault(("member", person, team), {"cut": [names[person], names[team]],
+                    "change": f"Take {names[person]} out of {names[team]}", "count": 1,
+                    "effect": f"Only {names[person]}, who loses every role that comes through {names[team]}: "
+                              + ", ".join(names[r] for r in lost) if lost else
+                              f"Only {names[person]}, and nothing is lost: every role also comes through another team"})
+            lose = losers({"reaches": lambda ids, v=via: ids[-1] == v, "through": lambda ids, h=holder: ids[-2] == h})
+            granted = f" (granted by {route['decision']})" if route["decision"] else ""
+            fixes.setdefault(("grant", holder, via), {"cut": [names[holder], names[via]],
+                "change": f"Take {names[via]} away from {names[holder]}{granted}", "count": len(lose),
+                "effect": lose_text(lose, names[via], f"Nobody loses {names[via]}: everyone who has it this way also has it another way")})
+            lose = losers({"reaches": lambda ids, p=perm: p in gives.get(ids[-1], ()),
+                           "through": lambda ids, v=via: ids[-1] == v})
+            fixes.setdefault(("perm", via, perm), {"cut": [names[via], perm],
+                "change": f"Take {perm} out of the {names[via]} role", "count": len(lose),
+                "effect": lose_text(lose, perm, f"Nobody loses {perm}: everyone who has it this way also has it another way")})
+        for key, fix in fixes.items():  # a change removes the conflict only if every route runs through it
+            fix["removes"] = risk["toxic_role"] or all(_crosses(key, r["ids"]) for r in risk["routes"])
+        risk["fixes"] = sorted(fixes.values(), key=lambda f: (not f["removes"], f["count"]))
+
+
+def _crosses(key, ids):
+    kind, a, b = key
+    if kind == "member":
+        return ids[0] == a and len(ids) > 3 and ids[1] == b
+    if kind == "grant":
+        return ids[-3] == a and ids[-2] == b
+    return ids[-2] == a and ids[-1] == b
+
+
+def scan(conn, as_of):
+    """Everyone who already holds both halves of a forbidden pair."""
+    found = {}
+    for row in db.rows(conn, queries.SCAN, {"asOf": as_of}):
+        hit = found.setdefault((row["person"], row["risk"]), {
+            "person": {k: row[k] for k in ("name", "title", "dept")} | {"id": row["person"]},
+            "risk": row["risk"], "name": row["risk_name"], "why": row["why"], "severity": row["severity"],
+            "toxic_role": False, "already_exists": True, "would_gain": [], "routes": []})
+        hit["routes"].append({"already_has": row["perm"], "route": row["route"], "decision": row["decision"],
+                              "expires": row["expires"]})
+    order = {"high": 0, "medium": 1}
+    return {"as_of": as_of, "conflicts": sorted(found.values(), key=lambda h: (order.get(h["severity"], 2), h["person"]["name"])),
+            "permissions": {p["id"]: {"name": p["name"], "system": p["system"]} for p in db.rows(conn, queries.PERMISSIONS)}}
 
 
 def render(result):
     person, role = result["person"], result["role"]
+
+    def named(ids):
+        return ", ".join(f"{p} ({result['permissions'][p]['name']})" for p in ids)
+
     out = [f"Request: {person['name']} ({person['id']}, {person['dept']}) asks for {role['name']} ({role['id']})",
            f"As of: {result['as_of']}    Role owner: {result['owner']['name'] if result['owner'] else 'none'}"]
     held = result["holds_role"]
@@ -74,18 +176,22 @@ def render(result):
         if risk["already_exists"]:
             out.append("      ALREADY EXISTS: this person holds both halves today")
         if risk["toxic_role"]:
-            out.append(f"      The role gives both halves by itself: {' + '.join(risk['would_gain'])}")
+            out.append(f"      The role gives both halves by itself: {named(risk['would_gain'])}")
         else:
             label = "Role also gives" if risk["already_exists"] else "Would gain"
-            out.append(f"      {label}: {', '.join(risk['would_gain'])}")
+            out.append(f"      {label}: {named(risk['would_gain'])}")
         for route in risk["routes"]:
-            out.append(f"      Already has: {route['already_has']}")
+            out.append(f"      Already has: {named([route['already_has']])}")
             out.append("      Route: " + " -> ".join(route["route"]))
             if route["decision"]:
                 out.append(f"      Granted by {route['decision']}: {route['reason']} "
                            f"({route['conditions']}; until {route['expires']})")
         if len(risk["routes"]) > 1:
             out.append(f"      Reached by {len(risk['routes'])} routes: check every one before removing anything.")
+        out += ["", f"WAYS TO REMOVE {risk['risk']}"]
+        for fix in risk["fixes"]:
+            out.append(f"  {'removes it  ' if fix['removes'] else 'not enough  '}{fix['change']}")
+            out.append(f"               {fix['effect']}")
 
         out += ["", f"PAST DECISIONS ON {risk['risk']}"]
         if not risk["precedents"]:

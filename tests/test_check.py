@@ -72,9 +72,59 @@ class Check(unittest.TestCase):
         priya = self.ids["Priya Nair"]
         first = self.q1(priya, "ROLE-PAY-APPROVER", "2026-12-10")
         self.assertEqual(first[0]["route"],
-                         ["Priya Nair", "AP Processing", "Accounts Payable", "Vendor Admin", "create_supplier"])
+                         ["Priya Nair", "AP Processing", "Accounts Payable", "Vendor Admin", "FK01"])
         self.assertEqual(first, self.q1(priya, "ROLE-PAY-APPROVER", "2027-06-30"))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FixesAndScan(unittest.TestCase):
+    """Ways to remove a risk, and everyone who already holds a forbidden pair."""
+    setUpClass = classmethod(Check.setUpClass.__func__)
+    tearDownClass = classmethod(Check.tearDownClass.__func__)
+
+    def fixes(self, person, role):
+        from eidetic.check import check
+        result = check(self.conn, person, role, AS_OF)
+        return {f["change"]: f for f in result["risks"][0]["fixes"]}
+
+    def test_one_route_three_fixes(self):
+        fixes = self.fixes("Priya Nair", "Payment Approver")
+        self.assertTrue(all(f["removes"] for f in fixes.values()))
+        self.assertEqual(fixes["Take Priya Nair out of AP Processing"]["count"], 1)
+        self.assertIn("Vendor Admin", fixes["Take Priya Nair out of AP Processing"]["effect"])
+
+    def test_two_routes_need_a_shared_step(self):
+        fixes = self.fixes("Olga Petrov", "Journal Approver")
+        self.assertFalse(fixes["Take Olga Petrov out of Ledger"]["removes"])
+        self.assertFalse(fixes["Take Olga Petrov out of Month End"]["removes"])
+        self.assertTrue(fixes["Take Accountant away from General Accounting"]["removes"])
+
+    def test_role_that_conflicts_by_itself(self):
+        fixes = self.fixes("Quinn Parker", "AP Superuser")
+        self.assertEqual(set(fixes), {"Take F110 out of the AP Superuser role", "Take FK01 out of the AP Superuser role"})
+
+    def test_loss_counts_match_plain_python(self):
+        # everyone under Accounts Payable who has no other route to Vendor Admin
+        fix = self.fixes("Priya Nair", "Payment Approver")["Take Vendor Admin away from Accounts Payable"]
+        expected = 0
+        for person in self.data["people"]:
+            ways = [path for path, role in holdings(self.data, person["id"], AS_OF) if role == "ROLE-VENDOR-ADMIN"]
+            if ways and all(path[-1] == self.team("Accounts Payable") for path in ways):
+                expected += 1
+        self.assertEqual(fix["count"], expected)
+
+    def team(self, name):
+        return next(t["id"] for t in self.data["teams"] if t["name"] == name)
+
+    def test_scan_matches_plain_python(self):
+        from eidetic.check import scan
+        found = {(c["person"]["id"], c["risk"]) for c in scan(self.conn, AS_OF)["conflicts"]}
+        expected = set()
+        for person in self.data["people"]:
+            perms = set().union(*[self.permissions[role] for _, role in holdings(self.data, person["id"], AS_OF)] or [set()])
+            expected |= {(person["id"], r["id"]) for r in self.data["risks"] if {r["perm_a"], r["perm_b"]} <= perms}
+        self.assertEqual(found, expected)
+        self.assertIn((self.ids["Marcus Bell"], "RISK-02"), found)

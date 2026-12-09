@@ -14,42 +14,55 @@ AS_OF = "2026-12-10"  # tests and eval pin this date
 START = "2026-02-01"
 HEADCOUNT = 300
 
-PERMISSIONS = """create_supplier:ERP approve_payment:ERP create_po:ERP approve_po:ERP receive_goods:ERP
-approve_invoice:ERP post_journal:ERP approve_journal:ERP edit_payroll:Payroll approve_payroll:Payroll
-manage_user_access:IT release_bank_payment:Bank view_reports:ERP view_ledger:ERP enter_invoice:ERP
-view_payroll:Payroll manage_inventory:ERP edit_customer:CRM create_sales_order:CRM approve_discount:CRM
-reset_passwords:IT view_directory:IT""".split()
+SAP, WORKDAY, OKTA, SALESFORCE, KYRIBA = "SAP S/4HANA", "Workday", "Okta", "Salesforce", "Kyriba"
+
+# Permission ids look like the real thing: SAP transaction codes, and scope-style names elsewhere.
+PERMISSIONS = {
+    "FK01": ("Create vendor", SAP), "F110": ("Run automatic payments", SAP),
+    "ME21N": ("Create purchase order", SAP), "ME28": ("Release purchase order", SAP),
+    "MIGO": ("Post goods receipt", SAP), "MRBR": ("Release blocked invoices", SAP),
+    "FB50": ("Post G/L journal entry", SAP), "FBV0": ("Post parked journal", SAP),
+    "MIRO": ("Enter supplier invoice", SAP), "FBL3N": ("Display G/L line items", SAP),
+    "FS10N": ("Display G/L balances", SAP), "MI07": ("Post inventory differences", SAP),
+    "wd.comp.edit": ("Edit worker pay", WORKDAY), "wd.payroll.complete": ("Complete payroll run", WORKDAY),
+    "wd.payroll.view": ("View payroll results", WORKDAY),
+    "okta.groups.manage": ("Manage group membership", OKTA), "okta.users.reset": ("Reset passwords", OKTA),
+    "okta.users.read": ("View the directory", OKTA),
+    "kyriba.pay.release": ("Release bank payments", KYRIBA),
+    "sf.account.edit": ("Edit customer accounts", SALESFORCE), "sf.order.create": ("Create sales orders", SALESFORCE),
+    "sf.discount.approve": ("Approve quote discounts", SALESFORCE),
+}
 
 # role id: (name, system, permissions, owner name)
 ROLES = {
-    "VENDOR-ADMIN": ("Vendor Admin", "ERP", ["create_supplier", "view_ledger"], "Dana Whitfield"),
-    "PAY-APPROVER": ("Payment Approver", "ERP", ["approve_payment", "view_ledger"], "Dana Whitfield"),
-    "BUYER": ("Buyer", "ERP", ["create_po", "view_reports"], "Marcus Bell"),
-    "PO-APPROVER": ("Purchase Order Approver", "ERP", ["approve_po", "view_reports"], "Marcus Bell"),
-    "GOODS-RECEIVER": ("Goods Receiver", "ERP", ["receive_goods", "manage_inventory"], "Marcus Bell"),
-    "INVOICE-APPROVER": ("Invoice Approver", "ERP", ["approve_invoice", "view_ledger"], "Dana Whitfield"),
-    "AP-CLERK": ("AP Clerk", "ERP", ["enter_invoice", "view_ledger"], "Dana Whitfield"),
-    "ACCOUNTANT": ("Accountant", "ERP", ["post_journal", "view_ledger"], "Dana Whitfield"),
-    "CONTROLLER": ("Journal Approver", "ERP", ["approve_journal", "view_reports"], "Dana Whitfield"),
-    "PAYROLL-ADMIN": ("Payroll Admin", "Payroll", ["edit_payroll", "view_payroll"], "Helen Okafor"),
-    "PAYROLL-APPROVER": ("Payroll Approver", "Payroll", ["approve_payroll", "view_payroll"], "Helen Okafor"),
-    "IT-ADMIN": ("IT Admin", "IT", ["manage_user_access", "reset_passwords"], "Tomas Lind"),
-    "TREASURY": ("Treasury Operator", "Bank", ["release_bank_payment", "view_ledger"], "Dana Whitfield"),
-    "HELPDESK": ("Helpdesk Agent", "IT", ["reset_passwords", "view_directory"], "Tomas Lind"),
-    "SALES-REP": ("Sales Representative", "CRM", ["create_sales_order", "edit_customer"], "Rosa Imani"),
-    "SALES-MANAGER": ("Sales Manager", "CRM", ["approve_discount", "view_reports"], "Rosa Imani"),
-    "EMPLOYEE": ("Employee", "IT", ["view_directory"], "Tomas Lind"),
-    "AP-SUPERUSER": ("AP Superuser", "ERP", ["create_supplier", "approve_payment"], "Dana Whitfield"),
+    "VENDOR-ADMIN": ("Vendor Admin", SAP, ["FK01", "FBL3N"], "Dana Whitfield"),
+    "PAY-APPROVER": ("Payment Approver", SAP, ["F110", "FBL3N"], "Dana Whitfield"),
+    "BUYER": ("Buyer", SAP, ["ME21N", "FS10N"], "Marcus Bell"),
+    "PO-APPROVER": ("Purchase Order Approver", SAP, ["ME28", "FS10N"], "Marcus Bell"),
+    "GOODS-RECEIVER": ("Goods Receiver", SAP, ["MIGO", "MI07"], "Marcus Bell"),
+    "INVOICE-APPROVER": ("Invoice Approver", SAP, ["MRBR", "FBL3N"], "Dana Whitfield"),
+    "AP-CLERK": ("AP Clerk", SAP, ["MIRO", "FBL3N"], "Dana Whitfield"),
+    "ACCOUNTANT": ("Accountant", SAP, ["FB50", "FBL3N"], "Dana Whitfield"),
+    "CONTROLLER": ("Journal Approver", SAP, ["FBV0", "FS10N"], "Dana Whitfield"),
+    "PAYROLL-ADMIN": ("Payroll Admin", WORKDAY, ["wd.comp.edit", "wd.payroll.view"], "Helen Okafor"),
+    "PAYROLL-APPROVER": ("Payroll Approver", WORKDAY, ["wd.payroll.complete", "wd.payroll.view"], "Helen Okafor"),
+    "IT-ADMIN": ("IT Admin", OKTA, ["okta.groups.manage", "okta.users.reset"], "Tomas Lind"),
+    "TREASURY": ("Treasury Operator", KYRIBA, ["kyriba.pay.release", "FBL3N"], "Dana Whitfield"),
+    "HELPDESK": ("Helpdesk Agent", OKTA, ["okta.users.reset", "okta.users.read"], "Tomas Lind"),
+    "SALES-REP": ("Sales Representative", SALESFORCE, ["sf.order.create", "sf.account.edit"], "Rosa Imani"),
+    "SALES-MANAGER": ("Sales Manager", SALESFORCE, ["sf.discount.approve", "FS10N"], "Rosa Imani"),
+    "EMPLOYEE": ("Employee", OKTA, ["okta.users.read"], "Tomas Lind"),
+    "AP-SUPERUSER": ("AP Superuser", SAP, ["FK01", "F110"], "Dana Whitfield"),
 }
 
 # Examples of separation of duties, not a standard.
 RISKS = [
-    ("RISK-01", "Fake supplier", "One person could create a supplier and pay it", "high", "create_supplier", "approve_payment"),
-    ("RISK-02", "Self-approved purchase", "One person could order and approve the same purchase", "medium", "create_po", "approve_po"),
-    ("RISK-03", "Phantom delivery", "One person could confirm goods that never came and approve the bill", "high", "receive_goods", "approve_invoice"),
-    ("RISK-04", "Hidden journal", "One person could change the books and approve the change", "high", "post_journal", "approve_journal"),
-    ("RISK-05", "Ghost employee", "One person could add a fake employee and approve their pay", "high", "edit_payroll", "approve_payroll"),
-    ("RISK-06", "Self-granted access", "One person could give themselves bank rights and release money", "high", "manage_user_access", "release_bank_payment"),
+    ("RISK-01", "Fake supplier", "One person could create a supplier and pay it", "high", "FK01", "F110"),
+    ("RISK-02", "Self-approved purchase", "One person could order and approve the same purchase", "medium", "ME21N", "ME28"),
+    ("RISK-03", "Phantom delivery", "One person could confirm goods that never came and approve the bill", "high", "MIGO", "MRBR"),
+    ("RISK-04", "Hidden journal", "One person could change the books and approve the change", "high", "FB50", "FBV0"),
+    ("RISK-05", "Ghost employee", "One person could add a fake employee and approve their pay", "high", "wd.comp.edit", "wd.payroll.complete"),
+    ("RISK-06", "Self-granted access", "One person could give themselves bank rights and release money", "high", "okta.groups.manage", "kyriba.pay.release"),
 ]
 
 # division -> department -> leaf teams. "Project Meridian" and "Team Kestrel" are deliberately uninformative.
@@ -66,6 +79,19 @@ TREE = {
                   "IT": ["Service Desk", "Infrastructure"]},
 }
 COMPANY = "Harbourline Supplies"
+
+TITLES = {
+    "Accounts Payable": ["Accounts Payable Specialist", "AP Analyst", "Senior AP Specialist"],
+    "General Accounting": ["Staff Accountant", "Senior Accountant", "GL Accountant"],
+    "Treasury": ["Treasury Analyst", "Cash Manager"],
+    "Procurement": ["Purchasing Specialist", "Procurement Analyst", "Category Manager"],
+    "Warehouse": ["Warehouse Associate", "Inventory Controller", "Shift Supervisor"],
+    "Logistics": ["Logistics Coordinator", "Transport Planner"],
+    "Sales": ["Account Executive", "Sales Development Rep", "Key Account Manager"],
+    "Customer Service": ["Customer Service Advisor", "Returns Coordinator"],
+    "People": ["HR Generalist", "Payroll Specialist", "Recruiter"],
+    "IT": ["Service Desk Analyst", "Systems Engineer", "IT Support Technician"],
+}
 
 TEAM_ROLES = {
     COMPANY: ["EMPLOYEE"],
@@ -120,6 +146,25 @@ SCENARIOS = [
     ("E24", "clean", "Wen Zhao", ["AP Processing"], [], "CONTROLLER", {}),
 ]
 
+# Requests waiting for a decision: (ticket, person, role, requested on, justification). Shown by the browser view.
+INBOX = [
+    ("AR-2051", "Priya Nair", "PAY-APPROVER", "2026-12-08", "Covering the payment run while Omar Reyes is on leave, 14 to 28 December."),
+    ("AR-2050", "Olga Petrov", "CONTROLLER", "2026-12-08", "Year-end close: I need to approve journals for the Month End team."),
+    ("AR-2049", "Quinn Parker", "AP-SUPERUSER", "2026-12-07", "Supplier clean-up project needs full AP access for two weeks."),
+    ("AR-2048", "Nikhil Das", "PAY-APPROVER", "2026-12-07", "Backup approver for urgent supplier payments."),
+    ("AR-2047", "Marcus Bell", "BUYER", "2026-12-06", "Raise emergency orders myself during the carrier strike."),
+    ("AR-2046", "Elif Kaya", "BUYER", "2026-12-06", "Order product samples for Key Accounts customers."),
+    ("AR-2045", "Chidi Eze", "PAYROLL-APPROVER", "2026-12-05", "Payroll Office is short-staffed over December."),
+    ("AR-2044", "Dmitri Volkov", "IT-ADMIN", "2026-12-04", "Manage Okta groups for the returns kiosk rollout."),
+    ("AR-2043", "Pedro Alves", "PO-APPROVER", "2026-12-03", "Approve dispatch purchase orders at weekends."),
+    ("AR-2042", "Sven Aalto", "IT-ADMIN", "2026-12-02", "Set up Okta access for the cash collection pilot."),
+    ("AR-2041", "Kavya Rao", "PAY-APPROVER", "2026-12-02", "Joining the payments rota from January."),
+    ("AR-2040", "Umar Sheikh", "SALES-REP", "2026-12-01", "Moving from Support to North Sales on 1 January."),
+]
+
+# who decides when the requester owns the role: nobody approves their own request
+COVER = {"Dana Whitfield": "Helen Okafor", "Marcus Bell": "Dana Whitfield"}
+
 # (n, person, role, decided_at, outcome, reason, conditions, expires, risks, cites)
 HISTORY = [
     (1, "Lena Fischer", "PAY-APPROVER", "2026-03-10", "approved", "Cover while the AP lead was on leave",
@@ -169,13 +214,14 @@ def build_rows(seed=42):
                 leaf_dept[leaf] = dept
 
     placed = [(name, title, [team]) for name, (title, team) in NAMED.items()]
-    placed += [(case[2], f"{case[3][0]} Associate", case[3]) for case in SCENARIOS]
+    title = lambda team, n: TITLES[leaf_dept[team]][n % len(TITLES[leaf_dept[team]])]
+    placed += [(case[2], title(case[3][0], n), case[3]) for n, case in enumerate(SCENARIOS)]
     taken = {name for name, _, _ in placed}
     pool = [f"{a} {b}" for a in FIRST for b in LAST if f"{a} {b}" not in taken]
     leaves = list(leaf_dept)
     for index, name in enumerate(rng.sample(pool, HEADCOUNT - len(placed))):
         leaf = leaves[index % len(leaves)]
-        placed.append((name, f"{leaf} Associate", [leaf]))
+        placed.append((name, title(leaf, index // len(leaves)), [leaf]))
     rng.shuffle(placed)
 
     people, memberships, person_id = [], [], {}
@@ -203,7 +249,8 @@ def build_rows(seed=42):
     history = [{
         "request_id": f"REQ-{n:04d}", "decision_id": f"DEC-{n:04d}", "person_id": person_id[who],
         "role_id": f"ROLE-{role}", "decided_at": at, "outcome": outcome, "reason": reason,
-        "conditions": conditions, "expires": expires, "approver_id": person_id[ROLES[role][3]],
+        "conditions": conditions, "expires": expires,
+        "approver_id": person_id[ROLES[role][3] if ROLES[role][3] != who else COVER[who]],
         "risks": ";".join(risks), "cites": ";".join(f"DEC-{c:04d}" for c in cites),
     } for n, who, role, at, outcome, reason, conditions, expires, risks, cites in HISTORY]
 
@@ -211,8 +258,7 @@ def build_rows(seed=42):
         "teams": teams,
         "people": people,
         "memberships": memberships,
-        "permissions": [{"id": p, "name": p.replace("_", " "), "system": s}
-                        for p, s in (entry.split(":") for entry in PERMISSIONS)],
+        "permissions": [{"id": p, "name": name, "system": system} for p, (name, system) in PERMISSIONS.items()],
         "roles": [{"id": f"ROLE-{key}", "name": name, "system": system, "owner_id": person_id[owner]}
                   for key, (name, system, _, owner) in ROLES.items()],
         "role_permissions": [{"role_id": f"ROLE-{key}", "permission_id": p}
