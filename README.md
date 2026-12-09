@@ -130,7 +130,7 @@ Claude writes only through `decide`. "Never choose the outcome" is an instructio
 something the code can enforce.
 
 **Claude Desktop** can explore the graph (without the skill). Run `reset`, then add this to its
-configuration with your own absolute path (on Windows, write each `\` as `\` or use `/`):
+configuration with your own absolute path (on Windows, use `/` in the path, or write each `\` as `\\`):
 
 ```json
 { "mcpServers": { "eidetic": { "command": "relate",
@@ -182,6 +182,11 @@ readable on GitHub.
 
 `check` walks team membership to find where a right really comes from, then reads past decisions
 on the same risk and the links between them. The queries are in `eidetic/queries.py`.
+
+**Explore it yourself:** [docs/explore.md](docs/explore.md) has nine copy-paste queries with their
+answers, from "where does Priya's access come from" to "who already holds both halves today".
+[docs/graph-model.md](docs/graph-model.md) has the diagram, counts, properties and why the graph is
+shaped this way.
 
 **Tests:** `python -m unittest`
 

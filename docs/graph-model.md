@@ -1,0 +1,70 @@
+# The graph model
+
+Eidetic keeps one company's access in a Relate graph. That covers who belongs to which team, which roles each person or team holds, and what each role allows. Alongside it sit the separation-of-duties rules and every past decision about access. The committed store is `data/seed`. To query it, see [explore.md](explore.md).
+
+```mermaid
+flowchart LR
+  Person -- MEMBER_OF --> Team
+  Team -- "MEMBER_OF (nested)" --> Team
+  Person -- HAS_ROLE --> Role
+  Team -- HAS_ROLE --> Role
+  Role -- GRANTS --> Permission
+  Permission -- PART_OF --> Risk
+  Role -- OWNED_BY --> Person
+  Request -- BY --> Person
+  Request -- FOR --> Role
+  Request -- TRIGGERS --> Risk
+  Decision -- ON --> Request
+  Decision -- DECIDED_BY --> Person
+  Decision -- CITES --> Decision
+```
+
+## What is in the committed store
+
+There are 406 nodes and 534 relationships.
+
+| Node | Count | Properties |
+|---|---|---|
+| Person | 300 | `id`, `name`, `title`, `dept` |
+| Team | 40 | `id`, `name`, `level` (0 is the company, 3 the smallest teams) |
+| Role | 18 | `id`, `name`, `system` |
+| Permission | 22 | `id` (an SAP transaction code such as `FK01`, or a system right such as `okta.groups.manage`), `name`, `system` |
+| Risk | 6 | `id`, `name`, `severity` (`high` or `medium`), `why` |
+| Request | 10 | `id`, `at` (date), and `note` (the ticket) on requests recorded through Eidetic |
+| Decision | 10 | `id`, `outcome` (`approved` or `denied`), `reason`, `conditions`, `decided_at`, `expires` |
+
+| Relationship | Count | Meaning |
+|---|---|---|
+| `MEMBER_OF` | 360 | A person is in a team, or a team sits inside a larger one. A person is at most 4 steps from the company |
+| `HAS_ROLE` | 59 | A person or a whole team holds a role. Carries `since`, `expires`, and `decision_id` when a decision granted it |
+| `GRANTS` | 35 | A role includes a permission |
+| `PART_OF` | 12 | A permission is one half of a forbidden pair. Each of the 6 risks has exactly two |
+| `OWNED_BY` | 18 | Who is responsible for a role |
+| `BY`, `FOR` | 10 each | Who asked, and for which role |
+| `TRIGGERS` | 7 | The risks a request would have created |
+| `ON` | 10 | The request a decision answers |
+| `DECIDED_BY` | 10 | Who decided |
+| `CITES` | 3 | An earlier decision this one relied on |
+
+## Why it is shaped this way
+
+**Teams hold roles, not just people.** This is how most companies grant access: everyone in Accounts Payable gets Vendor Admin. It is also why risks hide. A person can get one half of a forbidden pair through a team three levels up and the other half through a different team. No single grant looks risky, which is why a list of each person's own grants misses it. The query follows `MEMBER_OF` up any number of levels (`-[:MEMBER_OF]->{0,5}`), so it finds both halves wherever they come from. In the comparison in [eval/RESULTS.md](../eval/RESULTS.md), the only requests Claude missed when reading the same data as files were these nested cases.
+
+**Risks are nodes, linked to the two permissions they forbid.** Adding a rule is one node and two `PART_OF` relationships. Checking a request is one path: from what the person holds, through the risk, back to what the role would add.
+
+**Decisions are nodes, not log lines.** A decision connects to the request it answers, and through that to the person, the role and the risks. So "what was decided before on this risk" is a query, not a search through notes. `CITES` records which earlier decisions a reviewer relied on. The next reviewer can follow the reasoning back (`-[:CITES]->+`), and decisions that are often relied on rank higher.
+
+**An approval writes the access it grants.** Approving creates the `HAS_ROLE` relationship with `decision_id` on it, in the same transaction as the decision. Every grant made through Eidetic therefore points to why it exists and when it ends. Expired grants stay in the graph with their dates, and every query asks what was in force on a given day.
+
+**Dates are dates.** `since`, `expires` and `decided_at` are stored as Cypher `date` values and compared with `date($asOf)`. That makes the sample company's "today", 10 December 2026, a parameter, so the same question gives the same answer whenever it is asked.
+
+## Why Relate, and why a directory store
+
+Relate runs inside the Python process, so it needs no server, account or API key. `pip install -r requirements.txt` is the whole setup.
+
+The store is a directory, not a single `.rl` file, for two reasons:
+
+- **It can be read while it is being written.** `.mcp.json` starts Relate's own MCP server on `data/work` with `--read-only=live`. Claude can explore the graph while the page or `decide` records new decisions, and it sees them without a restart. A single file would be locked by the writer.
+- **It is readable on GitHub.** `RELATE_SNAPSHOT_FORMAT=json` makes `data/seed/graph.json` plain JSON, so judges can open the committed graph in the browser and see exactly what Eidetic runs on.
+
+The source data is in `data/csv`. `python -m eidetic build --force` rebuilds the store from it, and `python -m eidetic reset` copies `data/seed` to `data/work`, the copy the page and commands write to.

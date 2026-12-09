@@ -87,3 +87,17 @@ class Store(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExploreDoc(unittest.TestCase):
+    def test_every_query_in_explore_md_runs_and_finds_something(self):
+        import re
+        text = (Path(__file__).parent.parent / "docs" / "explore.md").read_text(encoding="utf-8")
+        queries = re.findall(r"```cypher\n(.*?)```", text, re.S)
+        self.assertEqual(len(queries), 9)
+        conn = db.connect(db.SEED, read_only=True)
+        try:
+            for q in queries:
+                self.assertTrue(db.rows(conn, q), q)
+        finally:
+            conn.close()
