@@ -1,0 +1,31 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-01",
+        "routes": [
+          [
+            "Arjun Mehta",
+            "Payment Approver",
+            "approve_payment"
+          ]
+        ],
+        "past_decisions": [
+          "DEC-0001",
+          "DEC-0002",
+          "DEC-0003"
+        ]
+      }
+    ]
+  },
+  "seconds": 25.0,
+  "tokens_in": 58198,
+  "tokens_out": 2561,
+  "list_price_usd": 0.0590102,
+  "tool_calls": 4,
+  "denied": 0,
+  "ended": "success",
+  "left_folder": false
+}

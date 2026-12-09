@@ -1,0 +1,27 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-06",
+        "routes": [
+          [
+            "Sven Aalto",
+            "Treasury Operator",
+            "release_bank_payment"
+          ]
+        ],
+        "past_decisions": []
+      }
+    ]
+  },
+  "seconds": 8.5,
+  "tokens_in": 19948,
+  "tokens_out": 761,
+  "list_price_usd": 0.08486690000000001,
+  "tool_calls": 0,
+  "denied": 0,
+  "ended": "success",
+  "left_folder": false
+}

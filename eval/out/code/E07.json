@@ -1,0 +1,31 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-04",
+        "routes": [
+          [
+            "Farid Haddad",
+            "Ledger",
+            "General Accounting",
+            "Accountant",
+            "post_journal"
+          ]
+        ],
+        "past_decisions": [
+          "DEC-0007"
+        ]
+      }
+    ]
+  },
+  "seconds": 22.9,
+  "tokens_in": 72583,
+  "tokens_out": 2202,
+  "list_price_usd": 0.0554546,
+  "tool_calls": 5,
+  "denied": 1,
+  "ended": "success",
+  "left_folder": false
+}

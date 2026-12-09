@@ -8,6 +8,7 @@ from . import db
 from .build import build, reset
 from .check import BadInput, check, render
 from .decide import decide
+from .evaluate import report, run_claude
 from .generate import generate
 
 
@@ -40,6 +41,10 @@ def main(argv=None):
     save.add_argument("--note")
     save.add_argument("--as-of", type=iso_date, default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
     save.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    measure = commands.add_parser("eval", help="score the 24 test requests and write eval/RESULTS.md")
+    measure.add_argument("--claude", choices=["files", "code"],
+                         help="first ask Claude the requests not yet saved (needs Claude Code; uses your allowance)")
+    measure.add_argument("--only", help="case ids, e.g. E10,E15")
     args = parser.parse_args(argv)
 
     if args.command == "generate":
@@ -52,6 +57,10 @@ def main(argv=None):
             print(f"  {row['label']:<11}{row['n']}")
         conn.close()
         print(f"Built {db.SEED}")
+    elif args.command == "eval":
+        if args.claude:
+            run_claude(args.claude, args.only and args.only.split(","))
+        report()
     elif args.command == "reset":
         print(f"{db.WORK}: {reset()}")
     else:

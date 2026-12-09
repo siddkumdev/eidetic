@@ -1,0 +1,30 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-02",
+        "routes": [
+          [
+            "Tara Nguyen",
+            "Purchase Order Approver",
+            "approve_po"
+          ]
+        ],
+        "past_decisions": [
+          "DEC-0009",
+          "DEC-0010"
+        ]
+      }
+    ]
+  },
+  "seconds": 9.3,
+  "tokens_in": 19944,
+  "tokens_out": 821,
+  "list_price_usd": 0.08545090000000001,
+  "tool_calls": 0,
+  "denied": 0,
+  "ended": "success",
+  "left_folder": false
+}

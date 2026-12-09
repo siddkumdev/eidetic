@@ -6,8 +6,8 @@ Eidetic is being built for the Relate by Neo4j Hackathon (December 2026). It use
 [Relate](https://github.com/relatedb/relate), an embedded graph database, to find risky permission
 combinations that a new role would create, including ones inherited through nested teams.
 
-**Status: work in progress.** `check`, `decide` and the Claude Code integration work. The measured
-comparison and the user interface are not written yet.
+**Status: work in progress.** `check`, `decide`, the Claude Code integration and the measured
+comparison work. The user interface is not written yet.
 
 ## Try it
 
@@ -86,6 +86,25 @@ configuration with your own absolute path (on Windows, write each `\` as `\`):
 { "mcpServers": { "eidetic": { "command": "relate",
   "args": ["serve", "--database", "/absolute/path/to/eidetic/data/work", "--mcp", "stdio", "--read-only=live"] } } }
 ```
+
+## Measured against Claude alone
+
+24 test requests, answered by Eidetic's query, by Claude reading the same CSV files, and by Claude
+allowed to write and run code. Full table and warnings: [eval/RESULTS.md](eval/RESULTS.md).
+
+**All three got every request right.** At this size (300 people, written rules) the graph was not
+more accurate than Claude. What differed was the cost of an answer: the query took a few
+milliseconds and used no language model; Claude took about 9 seconds and 21,000 tokens reading the
+files, and about 20 seconds and 64,000 tokens with code. That compares the `check` command, not
+asking through Claude Code, which uses Claude too.
+
+```
+python -m eidetic eval
+```
+
+re-scores Eidetic offline and rewrites the table from the saved Claude answers. To ask Claude again,
+delete `eval/out/files` or `eval/out/code` and add `--claude files` or `--claude code` (uses your
+Claude allowance).
 
 ## How it uses Relate
 

@@ -1,0 +1,27 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-05",
+        "routes": [
+          [
+            "Chidi Eze",
+            "Payroll Admin",
+            "edit_payroll"
+          ]
+        ],
+        "past_decisions": []
+      }
+    ]
+  },
+  "seconds": 9.4,
+  "tokens_in": 19948,
+  "tokens_out": 879,
+  "list_price_usd": 0.08604690000000001,
+  "tool_calls": 0,
+  "denied": 0,
+  "ended": "success",
+  "left_folder": false
+}

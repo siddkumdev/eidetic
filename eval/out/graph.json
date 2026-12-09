@@ -1,0 +1,427 @@
+{
+  "E01": {
+    "seconds": 0.004,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-01",
+          "routes": [
+            [
+              "Arjun Mehta",
+              "Payment Approver",
+              "approve_payment"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0002",
+            "DEC-0001",
+            "DEC-0003"
+          ]
+        }
+      ]
+    }
+  },
+  "E02": {
+    "seconds": 0.002,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-04",
+          "routes": [
+            [
+              "Bea Santos",
+              "Accountant",
+              "post_journal"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0007"
+          ]
+        }
+      ]
+    }
+  },
+  "E03": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-05",
+          "routes": [
+            [
+              "Chidi Eze",
+              "Payroll Admin",
+              "edit_payroll"
+            ]
+          ],
+          "past_decisions": []
+        }
+      ]
+    }
+  },
+  "E04": {
+    "seconds": 0.0016,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-06",
+          "routes": [
+            [
+              "Dmitri Volkov",
+              "Treasury Operator",
+              "release_bank_payment"
+            ]
+          ],
+          "past_decisions": []
+        }
+      ]
+    }
+  },
+  "E05": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-02",
+          "routes": [
+            [
+              "Elif Kaya",
+              "Purchase Order Approver",
+              "approve_po"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0009",
+            "DEC-0010"
+          ]
+        }
+      ]
+    }
+  },
+  "E06": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-01",
+          "routes": [
+            [
+              "Priya Nair",
+              "AP Processing",
+              "Accounts Payable",
+              "Vendor Admin",
+              "create_supplier"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0002",
+            "DEC-0001",
+            "DEC-0003"
+          ]
+        }
+      ]
+    }
+  },
+  "E07": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-04",
+          "routes": [
+            [
+              "Farid Haddad",
+              "Ledger",
+              "General Accounting",
+              "Accountant",
+              "post_journal"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0007"
+          ]
+        }
+      ]
+    }
+  },
+  "E08": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-03",
+          "routes": [
+            [
+              "Grace Liu",
+              "Inbound",
+              "Warehouse",
+              "Goods Receiver",
+              "receive_goods"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0008"
+          ]
+        }
+      ]
+    }
+  },
+  "E09": {
+    "seconds": 0.0018,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-02",
+          "routes": [
+            [
+              "Hugo Marin",
+              "Dispatch",
+              "Logistics",
+              "Operations",
+              "Buyer",
+              "create_po"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0009",
+            "DEC-0010"
+          ]
+        }
+      ]
+    }
+  },
+  "E10": {
+    "seconds": 0.0021,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-01",
+          "routes": [
+            [
+              "Ines Duarte",
+              "Project Meridian",
+              "Accounts Payable",
+              "Vendor Admin",
+              "create_supplier"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0002",
+            "DEC-0001",
+            "DEC-0003"
+          ]
+        }
+      ]
+    }
+  },
+  "E11": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-03",
+          "routes": [
+            [
+              "Jonas Weber",
+              "Team Kestrel",
+              "Invoice Approver",
+              "approve_invoice"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0008"
+          ]
+        }
+      ]
+    }
+  },
+  "E12": {
+    "seconds": 0.0015,
+    "answer": {
+      "risks": []
+    }
+  },
+  "E13": {
+    "seconds": 0.0014,
+    "answer": {
+      "risks": []
+    }
+  },
+  "E14": {
+    "seconds": 0.0014,
+    "answer": {
+      "risks": []
+    }
+  },
+  "E15": {
+    "seconds": 0.002,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-01",
+          "routes": [
+            [
+              "Nikhil Das",
+              "Vendor Admin",
+              "create_supplier"
+            ],
+            [
+              "Nikhil Das",
+              "AP Processing",
+              "Accounts Payable",
+              "Vendor Admin",
+              "create_supplier"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0002",
+            "DEC-0001",
+            "DEC-0003"
+          ]
+        }
+      ]
+    }
+  },
+  "E16": {
+    "seconds": 0.002,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-04",
+          "routes": [
+            [
+              "Olga Petrov",
+              "Month End",
+              "General Accounting",
+              "Accountant",
+              "post_journal"
+            ],
+            [
+              "Olga Petrov",
+              "Ledger",
+              "General Accounting",
+              "Accountant",
+              "post_journal"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0007"
+          ]
+        }
+      ]
+    }
+  },
+  "E17": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-02",
+          "routes": [
+            [
+              "Pedro Alves",
+              "Dispatch",
+              "Logistics",
+              "Operations",
+              "Buyer",
+              "create_po"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0009",
+            "DEC-0010"
+          ]
+        }
+      ]
+    }
+  },
+  "E18": {
+    "seconds": 0.0021,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-01",
+          "routes": [],
+          "past_decisions": [
+            "DEC-0002",
+            "DEC-0001",
+            "DEC-0003"
+          ]
+        }
+      ]
+    }
+  },
+  "E19": {
+    "seconds": 0.002,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-01",
+          "routes": [],
+          "past_decisions": [
+            "DEC-0002",
+            "DEC-0001",
+            "DEC-0003"
+          ]
+        }
+      ]
+    }
+  },
+  "E20": {
+    "seconds": 0.0019,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-06",
+          "routes": [
+            [
+              "Sven Aalto",
+              "Treasury Operator",
+              "release_bank_payment"
+            ]
+          ],
+          "past_decisions": []
+        }
+      ]
+    }
+  },
+  "E21": {
+    "seconds": 0.0017,
+    "answer": {
+      "risks": [
+        {
+          "risk": "RISK-02",
+          "routes": [
+            [
+              "Tara Nguyen",
+              "Purchase Order Approver",
+              "approve_po"
+            ]
+          ],
+          "past_decisions": [
+            "DEC-0009",
+            "DEC-0010"
+          ]
+        }
+      ]
+    }
+  },
+  "E22": {
+    "seconds": 0.0014,
+    "answer": {
+      "risks": []
+    }
+  },
+  "E23": {
+    "seconds": 0.0013,
+    "answer": {
+      "risks": []
+    }
+  },
+  "E24": {
+    "seconds": 0.0014,
+    "answer": {
+      "risks": []
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-06",
+        "routes": [
+          [
+            "Dmitri Volkov",
+            "Treasury Operator",
+            "release_bank_payment"
+          ]
+        ],
+        "past_decisions": []
+      }
+    ]
+  },
+  "seconds": 18.8,
+  "tokens_in": 57144,
+  "tokens_out": 1576,
+  "list_price_usd": 0.0463326,
+  "tool_calls": 4,
+  "denied": 0,
+  "ended": "success",
+  "left_folder": false
+}

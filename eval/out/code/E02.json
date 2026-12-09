@@ -1,0 +1,29 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-09",
+  "answer": {
+    "risks": [
+      {
+        "risk": "RISK-04",
+        "routes": [
+          [
+            "Bea Santos",
+            "Accountant",
+            "post_journal"
+          ]
+        ],
+        "past_decisions": [
+          "DEC-0007"
+        ]
+      }
+    ]
+  },
+  "seconds": 23.1,
+  "tokens_in": 88086,
+  "tokens_out": 1941,
+  "list_price_usd": 0.0559821,
+  "tool_calls": 6,
+  "denied": 1,
+  "ended": "success",
+  "left_folder": false
+}
