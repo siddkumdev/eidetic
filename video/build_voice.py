@@ -97,6 +97,6 @@ if __name__ == "__main__":
     dst = HERE / "public" / "voice" / "voiceover.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "pcm_s16le", str(dst)],
                    input=track.astype(np.float32).tobytes(), check=True)
-    (HERE / "src" / "voice.json").write_text(json.dumps(spoken) + "\n", encoding="utf-8", newline="\n")  # Demo.tsx lowers the music under these
+    (HERE / "src" / "voice.json").write_text(json.dumps(spoken) + "\n", encoding="utf-8")  # Demo.tsx lowers the music under these
     print("\n".join(report))
     print(f"{dst}: {len(track) / SR:.1f} s, {loudness(track):.1f} LUFS (target {TARGET_LUFS})")
