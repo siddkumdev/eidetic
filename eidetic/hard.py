@@ -168,6 +168,8 @@ CHECKS = [
     {"id": "L2", "kind": "limit", "amount": 4700, "as_of": TODAY},
     {"id": "L3", "kind": "limit", "amount": 4500, "as_of": TODAY},
     {"id": "L4", "kind": "limit", "amount": 4400, "as_of": "2026-06-30"},
+    {"id": "T1", "kind": "trace", "decision": "DEC-0001", "as_of": TODAY},
+    {"id": "T2", "kind": "trace", "decision": "DEC-0001", "as_of": "2026-03-25"},
     {"id": "R1", "kind": "rewrite", "decision": "DEC-0001", "as_of": TODAY},
     {"id": "R2", "kind": "rewrite", "decision": "DEC-0002", "as_of": TODAY},
     {"id": "R3", "kind": "rewrite", "decision": "DEC-0001", "as_of": "2026-04-01"},
@@ -175,6 +177,13 @@ CHECKS = [
 
 
 def check_truth(data, q):
+    if q["kind"] == "trace":
+        made = {v["id"]: v["created_by"] for v in data["vendors"]}
+        h = next(x for x in data["history"] if x["decision_id"] == q["decision"])
+        pays = sorted(p["id"] for p in data["payments"] if p["run_by"] == h["person_id"] == made[p["vendor_id"]]
+                      and h["decided_at"] <= p["paid_at"] <= (h["expires"] or "9999") and p["paid_at"] <= q["as_of"])
+        tainted = next((x["relied_on_by"] for x in truth(data, {"kind": "taint", "as_of": q["as_of"]})["tainted"] if x["decision"] == q["decision"]), [])
+        return {"payments": pays, "followed": tainted}
     if q["kind"] == "limit":
         made = {v["id"]: v["created_by"] for v in data["vendors"]}
         pays = [p for p in data["payments"] if p["paid_at"] <= q["as_of"]]
@@ -234,6 +243,9 @@ def check_truth(data, q):
 
 
 def check_graph(conn, q):
+    if q["kind"] == "trace":
+        r = engine.trace(conn, q["decision"], q["as_of"])
+        return {"payments": sorted(p["id"] for p in r["payments"]), "followed": sorted(f["id"] for f in r["followed"])}
     if q["kind"] == "limit":
         r = engine.limit(conn, q["amount"], q["as_of"])
         return {k: r[k] for k in ("second_approvals", "near", "own_caught", "own_caught_total")} | {"bunched": sorted(b["ids"] for b in r["bunched"])}

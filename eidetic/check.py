@@ -428,6 +428,17 @@ def limit(conn, amount, as_of):
     return dict(db.rows(conn, queries.LIMIT_TOTALS, params)[0], limit=int(amount), as_of=as_of, bunched=out)
 
 
+def trace(conn, decision, as_of):
+    """One query from an approval that went wrong to everything that followed: who decided, the supplier the person
+    set up, the payments to it while the approval was in force, and every later decision that relied on it."""
+    started = time.perf_counter()
+    found = db.rows(conn, queries.TRACE, {"decision": decision, "asOf": as_of})
+    if not found:
+        raise BadInput(f"{decision}: no approval followed by payments to a supplier the same person set up, on or before {as_of}")
+    return dict(found[0], as_of=as_of, total=sum(p["amount"] for p in found[0]["payments"]), query=queries.TRACE.strip(),
+                ms=round((time.perf_counter() - started) * 1000, 2))
+
+
 def taint(conn, as_of):
     """Approvals whose grantee then paid a supplier they set up, and every later decision that relied on them."""
     return db.rows(conn, queries.TAINT, {"asOf": as_of})

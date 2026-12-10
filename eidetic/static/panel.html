@@ -82,6 +82,23 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #tracks .lever text { font: 700 9px var(--mono); fill: var(--amber); letter-spacing: .12em; }
 #tracks .lever rect.hit { fill: transparent; }
 #tracks .lever:hover line, #tracks .lever:focus line { stroke: var(--amber); }
+#tracks .tr-edge { fill: none; stroke: var(--red); stroke-width: 3; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw .9s ease-out forwards; }
+#tracks .tr-edge.cites { stroke-dasharray: 6 5; stroke-dashoffset: 0; animation: fadein .6s ease-out both; }
+#tracks .tr-edge-label { font: 700 9px var(--mono); letter-spacing: .12em; fill: var(--red); animation: fadein .5s ease-out both; }
+#tracks .tr-step { cursor: pointer; animation: fadein .5s ease-out both; }
+#tracks .tr-step:focus { outline: none; }
+#tracks .tr-step.on .tr-title, #tracks .tr-step:focus .tr-title { fill: var(--amber); }
+#tracks .tr-dot { fill: var(--panel); stroke: var(--engrave); stroke-width: 2; }
+#tracks .tr-dot.red { stroke: var(--red); fill: #2a1414; }
+#tracks .tr-title { font: 600 13px var(--sans); fill: var(--engrave); }
+#tracks .tr-sub { font: 10px var(--mono); fill: var(--dim); }
+#tracks .limit { stroke: var(--amber); stroke-dasharray: 4 4; }
+.proof pre.snip { font: 10px/1.4 var(--mono); color: var(--amber); white-space: pre-wrap; margin: 6px 0; }
+#tracks.still * { animation: none !important; }
+#tracks.still .tr-edge { stroke-dashoffset: 0; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #tracks .tr-edge, #tracks .tr-edge-label, #tracks .tr-step { animation: none; stroke-dashoffset: 0; } }
 #legend { position: absolute; left: 18px; top: 12px; display: flex; gap: 16px; font: 10px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; pointer-events: none; flex-wrap: wrap; }
 #legend span { display: flex; gap: 6px; align-items: center; }
 #legend i { display: inline-block; width: 18px; height: 4px; }

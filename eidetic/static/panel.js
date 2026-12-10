@@ -157,7 +157,10 @@ function renderTicket() {
 function verdict() {
   const r = current(), c = S.check, p = S.proof, first = c.person.name;
   const decided = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
-  const w = S.rewrite;
+  const w = S.rewrite, tr = S.trace;
+  if (tr) return el("div", { class: "verdict red" }, el("b", { text: `TRACE: WHAT FOLLOWED ${tr.decision}` }),
+    el("span", { text: `${tr.decided_by} approved ${tr.role} for ${tr.person}. ${tr.person} set up ${tr.vendor}, then paid it ${tr.payments.length} times while the approval was in force, ${money(tr.total)} in all, each under the second-approver line. ${tr.followed.length ? `${tr.followed.map((f) => f.id).join(" and ")} relied on it later.` : ""} One Relate query found all of it in ${fmtMs(tr.ms)}. Click a step for the part of the query that proves it.` }),
+    el("button", { onclick: () => { S.trace = null; refresh(); }, text: "Back to the request" }));
   if (w) return el("div", { class: "verdict amber" }, el("b", { text: `REWRITE: IF ${w.decision} HAD BEEN DENIED` }),
     el("span", { text: `${w.stopped.length ? `${w.stopped.length} payments (${money(w.stopped_total)}) to ${w.stopped[0].vendor} could not have been set up and released by ${w.stopped[0].person} alone. ` : "No payment would change: nobody it approved paid a supplier they set up. "}${w.untainted.length ? `${w.untainted.join(", ")} would no longer rest on a tainted precedent. ` : ""}Conflicts on ${day(w.as_of)}: ${w.before.conflicts} → ${w.after.conflicts}. Replayed in a Relate transaction in ${fmtMs(w.ms)} and rolled back.` }),
     el("button", { onclick: () => { S.rewrite = null; renderTicket(); drawGraph(); if (S.tab === "register") openTab("register", { quiet: true }); }, text: "Back to what happened" }));
@@ -180,7 +183,7 @@ function verdict() {
     el("span", {}, k.toxic_role ? `${c.role.name} gives both halves of ${k.risk} ${k.name} by itself: ${k.why.toLowerCase()}.`
       : `With this role, ${first} would hold both halves of ${k.risk} ${k.name}${more}: ${k.why.charAt(0).toLowerCase() + k.why.slice(1)}.`,
       src ? el("span", { class: "then", text: ` The last approval of this kind, ${src.source}, was followed by ${money(src.total)} paid to a supplier ${src.name} set up.` }) : null,
-      src ? el("button", { onclick: () => openTab("register"), text: "See what happened" }) : null), back);
+      src ? el("button", { onclick: () => openTrace(src.source), text: "See what happened" }) : null), back);
 }
 
 function showEmpty(text) {
@@ -253,7 +256,75 @@ function railPath(a, b) {
   return `M${a.x},${a.y} H${a.x + lead} L${a.x + lead + run},${b.y} H${b.x}`;
 }
 
+// ---- Trace: the approval that went wrong and everything that followed, drawn across the whole stage
+async function openTrace(decision) {
+  clearSandbox();
+  S.trace = await api(`/api/trace?${q({ decision, as_of: S.asOf })}`);
+  S.traceStep = 0;
+  closeDrawer();  // the chain needs the whole stage
+  renderTicket(); drawTracks(null); renderActions(); renderReadout();
+  hud(`trace: one query, ${fmtMs(S.trace.ms)}`);
+}
+
+function traceSteps(t) {
+  const c = S.check, same = c && c.role.id === t.role_id && !S.view;
+  const snip = (re) => t.query.split("\n").filter((l) => re.test(l)).join("\n");
+  const steps = [
+    { title: t.decided_by, sub: [`approved ${t.decision}, ${day(t.decided_at)}`, `“${t.reason}”`], edge: "GRANTED", snip: snip(/^MATCH \(d:Decision/) },
+    { title: `${t.person} gets ${t.role}`, sub: [`until ${day(t.expires)}`, `on condition: ${t.conditions}`], edge: "SETS UP", snip: snip(/\[:ON\]|\[:FOR\]/) },
+    { title: t.vendor, sub: [`set up by ${t.person}, ${day(t.vendor_created)}`, `${t.vendor_id}`], edge: `PAID ${t.payments.length}×`, snip: snip(/CREATED_BY/) },
+    { title: `${t.payments.length} payments, ${money(t.total)}`, sub: [`${day(t.payments[0].paid_at)} – ${day(t.payments.at(-1).paid_at)}`, `largest ${money(Math.max(...t.payments.map((p) => p.amount)))}, all under the line`, `released by ${t.person}`], bars: true, edge: "CITED BY", snip: snip(/RUN_BY|paid_at <=/), red: true },
+    ...t.followed.map((f, i) => ({ title: `${f.id} ${f.outcome}`, sub: [`${day(f.decided_at)}, ${f.decided_by} for ${f.person}`, `relied on ${f.cites}`, `“${f.reason}”`], edge: i < t.followed.length - 1 ? "CITED BY" : same ? "SAME ROLE, TODAY" : null, snip: snip(/CITES/), red: true })),
+  ];
+  if (same) steps.push({ title: `${c.person.name} asks for ${c.role.name}`, sub: [`${current().ticket} · ${day(S.asOf)}`, c.risks.length ? `blocked: ${c.risks.map((k) => k.risk).join(", ")}` : "no forbidden pair"], lock: true, snip: "Eidetic's request check: every route from the person to a forbidden pair, through nested teams" });
+  return steps;
+}
+
+function drawTrace(still = false) {
+  $("tracks").classList.toggle("still", still);  // picking a step redraws without replaying the animation
+  const t = S.trace, svg = $("tracks"), W = Math.max(640, svg.clientWidth), H = Math.max(360, svg.clientHeight);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  // one row, read left to right like the year it happened in
+  const steps = traceSteps(t), colW = W / steps.length, rowY = Math.min(80, H * 0.2);
+  steps.forEach((s, i) => { s.x = colW * (i + 0.5); s.y = rowY; });
+  const g = [];
+  const wrap = (text, w) => { const out = [], words = String(text).split(" "); let line = "";
+    for (const x of words) { if ((line + " " + x).trim().length * 6.2 > w && line) { out.push(line); line = x; } else line = (line + " " + x).trim(); }
+    return line ? [...out, line] : out; };
+  steps.forEach((s, i) => {
+    const n = steps[i + 1];
+    if (!n) return;
+    const d = n.y === s.y ? `M${s.x},${s.y}H${n.x}` : `M${s.x},${s.y}V${(s.y + n.y) / 2 - 20}H${n.x}V${n.y}`;
+    const cites = s.edge?.startsWith("CITED") || s.edge?.startsWith("SAME");
+    g.push(sv("path", { d, class: "tr-edge" + (cites ? " cites" : ""), style: `animation-delay:${i * 0.35}s` }));
+    const lx = n.y === s.y ? (s.x + n.x) / 2 : n.x + 8, ly = n.y === s.y ? s.y - 10 : (s.y + n.y) / 2 - 26;
+    if (s.edge) g.push(sv("text", { x: lx, y: ly, "text-anchor": n.y === s.y ? "middle" : "start", class: "tr-edge-label", style: `animation-delay:${i * 0.35 + 0.2}s`, text: s.edge }));
+  });
+  steps.forEach((s, i) => {
+    const on = S.traceStep === i, kids = [];
+    kids.push(s.lock ? sv("rect", { x: -9, y: -9, width: 18, height: 18, transform: "rotate(45)", class: "tr-dot red" }) : sv("circle", { r: on ? 9 : 7, class: "tr-dot" + (s.red ? " red" : "") }));
+    let y = 26;
+    for (const line of wrap(s.title, colW - 14)) { kids.push(sv("text", { x: 0, y, "text-anchor": "middle", class: "tr-title", text: line })); y += 15; }
+    for (const sub of s.sub) for (const line of wrap(sub, colW - 14)) { kids.push(sv("text", { x: 0, y, "text-anchor": "middle", class: "tr-sub", text: line })); y += 13; }
+    if (s.bars) {
+      const max = 5000, bw = 8, x0 = -(t.payments.length * (bw + 4)) / 2, by = y + 34;
+      kids.push(sv("line", { x1: x0 - 6, x2: -x0 + 6, y1: by - 32, y2: by - 32, class: "limit" }), sv("text", { x: -x0 + 10, y: by - 29, class: "tr-sub", style: "fill:var(--amber)", text: "$5,000" }));
+      t.payments.forEach((p, j) => { const h = 32 * p.amount / max; kids.push(sv("rect", { x: x0 + j * (bw + 4), y: by - h, width: bw, height: h, fill: "var(--red)" }, sv("title", { text: `${p.id}: ${money(p.amount)}, ${day(p.paid_at)}` }))); });
+    }
+    g.push(sv("g", { class: "tr-step" + (on ? " on" : ""), transform: `translate(${s.x},${s.y})`, tabindex: 0, role: "button", "aria-label": `${s.title}. ${s.sub.join(". ")}`, style: `animation-delay:${i * 0.35}s`,
+      onclick: () => pickStep(i), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickStep(i); } } }, ...kids));
+  });
+  fill(svg, ...g);
+}
+
+function pickStep(i) {
+  S.traceStep = i; drawTrace(true); renderReadout();
+  document.querySelectorAll("#tracks .tr-step")[i]?.focus();
+}
+
 function drawTracks(L, { animate = false } = {}) {
+  $("legend").style.display = S.trace ? "none" : ""; $("tracks").classList.remove("still");
+  if (S.trace) return drawTrace();
   S.layout = L; S.layoutCheck = L.check;
   $("stage").querySelector(".empty")?.remove();
   const svg = $("tracks");
@@ -371,7 +442,7 @@ function hover(e, f) {
 
 // ---- levers: the cut runs inside a Relate transaction that is always rolled back
 // switches stack: every flip re-runs ONE rolled-back transaction holding all the cuts (and any move or team grant)
-function clearSandbox() { S.cuts = []; S.extra = null; S.proof = null; S.solved = null; S.rewrite = null; }
+function clearSandbox() { S.cuts = []; S.extra = null; S.proof = null; S.solved = null; S.rewrite = null; S.trace = null; }
 async function pull(fix) {
   const id = fix.key.join("|");
   S.cuts = S.cuts.some((c) => c.key.join("|") === id) ? S.cuts.filter((c) => c.key.join("|") !== id) : [...S.cuts, fix];
@@ -408,6 +479,13 @@ function applyAnswer(a) {
 
 function renderReadout() {
   const p = S.proof, box = [];
+  if (S.trace) {
+    const t = S.trace, s = traceSteps(t)[S.traceStep ?? 0];
+    const inline = t.query.replace(/\$decision/g, `'${t.decision}'`).replace(/\$asOf/g, `'${t.as_of}'`);
+    return fill($("readout"), el("div", { class: "proof" }, el("b", { text: s.title.toUpperCase() }), el("div", { class: "dim", text: "PROVED BY THIS PART OF THE ONE QUERY:" }),
+      el("pre", { class: "snip", text: s.snip }),
+      el("button", { class: "small", onclick: () => { toggleConsole(true); $("cypher").value = inline; runCypher(true); }, text: "Run the whole query in the Cypher terminal" })));
+  }
   if (p) {
     const cleared = p.before.risks.filter((x) => !p.after.risks.includes(x));
     const lost = p.lost.reduce((a, x) => a + 1, 0);
@@ -431,7 +509,7 @@ function renderReadout() {
 // the stage's own controls: Solve, and other changes to rehearse (a team gets the role, or the requester moves team)
 function renderActions() {
   const c = S.check;
-  if (!c || S.view || !c.risks.length) return fill($("actions"));
+  if (!c || S.view || S.trace || !c.risks.length) return fill($("actions"));
   const teams = [...new Map(c.risks.flatMap((k) => k.routes).flatMap((r) => r.ids.slice(1, -2).map((id, i) => [id, r.route[i + 1]]))).entries()];
   const home = c.risks.flatMap((k) => k.routes).find((r) => r.ids.length > 3);
   const pick = el("select", { "aria-label": "Rehearse another change", onchange: async (e) => {

@@ -195,6 +195,7 @@ class Parity(Served):
         calls += [("/api/solve?" + q(person=p, role=r, as_of="2026-12-10"), None) for p, r in
                   (("P-0219", "ROLE-PAY-APPROVER"), ("Olga Petrov", "ROLE-CONTROLLER"), ("Nikhil Das", "ROLE-PAY-APPROVER"), ("Quinn Parker", "ROLE-AP-SUPERUSER"))]
         calls += [(f"/api/limit?amount={a}&as_of={d}", None) for a, d in ((5000, "2026-12-10"), (4700, "2026-12-10"), (4500, "2026-12-10"), (4700, "2026-03-25"), (10000, "2026-12-10"))]
+        calls += [("/api/trace?decision=DEC-0001&as_of=2026-12-10", None), ("/api/trace?decision=DEC-0001&as_of=2026-03-25", None), ("/api/trace?decision=DEC-0002&as_of=2026-12-10", None)]
         calls += [("/api/rewrite?decision=DEC-0001&as_of=2026-12-10", None), ("/api/rewrite?decision=DEC-0002&as_of=2026-12-10", None),
                   ("/api/rewrite?decision=DEC-0001&as_of=2026-04-01", None), ("/api/rewrite?decision=DEC-0003&as_of=2026-12-10", None)]
         calls += [("/api/solve?as_of=2026-12-10", None), ("/api/solve?as_of=2026-03-24", None), ("/api/teams", None),

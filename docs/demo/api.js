@@ -425,6 +425,11 @@ export async function open(source) {
         for (const b of bunched) b.ids.sort(cmp);
         return { ...rows(Q.LIMIT_TOTALS, params)[0], limit: params.limit, as_of: params.asOf, bunched };
       }
+      case "/api/trace": {
+        const t0 = performance.now(), asOf = need("as_of"), decision = need("decision"), found = rows(Q.TRACE, { decision, asOf });
+        if (!found.length) throw new BadInput(`${decision}: no approval followed by payments to a supplier the same person set up, on or before ${asOf}`);
+        return { ...found[0], as_of: asOf, total: found[0].payments.reduce((a, p) => a + p.amount, 0), query: Q.TRACE.trim(), ms: Math.round((performance.now() - t0) * 100) / 100 };
+      }
       case "/api/rewrite": return rewrite(need("decision"), need("as_of"));
       case "/api/cypher": return cypher(needB("query"), body.params ?? {});
       case "/api/decide": return decide(body);

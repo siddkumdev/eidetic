@@ -264,3 +264,22 @@ RETURN payer.name AS payer, v.name AS vendor, size(ps) AS payments, reduce(s = 0
   [p IN ps | p.id] AS ids
 ORDER BY total DESC, payer
 """
+
+# --- Trace: one query walks from an approval that went wrong to everything that followed from it ---
+TRACE = """
+MATCH (d:Decision {id: $decision, outcome: 'approved'})-[:DECIDED_BY]->(dm:Person), (d)-[:ON]->(r:Request)-[:BY]->(p:Person), (r)-[:FOR]->(role:Role)
+MATCH (p)<-[:RUN_BY]-(pay:Payment)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)
+WHERE d.decided_at <= pay.paid_at <= d.expires AND pay.paid_at <= date($asOf)
+WITH d, dm, p, role, v, pay ORDER BY pay.paid_at, pay.id
+WITH d, dm, p, role, v, collect({id: pay.id, amount: pay.amount, paid_at: toString(pay.paid_at)}) AS payments
+OPTIONAL MATCH path = (later:Decision)-[:CITES]->{1,6}(d)
+WHERE later.decided_at <= date($asOf)
+OPTIONAL MATCH (later)-[:DECIDED_BY]->(ldm:Person)
+OPTIONAL MATCH (later)-[:ON]->(:Request)-[:BY]->(lp:Person)
+WITH d, dm, p, role, v, payments, later, ldm, lp, path ORDER BY length(path), later.decided_at
+RETURN d.id AS decision, toString(d.decided_at) AS decided_at, toString(d.expires) AS expires, d.reason AS reason, d.conditions AS conditions,
+  dm.name AS decided_by, p.name AS person, role.id AS role_id, role.name AS role,
+  v.id AS vendor_id, v.name AS vendor, toString(v.created_at) AS vendor_created, payments,
+  [x IN collect(CASE WHEN later IS NULL THEN NULL ELSE {id: later.id, outcome: later.outcome, decided_at: toString(later.decided_at), reason: later.reason,
+     decided_by: ldm.name, person: lp.name, cites: [n IN nodes(path) | n.id][1]} END) WHERE x IS NOT NULL] AS followed
+"""
