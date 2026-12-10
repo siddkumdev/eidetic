@@ -189,6 +189,21 @@ HISTORY = [
      "Peer review of own-team orders", "2027-07-31", ["RISK-02"], [9]),
 ]
 
+# Invented suppliers. The last one is the planted fake supplier (see FRAUD).
+VENDORS = ("Alder Packaging Co|Bramble Pallet Works|Cinder Road Haulage|Dunmore Office Supply|Eastfield Cleaning Group|"
+           "Fallow Print & Label|Granite Forklift Hire|Hollin Cold Storage|Ironbark Fasteners|Juniper Facilities|"
+           "Kettle Bay Freight|Lantern Signage|Marlow Shrink Wrap|Northcote Electrical|Oakhurst Uniforms|"
+           "Pebble Lane Couriers|Quarry Hill Plastics|Redwick Timber|Saltmarsh Fuel Cards|Thornbury IT Services|"
+           "Upland Security Patrols|Vale Street Catering|Willowmere Water|Yarrow Waste Services").split("|")
+# (person, supplier, created, [(paid on, amount)]): Lena Fischer held both halves of RISK-01 through DEC-0001,
+# whose condition was a second approver on payments over 5000. Every payment stays just under it.
+FRAUD = ("Lena Fischer", "Brightwater Freight Services", "2026-03-12",
+         [("2026-03-17", 4850), ("2026-03-24", 4920), ("2026-03-24", 4780),
+          ("2026-03-31", 4960), ("2026-04-07", 4875), ("2026-04-07", 4990)])
+# Who runs the weekly payment run (F110): the standing Payment Approver, or whoever an approved decision put in cover.
+PAYERS = [("2026-03-10", "2026-04-10", "Lena Fischer"), ("2026-09-14", "2026-10-14", "Omar Reyes")]
+PAYER = "Arjun Mehta"
+
 FIRST = ("Aisha Alex Amara Anika Bruno Carmen Daniel Deepa Elena Emeka Fatima Felix Gita Hana Ibrahim Isla "
          "Jamal Julia Karim Leila Lucas Maya Mateo Nadia Noah Pooja Rafael Sara Theo Yusuf Zara Anton").split()
 LAST = ("Adeyemi Baker Bianchi Chen Costa Dubois Evans Farah Garcia Gupta Hansen Ito Jovanovic Khan Kim "
@@ -254,7 +269,33 @@ def build_rows(seed=42):
         "risks": ";".join(risks), "cites": ";".join(f"DEC-{c:04d}" for c in cites),
     } for n, who, role, at, outcome, reason, conditions, expires, risks, cites in HISTORY]
 
+    # Suppliers are created by Accounts Payable staff (who hold FK01 through their department).
+    ap = {team_id[t] for t in TREE["Finance"]["Accounts Payable"]}
+    clerks = sorted({m["person_id"] for m in memberships if m["team_id"] in ap} - {person_id[n] for n in reserved})
+    created = sorted(f"2026-{rng.randint(2, 10):02d}-{rng.randint(1, 28):02d}" for _ in VENDORS)
+    created[0] = START
+    vendors = [{"id": f"V-{n:03d}", "name": name, "created_by": rng.choice(clerks), "created_at": at}
+               for n, (name, at) in enumerate(zip(VENDORS, created), 1)]
+    who, fake, fake_at, fake_paid = FRAUD
+    vendors.append({"id": f"V-{len(vendors) + 1:03d}", "name": fake, "created_by": person_id[who], "created_at": fake_at})
+
+    payments, day = [], date.fromisoformat("2026-02-03")  # a Tuesday: the run is weekly
+    extra = {}
+    for at, amount in fake_paid:
+        extra.setdefault(at, []).append(amount)
+    while day <= date.fromisoformat(AS_OF):
+        at = day.isoformat()
+        payer = next((p for start, end, p in PAYERS if start <= at <= end), PAYER)
+        ready = [v for v in vendors[:-1] if v["created_at"] < at]
+        paid = [(rng.choice(ready)["id"], rng.randint(9, 460) * 100) for _ in range(rng.randint(3, 6))]
+        paid += [(vendors[-1]["id"], amount) for amount in extra.get(at, [])]
+        payments += [{"id": f"PAY-{len(payments) + n:04d}", "vendor_id": v, "amount": amount, "paid_at": at,
+                      "run_by": person_id[payer]} for n, (v, amount) in enumerate(paid, 1)]
+        day = day.fromordinal(day.toordinal() + 7)
+
     return {
+        "vendors": vendors,
+        "payments": payments,
         "teams": teams,
         "people": people,
         "memberships": memberships,
@@ -325,6 +366,22 @@ def solve(data, person_id, role_id, as_of):
     return found
 
 
+def conflicts(data, as_of):
+    """Plain-Python scan: {(person id, risk id)} for everyone who holds both halves on as_of."""
+    permissions = role_permissions(data)
+    out = set()
+    for person in data["people"]:
+        held = set().union(*(permissions[role] for _, role in holdings(data, person["id"], as_of)))
+        out |= {(person["id"], k["id"]) for k in data["risks"] if {k["perm_a"], k["perm_b"]} <= held}
+    return out
+
+
+def self_paid(data):
+    """Plain-Python: payments run by the same person who created the supplier."""
+    made = {v["id"]: v["created_by"] for v in data["vendors"]}
+    return {p["id"] for p in data["payments"] if made[p["vendor_id"]] == p["run_by"]}
+
+
 def eval_cases(data):
     ids = {p["name"]: p["id"] for p in data["people"]}
     return [{"case": case, "kind": kind, "person_id": ids[name], "person": name, "role_id": f"ROLE-{role}",
@@ -343,6 +400,13 @@ def check_truth(data):
         stated = set(filter(None, entry["risks"].split(";")))
         if got != stated:
             raise ValueError(f"{entry['decision_id']} states risks {stated} but the data gives {got}")
+    fake = data["vendors"][-1]["id"]
+    planted = {p["id"] for p in data["payments"] if p["vendor_id"] == fake}
+    if self_paid(data) != planted or len(planted) != len(FRAUD[3]):
+        raise ValueError(f"self-paid payments {sorted(self_paid(data))} are not the planted {sorted(planted)}")
+    for p in data["payments"]:  # the planted payer really held both halves every time
+        if p["id"] in planted and (p["run_by"], "RISK-01") not in conflicts(data, p["paid_at"]):
+            raise ValueError(f"{p['id']}: the payer did not hold both halves of RISK-01 that day")
 
 
 def generate(csv_dir=db.CSV_DIR, eval_file=db.EVAL_FILE, seed=42):

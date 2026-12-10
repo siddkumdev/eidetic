@@ -17,11 +17,14 @@ flowchart LR
   Decision -- ON --> Request
   Decision -- DECIDED_BY --> Person
   Decision -- CITES --> Decision
+  Vendor -- CREATED_BY --> Person
+  Payment -- TO --> Vendor
+  Payment -- RUN_BY --> Person
 ```
 
 ## What is in the committed store
 
-There are 406 nodes and 534 relationships.
+There are 645 nodes and 987 relationships.
 
 | Node | Count | Properties |
 |---|---|---|
@@ -32,6 +35,8 @@ There are 406 nodes and 534 relationships.
 | Risk | 6 | `id`, `name`, `severity` (`high` or `medium`), `why` |
 | Request | 10 | `id`, `at` (date), and `note` (the ticket) on requests recorded through Eidetic |
 | Decision | 10 | `id`, `outcome` (`approved` or `denied`), `reason`, `conditions`, `decided_at`, `expires` |
+| Vendor | 25 | `id`, `name`, `created_at` (date): a supplier set up in SAP with FK01 |
+| Payment | 214 | `id`, `amount` (whole dollars), `paid_at` (date): one line of a weekly F110 payment run |
 
 | Relationship | Count | Meaning |
 |---|---|---|
@@ -45,6 +50,8 @@ There are 406 nodes and 534 relationships.
 | `ON` | 10 | The request a decision answers |
 | `DECIDED_BY` | 10 | Who decided |
 | `CITES` | 3 | An earlier decision this one relied on |
+| `CREATED_BY` | 25 | Who set up the supplier |
+| `TO`, `RUN_BY` | 214 each | Which supplier was paid, and who released the payment |
 
 ## Why it is shaped this way
 
@@ -55,6 +62,8 @@ There are 406 nodes and 534 relationships.
 **Decisions are nodes, not log lines.** A decision connects to the request it answers, and through that to the person, the role and the risks. So "what was decided before on this risk" is a query, not a search through notes. `CITES` records which earlier decisions a reviewer relied on. The next reviewer can follow the reasoning back (`-[:CITES]->+`), and decisions that are often relied on rank higher.
 
 **An approval writes the access it grants.** Approving creates the `HAS_ROLE` relationship with `decision_id` on it, in the same transaction as the decision. Every grant made through Eidetic therefore points to why it exists and when it ends. Expired grants stay in the graph with their dates, and every query asks what was in force on a given day.
+
+**Transactions sit next to access.** A `Payment` points to its supplier and to who released it, and the supplier points to who created it. "Used both halves" is then a closed loop, `(p)<-[:RUN_BY]-(:Payment)-[:TO]->(:Vendor)-[:CREATED_BY]->(p)`, and "who could have made this payment alone" is the company-wide scan run on the payment's date. Only supplier and payment records are loaded, so this covers RISK-01; journal, payroll or Okta logs would cover the others the same way.
 
 **Dates are dates.** `since`, `expires` and `decided_at` are stored as Cypher `date` values and compared with `date($asOf)`. That makes the sample company's "today", 10 December 2026, a parameter, so the same question gives the same answer whenever it is asked.
 

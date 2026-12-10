@@ -20,7 +20,8 @@ from pathlib import Path
 from . import db
 from .build import build
 from .check import check
-from .generate import build_rows, holdings, role_permissions
+from .generate import AS_OF, build_rows, conflicts, holdings, role_permissions, self_paid
+from .queries import SELF_PAID
 
 EVAL_DIR = db.ROOT / "eval"
 OUT = EVAL_DIR / "out"
@@ -201,6 +202,24 @@ def summarise(records, data):
     }
 
 
+def whole_company(data):
+    """Relate's scan against plain Python for all 300 people, on every payment-run date and today."""
+    from .check import scan_rows
+    days = sorted({p["paid_at"] for p in data["payments"]} | {AS_OF})
+    conn = db.connect(db.SEED, read_only=True)
+    try:
+        differ, held = [], 0
+        for day in days:
+            python = conflicts(data, day)
+            held += len(python)
+            if {(r["person"], r["risk"]) for r in scan_rows(conn, day)} != python:
+                differ.append(day)
+        used = {p["id"] for case in db.rows(conn, SELF_PAID, {"asOf": AS_OF}) for p in case["payments"]}
+    finally:
+        conn.close()
+    return {"days": len(days), "held": held, "differ": differ, "used": len(used), "used_agrees": used == self_paid(data)}
+
+
 def report():
     data = build_rows()
     graph = graph_answers()
@@ -231,6 +250,14 @@ def report():
                      + (f" Blocked tool calls: {r['denied']}." if side == "code" else "")
                      + (f" Runs that looked outside their folder: {', '.join(r['left_folder'])}."
                         if r["left_folder"] else ""))
+    whole = whole_company(data)
+    lines += ["", "## Whole company, checked against plain Python", "",
+              f"Relate's company-wide scan and a plain-Python reference that never touches the graph were run for all "
+              f"{len(data['people'])} people on {whole['days']} dates (every weekly payment run and today). "
+              + ("They agree on every date: " if not whole["differ"] else f"They differ on {', '.join(whole['differ'])}: ")
+              + f"{whole['held']} person-days of holding both halves of a forbidden pair. Payments released by the "
+              f"person who created the supplier: {whole['used']}, "
+              + ("the same set both ways." if whole["used_agrees"] else "NOT the same set both ways.")]
     lines += ["", "## Read before quoting these numbers", "",
               "- The company, records and risk rules are invented, and the same author wrote the data, the answer "
               "key and the tool. The key is computed in Python without the graph, but not by an independent person.",

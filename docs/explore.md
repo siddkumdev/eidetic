@@ -158,6 +158,20 @@ RETURN [t IN nodes(path) | t.name] AS up_the_tree
 |---|
 | AP Processing, Accounts Payable, Finance, Harbourline Supplies |
 
+## 10. Who paid a supplier they created themselves, and on whose approval?
+
+```cypher
+MATCH (p:Person)<-[:RUN_BY]-(pay:Payment)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)
+MATCH (p)-[h:HAS_ROLE]->(:Role)-[:GRANTS]->(:Permission {id: 'F110'})
+WHERE h.since <= pay.paid_at <= h.expires
+RETURN p.name AS person, v.name AS supplier, count(pay) AS payments, sum(pay.amount) AS total,
+  max(pay.amount) AS largest, h.decision_id AS paying_allowed_by
+```
+
+| person | supplier | payments | total | largest | paying_allowed_by |
+|---|---|---|---|---|---|
+| Lena Fischer | Brightwater Freight Services | 6 | 29375 | 4990 | DEC-0001 |
+
 ## See your own decisions
 
 Record a decision in the page (`python -m eidetic ui`) or with `python -m eidetic decide`, then run query 4 or 8 on `data/work` instead of `data/seed`. Your decision is there, with its reason and whatever you cited. `python -m eidetic reset` puts `data/work` back to the committed state.

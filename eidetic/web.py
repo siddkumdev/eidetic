@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import db
-from .check import BadInput, check, scan
+from .check import BadInput, check, payment, scan
 from .generate import AS_OF, INBOX
 from .decide import decide
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
@@ -113,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, run(True, lambda c: with_query(check(c, ask["person"], ask["role"], ask["as_of"]))))
             elif url.path == "/api/scan":
                 self.send(200, run(True, lambda c: dict(scan(c, ask.get("as_of") or AS_OF), query=SCAN.strip())))
+            elif url.path == "/api/payment":
+                self.send(200, run(True, lambda c: payment(c, ask["id"])))
             elif url.path == "/api/graph":
                 self.send(200, run(True, lambda c: {
                     "nodes": db.rows(c, GRAPH_NODES), "links": db.rows(c, GRAPH_LINKS, {"asOf": ask["as_of"]})}))

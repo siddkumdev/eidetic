@@ -128,3 +128,37 @@ class FixesAndScan(unittest.TestCase):
             expected |= {(person["id"], r["id"]) for r in self.data["risks"] if {r["perm_a"], r["perm_b"]} <= perms}
         self.assertEqual(found, expected)
         self.assertIn((self.ids["Marcus Bell"], "RISK-02"), found)
+
+
+class Money(unittest.TestCase):
+    """Used both halves, the look-back by payment, and what happened after a past approval."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.conn = db.connect(db.SEED, read_only=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def test_used_both_halves(self):
+        from eidetic.check import scan
+        used = scan(self.conn, AS_OF)["used"]
+        self.assertEqual([(u["name"], len(u["payments"]), u["total"]) for u in used], [("Lena Fischer", 6, 29375)])
+        self.assertIn("DEC-0001", {r["decision"] for r in used[0]["routes"]})
+        self.assertEqual(scan(self.conn, "2026-03-01")["used"], [])  # before the supplier existed
+
+    def test_who_could_have_paid(self):
+        from eidetic.check import payment
+        fake = payment(self.conn, "PAY-0043")
+        self.assertEqual(([c["person"]["name"] for c in fake["could"]], fake["run_by"], fake["created_by"]),
+                         (["Lena Fischer"], "Lena Fischer", "Lena Fischer"))
+        cover = payment(self.conn, "PAY-0155")  # Omar Reyes held both halves but paid someone else's supplier
+        self.assertEqual([c["person"]["name"] for c in cover["could"]], ["Omar Reyes"])
+        self.assertNotEqual(cover["run_by"], cover["created_by"])
+        self.assertEqual(payment(self.conn, "PAY-0090")["could"], [])
+
+    def test_precedent_shows_what_happened_after(self):
+        from eidetic.check import check
+        found = check(self.conn, "Priya Nair", "ROLE-PAY-APPROVER", AS_OF)["risks"][0]["precedents"]
+        self.assertEqual({p["decision"]: sum(p["self_paid"]) for p in found}, {"DEC-0001": 29375, "DEC-0002": 0, "DEC-0003": 0})

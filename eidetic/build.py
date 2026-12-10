@@ -4,7 +4,7 @@ import shutil
 
 from . import db
 
-LABELS = ("Person", "Team", "Role", "Permission", "Risk", "Request", "Decision")
+LABELS = ("Person", "Team", "Role", "Permission", "Risk", "Request", "Decision", "Vendor", "Payment")
 
 
 def read(csv_dir):
@@ -54,6 +54,11 @@ def load(conn, tables):
         "(d)-[:DECIDED_BY]->(a)", history)
     run("MATCH (q:Request {id: r.request_id}) UNWIND r.risks AS risk MATCH (k:Risk {id: risk}) "
         "CREATE (q)-[:TRIGGERS]->(k)", history)
+    run("MATCH (p:Person {id: r.created_by}) "
+        "CREATE (:Vendor {id: r.id, name: r.name, created_at: date(r.created_at)})-[:CREATED_BY]->(p)", t["vendors"])
+    run("MATCH (v:Vendor {id: r.vendor_id}), (p:Person {id: r.run_by}) "
+        "CREATE (x:Payment {id: r.id, amount: toInteger(r.amount), paid_at: date(r.paid_at)})-[:TO]->(v), "
+        "(x)-[:RUN_BY]->(p)", t["payments"])
     run("MATCH (d:Decision {id: r.decision_id}) UNWIND r.cites AS cited MATCH (old:Decision {id: cited}) "
         "CREATE (d)-[:CITES]->(old)", history)
     run("MATCH (p:Person {id: r.person_id}), (x:Role {id: r.role_id}) "

@@ -1,12 +1,20 @@
 # Eidetic
 
-Before you grant access, see what it combines with and what you decided last time.
+Before you grant access, see what it combines with and what you decided last time. After you grant
+it, see whether anyone used both halves.
 
 **Who it is for:** the finance controller or IT lead who approves access at a company of a few
 hundred people, without a dedicated identity-governance product, working from tickets and chat
 messages. Two things go wrong there. A person already gets half of a forbidden pair through a team
 two or three levels up, so the request looks harmless. And the reasons and conditions of last
 quarter's decision on the same risk are in someone's inbox, so each reviewer starts from nothing.
+
+It matters because the loss is real and slow to surface. Fraud examiners put the median occupational
+fraud at $104,000, running about 12 months before anyone finds it, and fake-supplier and false-invoice
+schemes are about a fifth of cases (ACFE, *Report to the Nations*, 2026). A city comptroller in Dixon,
+Illinois, who controlled both sides of its money, took $53.7 million over two decades; it surfaced only
+when a colleague covered the work during a leave
+([US Department of Justice](https://www.justice.gov/usao-ndil/pr/former-dixon-comptroller-rita-crundwell-sentenced-nearly-20-years-federal-prison-537)).
 
 Eidetic answers both from one graph. It uses [Relate](https://github.com/relatedb/relate), an
 embedded graph database, to find the risky combinations a new role would create, including ones
@@ -59,7 +67,37 @@ python -m eidetic scan --as-of 2026-12-10
 ```
 
 It finds Marcus Bell (one half granted by an earlier decision) and Ibrahim Nasser, who gets each
-half through a different team.
+half through a different team. Give an earlier `--as-of` to see who held both halves on that day.
+
+## Catch the money that already moved
+
+Holding both halves is a risk; using them is a loss. The sample company also has 25 suppliers and 214
+payments (invented, $4.99 million in all), linked in the graph to who created each supplier and who
+released each payment. `scan` puts first the people who did both:
+
+```
+USED BOTH HALVES  Lena Fischer created Brightwater Freight Services on 2026-03-12 and paid it 6 times, 29,375 in all
+```
+
+Lena was approved as Payment Approver in March (DEC-0001) on condition of a second approver on payments
+over 5,000. All six payments were under it. And when Priya asks for the same role today, the ledger of
+past decisions says so beside DEC-0001: *Afterwards: 6 payments to a supplier Lena created, $29,375,
+the largest $4,990*, and beside DEC-0002, which relied on it: *Relied on DEC-0001, which went wrong*.
+
+An investigator's question, answered from the dates on every grant:
+
+```
+python -m eidetic payment PAY-0043
+```
+
+lists everyone who could have created a supplier and paid it alone on the day that payment went out,
+and how each held both halves. For a payment in September it finds Omar Reyes, covering under DEC-0002,
+who held both halves but paid a supplier someone else created.
+
+This is the fraud Lena's case was planted to show; the check in
+[eval/RESULTS.md](eval/RESULTS.md#whole-company-checked-against-plain-python) is that a plain-Python
+reference, which never touches the graph, finds the same people holding both halves as Relate does for
+all 300 people on all 46 payment dates, and the same six payments.
 
 ## See it in your browser
 
@@ -83,9 +121,10 @@ company. Pick one and a single screen shows:
 - **Your decision**: approve or deny with a reason. It is saved in the graph with the decisions you cited,
   you get a receipt with its id, and the next request on the same risk shows it above.
 
-**Check anyone** at the bottom of the list checks any person and role. **Conflicts today** lists
-everyone who already holds a forbidden pair, with their routes; approve a risky request and the count
-goes up. **Whole company graph** shows everyone, faded, then zooms into the open request.
+**Check anyone** at the bottom of the list checks any person and role. **Conflicts today** opens with
+the money that already moved (payments to a supplier the payer created), each payment with a
+**Who could have done this alone?** look-back, then everyone who holds a forbidden pair, with their
+routes, on any date you pick; approve a risky request and today's count goes up. **Whole company graph** shows everyone, faded, then zooms into the open request.
 
 ![Priya's request in the browser view](docs/screen.jpg)
 
@@ -206,7 +245,7 @@ Claude allowance).
 `check` walks team membership to find where a right really comes from, then reads past decisions
 on the same risk and the links between them. The queries are in `eidetic/queries.py`.
 
-**Explore it yourself:** [docs/explore.md](docs/explore.md) has nine copy-paste queries with their
+**Explore it yourself:** [docs/explore.md](docs/explore.md) has ten copy-paste queries with their
 answers, from "where does Priya's access come from" to "who already holds both halves today".
 [docs/graph-model.md](docs/graph-model.md) has the diagram, counts, properties and why the graph is
 shaped this way.

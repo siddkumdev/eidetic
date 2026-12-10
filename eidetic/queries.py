@@ -57,7 +57,10 @@ RETURN d.id AS decision, d.outcome AS outcome, d.reason AS reason, d.conditions 
   toString(d.decided_at) AS decided_at, toString(d.expires) AS expires,
   p.name AS person, r.name AS role, a.name AS approver,
   same_role, same_team, same_dept, times_cited, cites, cited_by,
-  coalesce(d.outcome = 'approved' AND d.expires >= date($asOf), false) AS still_active
+  coalesce(d.outcome = 'approved' AND d.expires >= date($asOf), false) AS still_active,
+  [(p)<-[:RUN_BY]-(pay:Payment)-[:TO]->(:Vendor)-[:CREATED_BY]->(p)
+   WHERE d.outcome = 'approved' AND d.decided_at <= pay.paid_at <= d.expires AND pay.paid_at <= date($asOf)
+   | pay.amount] AS self_paid
 ORDER BY same_role DESC, same_team DESC, same_dept DESC, times_cited DESC, decided_at DESC, decision DESC
 LIMIT 5
 """
@@ -86,11 +89,30 @@ MATCH path = (p:Person)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->
 WHERE {active('h')}
   AND EXISTS {{ MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[other:HAS_ROLE]->(:Role)-[:GRANTS]->(half:Permission)-[:PART_OF]->(risk)
                WHERE half <> perm AND {active('other')} }}
+OPTIONAL MATCH (gd:Decision {{id: h.decision_id}})
 RETURN p.id AS person, p.name AS name, p.title AS title, p.dept AS dept,
   risk.id AS risk, risk.name AS risk_name, risk.why AS why, risk.severity AS severity, perm.id AS perm,
   [n IN nodes(path)[0..-1] | coalesce(n.name, n.id)] + [perm.id] AS route,
-  h.decision_id AS decision, toString(h.expires) AS expires
+  h.decision_id AS decision, gd.conditions AS conditions, toString(h.expires) AS expires
 ORDER BY risk, name, perm, size(route)
 """
 ALL_NAMES_IDS = "MATCH (n) WHERE n:Person OR n:Team OR n:Role RETURN n.id AS id, n.name AS name"
 ROOT_TEAMS = "MATCH (t:Team) WHERE NOT EXISTS { (t)-[:MEMBER_OF]->() } RETURN t.id AS id"
+
+# Used both halves: the person who released a payment also created the supplier it went to.
+SELF_PAID = """
+MATCH (p:Person)<-[:RUN_BY]-(pay:Payment)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)
+WHERE pay.paid_at <= date($asOf)
+WITH p, v, pay ORDER BY pay.paid_at, pay.id
+RETURN p.id AS person, p.name AS name, p.title AS title, p.dept AS dept,
+  v.id AS vendor, v.name AS vendor_name, toString(v.created_at) AS created_at,
+  collect({id: pay.id, amount: pay.amount, paid_at: toString(pay.paid_at)}) AS payments, sum(pay.amount) AS total
+ORDER BY total DESC
+"""
+PAID_TOTAL = "MATCH (pay:Payment) WHERE pay.paid_at <= date($asOf) RETURN count(pay) AS count, sum(pay.amount) AS total"
+
+PAYMENT = """
+MATCH (pay:Payment {id: $payment})-[:TO]->(v:Vendor)-[:CREATED_BY]->(maker:Person), (pay)-[:RUN_BY]->(payer:Person)
+RETURN pay.id AS id, pay.amount AS amount, toString(pay.paid_at) AS paid_at, v.name AS vendor,
+  toString(v.created_at) AS vendor_created, maker.name AS created_by, payer.name AS run_by
+"""

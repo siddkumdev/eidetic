@@ -1,6 +1,6 @@
 {
   "E01": {
-    "seconds": 0.0201,
+    "seconds": 0.0195,
     "answer": {
       "risks": [
         {
@@ -22,7 +22,7 @@
     }
   },
   "E02": {
-    "seconds": 0.0176,
+    "seconds": 0.0161,
     "answer": {
       "risks": [
         {
@@ -42,7 +42,7 @@
     }
   },
   "E03": {
-    "seconds": 0.017,
+    "seconds": 0.0157,
     "answer": {
       "risks": [
         {
@@ -60,7 +60,7 @@
     }
   },
   "E04": {
-    "seconds": 0.0169,
+    "seconds": 0.0158,
     "answer": {
       "risks": [
         {
@@ -78,7 +78,7 @@
     }
   },
   "E05": {
-    "seconds": 0.0166,
+    "seconds": 0.0158,
     "answer": {
       "risks": [
         {
@@ -99,7 +99,7 @@
     }
   },
   "E06": {
-    "seconds": 0.017,
+    "seconds": 0.016,
     "answer": {
       "risks": [
         {
@@ -123,7 +123,7 @@
     }
   },
   "E07": {
-    "seconds": 0.0162,
+    "seconds": 0.0157,
     "answer": {
       "risks": [
         {
@@ -145,7 +145,7 @@
     }
   },
   "E08": {
-    "seconds": 0.0159,
+    "seconds": 0.0156,
     "answer": {
       "risks": [
         {
@@ -167,7 +167,7 @@
     }
   },
   "E09": {
-    "seconds": 0.0165,
+    "seconds": 0.016,
     "answer": {
       "risks": [
         {
@@ -191,7 +191,7 @@
     }
   },
   "E10": {
-    "seconds": 0.0164,
+    "seconds": 0.016,
     "answer": {
       "risks": [
         {
@@ -215,7 +215,7 @@
     }
   },
   "E11": {
-    "seconds": 0.0162,
+    "seconds": 0.0157,
     "answer": {
       "risks": [
         {
@@ -242,19 +242,19 @@
     }
   },
   "E13": {
-    "seconds": 0.0015,
+    "seconds": 0.0014,
     "answer": {
       "risks": []
     }
   },
   "E14": {
-    "seconds": 0.0015,
+    "seconds": 0.0014,
     "answer": {
       "risks": []
     }
   },
   "E15": {
-    "seconds": 0.0163,
+    "seconds": 0.0162,
     "answer": {
       "risks": [
         {
@@ -283,7 +283,7 @@
     }
   },
   "E16": {
-    "seconds": 0.0166,
+    "seconds": 0.016,
     "answer": {
       "risks": [
         {
@@ -312,7 +312,7 @@
     }
   },
   "E17": {
-    "seconds": 0.0165,
+    "seconds": 0.0157,
     "answer": {
       "risks": [
         {
@@ -336,7 +336,7 @@
     }
   },
   "E18": {
-    "seconds": 0.0163,
+    "seconds": 0.0181,
     "answer": {
       "risks": [
         {
@@ -352,7 +352,7 @@
     }
   },
   "E19": {
-    "seconds": 0.0183,
+    "seconds": 0.0159,
     "answer": {
       "risks": [
         {
@@ -368,7 +368,7 @@
     }
   },
   "E20": {
-    "seconds": 0.017,
+    "seconds": 0.0157,
     "answer": {
       "risks": [
         {
@@ -386,7 +386,7 @@
     }
   },
   "E21": {
-    "seconds": 0.0167,
+    "seconds": 0.0157,
     "answer": {
       "risks": [
         {
@@ -407,19 +407,19 @@
     }
   },
   "E22": {
-    "seconds": 0.0015,
+    "seconds": 0.0017,
     "answer": {
       "risks": []
     }
   },
   "E23": {
-    "seconds": 0.0016,
+    "seconds": 0.0014,
     "answer": {
       "risks": []
     }
   },
   "E24": {
-    "seconds": 0.0016,
+    "seconds": 0.0014,
     "answer": {
       "risks": []
     }

@@ -10,13 +10,17 @@ Written by `python -m eidetic eval`. Claude runs: claude-sonnet-5-5 on 2026-12-0
 | Right list of past decisions | 18/18 | 16/18 | 18/18 |
 | False alarms on expired access | 0/3 | 0/3 | 0/3 |
 | Unreadable answers | 0 | 0 | 0 |
-| Average seconds | 0.013 | 8 | 18 |
+| Average seconds | 0.012 | 8 | 18 |
 | Average tokens | 0 | 20,986 | 69,200 |
 | Average list price, USD | 0.000 | 0.086 | 0.057 |
 
 - Eidetic (graph query): cases not fully right: none.
 - Claude reading the files: cases not fully right: E08, E17.
 - Claude with files and code: cases not fully right: none. Blocked tool calls: 19.
+
+## Whole company, checked against plain Python
+
+Relate's company-wide scan and a plain-Python reference that never touches the graph were run for all 300 people on 46 dates (every weekly payment run and today). They agree on every date: 80 person-days of holding both halves of a forbidden pair. Payments released by the person who created the supplier: 6, the same set both ways.
 
 ## Read before quoting these numbers
 

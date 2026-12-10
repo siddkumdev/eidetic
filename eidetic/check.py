@@ -143,18 +143,44 @@ def _crosses(key, ids):
     return ids[-2] == a and ids[-1] == b
 
 
+# shortcut: only supplier and payment records are loaded, so "used both halves" covers RISK-01 alone;
+# load journal, payroll or Okta logs to cover the other risks.
+FAKE_SUPPLIER = "RISK-01"
+
+
+def scan_rows(conn, as_of):
+    return db.rows(conn, queries.SCAN, {"asOf": as_of})
+
+
+def payment(conn, payment_id):
+    """Who could have made this payment alone: everyone holding both halves of RISK-01 on the day it went out."""
+    found = db.rows(conn, queries.PAYMENT, {"payment": payment_id})
+    if not found:
+        raise BadInput(f"No payment '{payment_id}'")
+    pay = found[0]
+    day = scan(conn, pay["paid_at"])
+    pay["could"] = [c for c in day["conflicts"] if c["risk"] == FAKE_SUPPLIER]
+    pay["permissions"] = day["permissions"]
+    return pay
+
+
 def scan(conn, as_of):
     """Everyone who already holds both halves of a forbidden pair."""
     found = {}
-    for row in db.rows(conn, queries.SCAN, {"asOf": as_of}):
+    for row in scan_rows(conn, as_of):
         hit = found.setdefault((row["person"], row["risk"]), {
             "person": {k: row[k] for k in ("name", "title", "dept")} | {"id": row["person"]},
             "risk": row["risk"], "name": row["risk_name"], "why": row["why"], "severity": row["severity"],
             "toxic_role": False, "already_exists": True, "would_gain": [], "routes": []})
         hit["routes"].append({"already_has": row["perm"], "route": row["route"], "decision": row["decision"],
-                              "expires": row["expires"]})
+                              "conditions": row["conditions"], "expires": row["expires"]})
     order = {"high": 0, "medium": 1}
-    return {"as_of": as_of, "conflicts": sorted(found.values(), key=lambda h: (order.get(h["severity"], 2), h["person"]["name"])),
+    used = db.rows(conn, queries.SELF_PAID, {"asOf": as_of})
+    for case in used:  # how they held both halves on the day of the first payment
+        then = scan_rows(conn, case["payments"][0]["paid_at"])
+        case["routes"] = [{"already_has": r["perm"], "route": r["route"], "decision": r["decision"],
+                           "conditions": r["conditions"], "expires": r["expires"]} for r in then if r["person"] == case["person"] and r["risk"] == FAKE_SUPPLIER]
+    return {"as_of": as_of, "used": used, "paid": db.rows(conn, queries.PAID_TOTAL, {"asOf": as_of})[0], "conflicts": sorted(found.values(), key=lambda h: (order.get(h["severity"], 2), h["person"]["name"])),
             "permissions": {p["id"]: {"name": p["name"], "system": p["system"]} for p in db.rows(conn, queries.PERMISSIONS)}}
 
 
@@ -212,6 +238,9 @@ def render(result):
             if past["outcome"] == "approved":
                 state = "still active until" if past["still_active"] else "expired on"
                 out.append(f"      {state} {past['expires']}")
+            if past["self_paid"]:
+                out.append(f"      AFTERWARDS: {len(past['self_paid'])} payments to a supplier {past['person']} created, "
+                           f"{sum(past['self_paid']):,} in all, the largest {max(past['self_paid']):,}")
 
     count = len(result["risks"])
     out += ["", f"Result: {count} risk{'' if count == 1 else 's'} found."

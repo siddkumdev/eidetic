@@ -94,10 +94,19 @@ class ExploreDoc(unittest.TestCase):
         import re
         text = (Path(__file__).parent.parent / "docs" / "explore.md").read_text(encoding="utf-8")
         queries = re.findall(r"```cypher\n(.*?)```", text, re.S)
-        self.assertEqual(len(queries), 9)
+        self.assertEqual(len(queries), 10)
         conn = db.connect(db.SEED, read_only=True)
         try:
             for q in queries:
                 self.assertTrue(db.rows(conn, q), q)
         finally:
             conn.close()
+
+
+class WholeCompany(unittest.TestCase):
+    def test_scan_agrees_with_plain_python_for_everyone(self):
+        from eidetic.evaluate import whole_company
+        whole = whole_company(build_rows())
+        self.assertEqual(whole["differ"], [])
+        self.assertTrue(whole["used_agrees"])
+        self.assertEqual(whole["used"], 6)

@@ -158,6 +158,17 @@ svg.cutting .node, svg.cutting .e:not(.cut) { opacity: .35; }
 .scan details[open] summary::before { content: "−"; }
 .scan details > div { margin-top: 14px; }
 
+.money { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 2px 0 14px; }
+.money b { font: 600 40px/44px var(--mono); color: var(--risk-ink); letter-spacing: -.02em; }
+.paid { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14px; }
+.paid > li { display: grid; grid-template-columns: 96px 110px 90px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--rule); }
+.paid .amt { font-family: var(--mono); text-align: right; }
+.paid .who { grid-column: 1 / -1; padding: 6px 0 4px; }
+.lookup { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+.lookup input { width: 130px; border: 1px solid var(--rule2); border-radius: 4px; padding: 5px 8px; font-family: var(--mono); font-size: 13px; }
+.after { display: block; margin-top: 4px; color: var(--risk-ink); font-size: 13px; font-weight: 600; }
+.after.weak { font-weight: 400; }
+
 /* the ledger of past decisions */
 .before { list-style: none; margin: 0; padding: 0; }
 .before li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 14px; }
@@ -288,8 +299,17 @@ input:focus { border-color: var(--ink); outline: none; }
 
       <section id="scanView" class="sheet scan hidden">
         <div class="part">
-          <div class="phead"><h2>Already in conflict today</h2><span class="small muted" id="scanSub"></span></div>
-          <p class="small muted" style="margin-bottom:8px">People who hold both halves of a forbidden pair right now, found by one query across the whole company. Open one to see how.</p>
+          <div class="phead"><h2>Money that already moved</h2><span class="small muted" id="usedSub"></span></div>
+          <div class="money"><b id="usedTotal"></b><span id="usedWhat"></span></div>
+          <div id="usedList"></div>
+          <form class="lookup" id="lookup"><span class="small muted">Who could have made a payment alone, on its day?</span>
+            <input id="payId" placeholder="PAY-0043" aria-label="Payment id" required><button class="btn">Look back</button></form>
+          <div id="payAnswer" aria-live="polite"></div>
+          <p class="small muted" style="margin-top:10px">Supplier and payment records are invented, like the company. Only they are loaded, so this covers RISK-01 (fake supplier) alone.</p>
+        </div>
+        <div class="part">
+          <div class="phead"><h2 id="scanTitle">Holding both halves</h2><span class="small muted"><span id="scanSub"></span>  ·  <label>On <input type="date" id="scanDate" aria-label="Date"></label></span></div>
+          <p class="small muted" style="margin-bottom:8px">People who hold both halves of a forbidden pair on that day, found by one query across the whole company. Pick an earlier date to look back. Open one to see how.</p>
           <div id="scanList"></div>
           <details class="query"><summary>Show the query</summary><pre id="scanCypher"></pre></details>
         </div>
@@ -670,6 +690,7 @@ function showRelying() {
 function renderRegister(res) {
   const rows = [], seen = new Set(), done = saved || inbox.find((i) => i.ticket === ticket)?.decision;
   for (const risk of res.risks) for (const d of risk.precedents) if (!seen.has(d.decision)) { seen.add(d.decision); rows.push(d); }
+  const bad = new Set(rows.filter((d) => d.self_paid?.length).map((d) => d.decision));
   $("beforeCard").classList.toggle("hidden", !res.risks.length);
   $("register").replaceChildren(...(rows.length ? rows.map((d) => {
     const expired = d.outcome === "approved" && !d.still_active;
@@ -681,11 +702,13 @@ function renderRegister(res) {
       e.target.setAttribute("aria-pressed", String(cites.has(d.decision))); e.target.textContent = cites.has(d.decision) ? "Cited" : "Cite";
       showRelying();
     });
+    const after = d.self_paid?.length ? [el("span", { class: "after" }, `Afterwards: ${d.self_paid.length} payments to a supplier ${d.person.split(" ")[0]} created, ${money(d.self_paid.reduce((a, b) => a + b, 0))}, the largest ${money(Math.max(...d.self_paid))}`)]
+      : d.cites.filter((x) => bad.has(x)).map((x) => el("span", { class: "after weak" }, `Relied on ${x}, which went wrong`));
     const li = el("li", { class: recent.has(d.decision) ? "fresh" : "" },
       el("span", { class: "id" }, el("b", {}, d.decision), el("span", { class: `out ${kind}` }, d.outcome === "denied" ? "Denied" : expired ? "Approved, expired" : "Approved")),
       el("span", {}, el("b", {}, `${d.person}, ${d.role}: `), `“${d.reason}”`,
         ...(d.conditions ? [el("span", { class: "small muted" }, `Condition: ${d.conditions}`)] : []),
-        el("span", { class: "why" }, close.length ? close.join("  ·  ") : "same risk")),
+        el("span", { class: "why" }, close.length ? close.join("  ·  ") : "same risk"), ...after),
       el("span", { class: "when" }, ...(recent.has(d.decision) ? [el("span", { class: "new" }, "Recorded just now")] : []),
         el("span", {}, `${pretty(d.decided_at)}, ${d.approver || "unknown"}`), ...(done ? [] : [cite])));
     if (recent.has(d.decision) && MOTION) li.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 200, easing: "ease-out", fill: "backwards" });
@@ -752,36 +775,82 @@ async function loadInbox() {
 }
 
 let scanData = null;
-async function loadScan() {
-  scanData = await api(`/api/scan?as_of=${$("asof").value}`);
-  $("scanCount").textContent = scanData.conflicts.length;
+async function loadScan(day) {
+  scanData = await api(`/api/scan?as_of=${day || $("asof").value}`);
+  if (!day) $("scanCount").textContent = scanData.conflicts.length;
   if (view === "scan") drawScan();
+}
+$("scanDate").addEventListener("change", (e) => e.target.value && loadScan(e.target.value));
+$("lookup").addEventListener("submit", (e) => { e.preventDefault(); lookBack($("payId").value.trim().toUpperCase()); });
+
+const money = (n) => "$" + n.toLocaleString("en-US");
+
+function routeFigure(c, permissions) {  // a conflict's routes, drawn and read out; no request
+  const res = { person: c.person, role: null, permissions }, fig = el("figure");
+  fig.lines = routeLines(res, c); fig.risk = c; fig.pinned = null; fig.scan = true; fig.classList.add("scanfig");
+  fig.append(figure(res, c, fig));
+  fig.append(story(res, c, fig.lines, fig.timing));
+  return fig;
+}
+
+function conflictDetails(c, permissions, summary, extra = []) {  // a row that opens to the drawn routes
+  const box = el("div");
+  const d = el("details", {}, el("summary", {}, ...summary), box);
+  d.addEventListener("toggle", () => { if (d.open) { box.replaceChildren(routeFigure(c, permissions), ...extra); play(box); } });
+  return d;
+}
+
+function grantedBy(c) {
+  const r = c.routes.find((r) => r.decision);
+  return r ? [el("span", { class: "small muted" }, `one half granted by ${r.decision}${r.conditions ? `, on condition: ${r.conditions}` : ""}`)] : [];
 }
 
 function drawScan() {
   if (!scanData) return;
-  const n = scanData.conflicts.length;
+  const n = scanData.conflicts.length, used = scanData.used, total = used.reduce((a, u) => a + u.total, 0);
+  const count = used.reduce((a, u) => a + u.payments.length, 0);
+  $("usedTotal").textContent = money(total);
+  $("usedWhat").textContent = count ? `in ${count} of ${scanData.paid.count} payments this year (${money(scanData.paid.total)} in all) went to a supplier created by the person who paid it`
+    : `No payment went to a supplier created by the person who paid it (${scanData.paid.count} payments checked)`;
+  $("usedSub").textContent = `to ${pretty(scanData.as_of)}`;
+  $("usedList").replaceChildren(...used.map((u) => {
+    const c = { ...u, person: { id: u.person, name: u.name, title: u.title, dept: u.dept }, risk: "RISK-01", name: "Fake supplier",
+      why: "One person could create a supplier and pay it", severity: "high", toxic_role: false, already_exists: true, would_gain: [] };
+    const rows = el("ol", { class: "paid", "aria-label": "Payments" }, ...u.payments.map((pay) => {
+      const li = el("li", {}, el("span", { class: "mono" }, pay.id), el("span", {}, pretty(pay.paid_at)), el("span", { class: "amt" }, money(pay.amount)),
+        on(el("button", { type: "button", class: "link" }, "Who could have done this alone?"), "click", () => lookBack(pay.id, li)));
+      return li;
+    }));
+    return conflictDetails(c, scanData.permissions, [badge("high", "Used both halves"), el("b", {}, u.name),
+      el("span", { class: "muted" }, `${u.title}, ${u.dept}`),
+      el("span", {}, `created ${u.vendor_name} on ${pretty(u.created_at)}, then paid it ${u.payments.length} times: ${money(u.total)}`), ...grantedBy(c)], [rows]);
+  }));
+  $("scanTitle").textContent = scanData.as_of === $("asof").value ? "Holding both halves today" : "Holding both halves";
+  $("scanDate").value = scanData.as_of;
   $("scanSub").textContent = `${n} ${n === 1 ? "person" : "people"} on ${pretty(scanData.as_of)}`;
   $("scanCypher").textContent = scanData.query;
-  $("scanList").replaceChildren(...(n ? scanData.conflicts.map((c) => {
-    const res = { person: c.person, role: null, permissions: scanData.permissions };
-    const box = el("div");
-    const d = el("details", {},
-      el("summary", {}, badge(c.severity, c.severity === "high" ? "High risk" : "Medium"), el("b", {}, c.person.name),
-        el("span", { class: "muted" }, `${c.person.title}, ${c.person.dept}`), el("span", {}, `${c.risk} ${c.name}`),
-        ...(c.routes.some((r) => r.decision) ? [el("span", { class: "small muted" }, `one half granted by ${c.routes.find((r) => r.decision).decision}`)] : [])),
-      box);
-    d.addEventListener("toggle", () => {
-      if (!d.open) return;
-      const fig = el("figure");
-      fig.lines = routeLines(res, c); fig.risk = c; fig.pinned = null; fig.scan = true; fig.classList.add("scanfig");
-      fig.append(figure(res, c, fig));
-      fig.append(story(res, c, fig.lines, fig.timing));
-      box.replaceChildren(fig);
-      play(box);
-    });
-    return d;
-  }) : [el("p", { class: "muted" }, "Nobody holds both halves of a forbidden pair.")]));
+  $("scanList").replaceChildren(...(n ? scanData.conflicts.map((c) => conflictDetails(c, scanData.permissions, [
+    badge(c.severity, c.severity === "high" ? "High risk" : "Medium"), el("b", {}, c.person.name),
+    el("span", { class: "muted" }, `${c.person.title}, ${c.person.dept}`), el("span", {}, `${c.risk} ${c.name}`), ...grantedBy(c)]))
+    : [el("p", { class: "muted" }, "Nobody holds both halves of a forbidden pair.")]));
+}
+
+async function lookBack(id, under) {  // who held both halves of RISK-01 on the day this payment went out
+  const out = under ? el("div", { class: "who" }) : $("payAnswer");
+  if (under) { under.querySelector(".who")?.remove(); under.append(out); }
+  try {
+    const pay = await api(`/api/payment?id=${encodeURIComponent(id)}`);
+    const n = pay.could.length, self = pay.created_by === pay.run_by;
+    out.replaceChildren(el("p", {}, el("b", {}, `${pay.id}: ${money(pay.amount)} to ${pay.vendor} on ${pretty(pay.paid_at)}. `),
+      `Paid by ${pay.run_by}; the supplier was created by ${pay.created_by}. `,
+      n ? `On that day ${n === 1 ? "1 person" : `${n} people`} could have created a supplier and paid it alone` : "On that day nobody could have created a supplier and paid it alone.",
+      n ? (self ? `, and ${pay.run_by} did both.` : ", but did not do both here.") : ""),
+      ...pay.could.map((c) => conflictDetails(c, pay.permissions, [badge("high", "Held both halves"), el("b", {}, c.person.name),
+        el("span", { class: "muted" }, `${c.person.title}, ${c.person.dept}`), ...grantedBy(c)])));
+    if (!under) out.querySelector("details")?.setAttribute("open", "");
+  } catch (e) {
+    out.replaceChildren(el("p", { class: "problem" }, e.message));
+  }
 }
 
 function show(which) {
