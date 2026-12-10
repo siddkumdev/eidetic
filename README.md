@@ -1,10 +1,19 @@
 # Eidetic
 
-Before you grant access, see what it combines with and what you decided last time. After you grant
-it, see whether anyone used both halves.
+**Before you grant access, see what it combines with and what you decided last time.** A
+separation-of-duties checker with a memory, on [Relate](https://github.com/relatedb/relate), Neo4j's embedded graph database.
 
-**[Try it in your browser](https://siddkumdev.github.io/eidetic/demo/)**: no install. Relate runs in the
-tab, compiled to WebAssembly (`@relate/relate-wasm`), with the same Cypher as the Python version below.
+**[Open the live demo](https://siddkumdev.github.io/eidetic/demo/)**: Relate runs in your browser tab (relate-wasm), nothing to install.
+**[Judges: 1, 5 or 15 minutes](JUDGES.md)** · [graph model](docs/graph-model.md) · [eval](eval/RESULTS.md) · [hard eval](eval/HARD.md)
+
+![Priya's request: the route locks on RISK-01, the register's red thread follows CITES from the decision that went wrong](docs/hero.png)
+
+```
+pip install -r requirements.txt
+python -m eidetic ui
+```
+
+Then open http://127.0.0.1:8457/. Python 3.11+, no API key. Harbourline Supplies, the sample company, is invented.
 
 ## Use case
 
@@ -142,51 +151,92 @@ This is the fraud Lena's case was planted to show; the check in
 reference, which never touches the graph, finds the same people holding both halves as Relate does for
 all 300 people on all 46 payment dates, and the same six payments.
 
-## See it in your browser
+## The panel
 
-The [live demo](https://siddkumdev.github.io/eidetic/demo/) is this same page built as static files by
-`python -m eidetic site` into `docs/demo`: the seed graph as JSON, the queries from `eidetic/queries.py`,
-and `eidetic/static/api.js`, which answers the page's calls on relate-wasm instead of the Python server.
-Decisions recorded there last until you reload. Locally:
+One screen, drawn like a railway signal box, because separation of duties is an interlock: two levers that
+must never both be pulled.
+
+- **The track** runs from the person (entrance) to the requested role (exit). Every route by which
+  they already hold the other half of a forbidden pair is drawn through its nested teams and roles,
+  and ends at a red **lock**. A role that is risky by itself locks on its own.
+- **Levers** sit on each link the check found as a fix. Pull one and Relate makes that cut inside a
+  transaction, re-runs the check and rolls back: the lock turns green, *proved clear*, with the time
+  it took. Nothing is saved.
+- **Register**: past decisions on the same forbidden pair, newest first, with who decided and why. A red
+  thread follows `CITES` from an approval that went wrong to every decision that relied on it. Search
+  runs on Relate's full-text index over reasons and conditions.
+- **Safe cover**: who else in the division could take the role instead. Each name is proved by granting
+  the role in a rolled-back transaction and re-scanning that person.
+- **Line survey**: everyone holding both halves of a forbidden pair on the chosen date, and the money
+  that moved: payments to a supplier the payer set up.
+- **The train graph** along the bottom is every payment on a log scale, with each approval's window
+  and its condition line. Drag across it to move the date: the whole panel rechecks as of that day.
+- **Sign**: approve or deny with a reason, conditions and expiry. It goes into the graph with what it
+  cites, and **Working paper** downloads the check, proof and decision as Markdown or JSON for the ticket.
+- **Terminal** (backtick key): any read-only Cypher, with `PROFILE`, plus the queries from
+  [docs/explore.md](docs/explore.md). The footer shows the last query's time, database hits and plan steps.
+- **Tour** walks through the March fraud in seven steps; every view has its own link (`?ticket=AR-2051&step=3`).
+
+The [live demo](https://siddkumdev.github.io/eidetic/demo/) is the same panel built by
+`python -m eidetic site` into `docs/demo`: each world's graph as JSON, the queries from
+`eidetic/queries.py`, and `eidetic/static/api.js`, which answers the panel's calls on
+`@relate/relate-wasm` 1.6.0 (1.5.0 has no transactions, which the levers need). Decisions recorded
+there last until you reload. It loads relate-wasm from jsDelivr and fonts (B612, Newsreader) from
+Google Fonts, so it needs an internet connection. The earlier page is still at `/classic`.
+
+The local panel uses only Python's standard library, works on `data/work` like the commands, and
+listens on 127.0.0.1 only. Use `--port` if 8457 is taken.
+
+## Rehearse, cover, trace, search
 
 ```
-python -m eidetic ui
+python -m eidetic whatif "Priya Nair" "Payment Approver" --cut member:P-0219:T-004
+python -m eidetic cover "Priya Nair" "Payment Approver"
+python -m eidetic taint
+python -m eidetic search "second approver"
 ```
 
-Then open http://127.0.0.1:8457/. On the left are twelve access requests waiting at the sample
-company. Pick one and a single screen shows:
+```
+Rolled back after 147.05 ms. Nothing was saved.
+Priya Nair asking for Payment Approver: risks RISK-01 -> none
+People holding a forbidden pair: 2 -> 2
+  Priya Nair loses AP Clerk, Vendor Admin, FBL3N, FK01, MIRO
 
-- **The request and a one-line verdict**: what approving it would let the person do.
-- **The routes**: how they would end up holding both halves of the forbidden pair, through nested
-  teams and roles. Each line is labelled (member of, part of, has role, includes), and the same
-  routes are written out in plain sentences underneath. Click a line to see where that step comes from.
-  **Show the query** displays the Cypher that found them, and **Replay** draws the routes again step by
-  step, lighting up the matching line of the query.
-- **Ways to remove the conflict**: each single change that would remove it, marked "removes it" or
-  "not enough alone", with how many other people would lose access. Point at one to see the line it cuts.
-- **Decided before on this risk**: past decisions by id, closest first, with who decided, why, and
-  why each ranks where it does (same role, same team, how often it was relied on). Cite the ones you rely on.
-- **Your decision**: approve or deny with a reason. It is saved in the graph with the decisions you cited,
-  you get a receipt with its id, and the next request on the same risk shows it above.
+DEC-0001: Lena Fischer then paid Brightwater Freight Services, a supplier Lena Fischer created, 6 times, 29,375 in all (largest 4,990)
+  relied on it: DEC-0002 -> DEC-0001
+  relied on it: DEC-0003 -> DEC-0002 -> DEC-0001
+```
 
-- **Under the hood**: how Relate answered, from its own `PROFILE` of the query. The time to answer,
-  the plan step by step (index seeks, the walk up the team tree, the decision lookup) with rows,
-  database hits and time for each, and every record in the store drawn as a constellation, grouped
-  by kind, with the ones on the returned routes lit and joined. **Whole company** shows the same for
-  the company-wide scan.
+`whatif` takes `--cut member:…`, `grant:…`, `perm:…` and `--grant HOLDER:ROLE`, any number of each,
+and reports who loses or gains which permissions across the company. It runs on a read-only
+connection: Relate lets a read-only connection write inside a transaction but refuses to commit it.
 
-**Check anyone** at the bottom of the list checks any person and role. **Conflicts today** opens with
-the money that already moved (payments to a supplier the payer created), each payment with a
-**Who could have done this alone?** look-back, then everyone who holds a forbidden pair, with their
-routes, on any date you pick; approve a risky request and today's count goes up. **Whole company graph** shows everyone, faded, then zooms into the open request.
+## Another world: real AWS IAM
 
-![Priya's request in the browser view](docs/screen.jpg)
+`python -m eidetic aws PATH` reads a checkout of [BishopFox/iam-vulnerable](https://github.com/BishopFox/iam-vulnerable)
+(MIT), a public Terraform lab of deliberately vulnerable IAM users, groups and policies, and builds it as
+a second world (pick it in the panel's top-left menu). Users become people, groups become teams,
+customer-managed policies become roles and IAM actions become permissions; the forbidden pairs are 11
+two-permission escalations from Rhino Security Labs' public list. On its last commit it finds 12 users
+who already hold an escalation pair.
 
-The page uses only Python's standard library and works on `data/work`, like the commands. It
-listens on 127.0.0.1 only. The company graph tab loads
-[force-graph](https://github.com/vasturiano/force-graph) (MIT) from a CDN, so it needs an internet
-connection; the rest works offline. The page uses IBM Plex Sans and Mono (SIL Open Font License,
-included in `eidetic/static/fonts`). Use `--port` if 8457 is taken.
+Limits, also shown in the panel: actions only (resources and conditions are ignored); roles as
+principals and single-permission escalations are left out; three-permission methods are cut to their
+first two permissions; the Terraform has no dates, so every grant is dated to the repo's last commit;
+the inbox requests are hypothetical.
+
+## Bring your own org
+
+```
+python -m eidetic template my-org
+python -m eidetic import my-org --world my-org --title "My org"
+```
+
+`template` writes example CSVs (people, teams, memberships, roles, permissions, role_permissions,
+grants, risks; history, vendors and payments optional). `import` checks every file and names each
+problem by file and line, then builds the org as another world. In the live demo, drop the same
+folder's CSV files onto the page: the same checks and the same load statements run in the tab, and
+nothing leaves your browser. [docs/example-org](docs/example-org) is a small one to try.
 
 ## Decide, then recall
 
@@ -230,9 +280,11 @@ new decisions without a restart. Run `reset` first: the server does not start wi
 Claude writes only through `decide`. "Never choose the outcome" is an instruction to Claude, not
 something the code can enforce.
 
-In the demo video, Claude Code answers "Does Ibrahim Nasser hold both halves of any forbidden pair
-today?" with one Cypher query through this MCP server, walking two nested team chains, and gets the
-same routes as `scan`. The query and answer are in [eval/agent_run.md](eval/agent_run.md).
+In [eval/agent_incident.md](eval/agent_incident.md), a real run, Claude Code investigates the March
+breach through Relate's MCP server: three Cypher queries find Lena, the six payments and the decisions that
+relied on DEC-0001; `cover` names safe alternatives; and asked to record an approval with no expiry and
+no conditions, `decide` refuses it. In [eval/agent_run.md](eval/agent_run.md), Claude answers "Does Ibrahim
+Nasser hold both halves of any forbidden pair today?" with one Cypher query.
 
 **Claude Desktop** can explore the graph (without the skill). Run `reset`, then add this to its
 configuration with your own absolute path (on Windows, use `/` in the path, or write each `\` as `\\`):
@@ -274,6 +326,12 @@ re-scores Eidetic offline and rewrites the table from the saved Claude answers. 
 delete `eval/out/files` or `eval/out/code` and add `--claude files` or `--claude code` (uses your
 Claude allowance).
 
+**The hard eval** ([eval/HARD.md](eval/HARD.md), `python -m eidetic eval --hard`) asks 13 questions
+across the whole company: which approvals went wrong and every decision relying on them, who held both
+halves on the day of a payment, who holds a forbidden pair on four dates, who could safely cover a role,
+and what three hypothetical cuts would change. Each answer is compared with a key computed in plain
+Python that never touches the graph; Eidetic's answers match all 13, and a test keeps it that way.
+
 ## Where the data lives
 - `data/seed/` is the committed store. `data/seed/graph.json` holds the graph.
 - `data/work/` is your working copy, made on first use. `python -m eidetic reset` restores it.
@@ -282,8 +340,8 @@ Claude allowance).
 
 ## Tools
 
-Built during the hackathon with Relate 1.5.0, Python and, in the browser view,
-force-graph 1.52.1 and the IBM Plex typefaces, with substantial help from Claude Code
+Built during the hackathon with Relate 1.5.0 (Python), relate-wasm 1.6.0 (the live demo), the B612 and
+Newsreader typefaces, and, on the classic page, force-graph 1.52.1 and IBM Plex, with substantial help from Claude Code
 (Anthropic), which wrote much of the code under my direction.
 
 The demo video is real footage of the page, driven by `video/record.mjs` (Playwright) and edited

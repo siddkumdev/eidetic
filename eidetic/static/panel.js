@@ -256,10 +256,11 @@ function drawTracks(L, { animate = false } = {}) {
         sv("text", { x: n.x, y: n.y - 19, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--amber)", style: "fill:var(--amber)", text: label }, sv("title", { text: n.name })),
         sv("text", { class: "kind", x: n.x, y: n.y + 25, "text-anchor": "middle", text: "EXIT · REQUESTED ROLE" }));
     } else {
-      const w = n.kind === "permission" ? 0 : 0;
-      g.push(sv("rect", { class: "node", x: n.x - 5 - w, y: n.y - 7, width: 10 + 2 * w, height: 14 }),
-        sv("text", { x: n.x, y: n.y - 15, "text-anchor": "middle", "font-size": 12, text: label }, sv("title", { text: n.code ? `${n.code}: ${n.name}` : n.name })),
-        sv("text", { class: "kind", x: n.x, y: n.y + 22, "text-anchor": "middle", text: n.kind === "permission" ? (n.code !== n.name ? n.code : "PERMISSION").toUpperCase().slice(0, 28) : n.kind.toUpperCase() }));
+      // permission labels end at the node, so they stay clear of the 45° spur into the lock on their right
+      const at = n.kind === "permission" ? { x: n.x + 6, "text-anchor": "end" } : { x: n.x, "text-anchor": "middle" };
+      g.push(sv("rect", { class: "node", x: n.x - 5, y: n.y - 7, width: 10, height: 14 }),
+        sv("text", { ...at, y: n.y - 15, "font-size": 12, text: label }, sv("title", { text: n.code ? `${n.code}: ${n.name}` : n.name })),
+        sv("text", { class: "kind", ...at, y: n.y + 22, text: n.kind === "permission" ? (n.code !== n.name ? n.code : "PERMISSION").toUpperCase().slice(0, 28) : n.kind.toUpperCase() }));
     }
   }
   // locks: a red diamond where two routes meet; green once a pulled lever is proved to clear it
@@ -667,6 +668,7 @@ async function presets() {
   ];
   fill($("presets"), el("div", { class: "h", text: "THIS PANEL" }), ...own.map(([t, c]) => el("button", { onclick: () => { $("cypher").value = c; runCypher(); }, text: t })),
     ...(S.world === "harbourline" && !local ? [list.length ? el("div", { class: "h", text: "DOCS/EXPLORE.MD · HARBOURLINE" }) : null, ...list.map((x) => el("button", { onclick: () => { $("cypher").value = x.query; runCypher(); }, text: x.title }))] : []));
+  if (!$("cypher").value.trim()) { $("cypher").value = own[0][1]; runCypher(true); }  // opens with a result and its plan, not a blank box
 }
 async function runCypher(profile = false) {
   const text = $("cypher").value.trim();

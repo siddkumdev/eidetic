@@ -1,0 +1,3 @@
+id,name,system
+deploy.prod,Deploy to production,CI
+approve.change,Approve a change,CI

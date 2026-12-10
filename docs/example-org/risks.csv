@@ -1,0 +1,2 @@
+id,name,why,severity,perm_a,perm_b
+RISK-1,Self-approved change,One person could approve and ship their own change,high,deploy.prod,approve.change
