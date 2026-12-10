@@ -990,16 +990,22 @@ $("profileCypher").onclick = () => runCypher(true);
 $("cypher").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCypher(); } if (e.key === "Escape") toggleConsole(false); });
 
 // ---- the tour: the story, played on the live panel (each step is also a link: ?step=N)
+// each step starts from Priya's request today with nothing rehearsed, so Back and Next work from anywhere
+async function base({ drawer = false } = {}) {
+  if (!drawer) closeDrawer();
+  if (S.ticket !== "AR-2051" || S.asOf !== "2026-12-10" || S.view) await jump("AR-2051", "2026-12-10");
+  if (S.trace || S.rewrite || S.proof || S.solved || S.limit != null) { clearSandbox(); S.limit = null; S.limitInfo = null; await refresh(); }
+}
 const STEPS = [
-  { text: "Priya Nair asks for Payment Approver, to cover Omar's leave. Eidetic asks Relate for every route from Priya to a forbidden pair, through nested teams.", go: async () => { closeDrawer(); await jump("AR-2051", "2026-12-10"); } },
-  { text: "Blocked. Priya can already create suppliers: Vendor Admin comes down from Accounts Payable, the team above Priya's own. Payment Approver would let Priya pay them too.", go: async () => { document.querySelector(".lock")?.scrollIntoView(); } },
-  { text: "Precedents: the same role was approved twice before. DEC-0001 went wrong, and the red thread follows CITES to every decision that relied on it.", go: async () => openTab("register") },
-  { text: "Back to March, while DEC-0001 was in force. Lena held both halves: Lena set up Brightwater, then paid it six times, each just under the $5,000 second-approver line.", go: async () => {
-    await jump("AR-2051", "2026-04-08"); await openTab("survey");
-    const k = S.scan.conflicts.find((c) => c.person.name === "Lena Fischer"); if (k) showConflict(k); } },
-  { text: "Flip a CUT switch. Relate removes the link inside a transaction, re-runs the check, and rolls back. Proved, and nothing saved.", go: async () => { setDate("2026-12-10", { now: true }); await new Promise((r) => setTimeout(r, 400)); const f = S.check.risks[0]?.fixes.find((x) => x.key[0] === "member"); if (f) await pull(f); } },
-  { text: "Omar is still on leave. Who can cover? Each name was granted the role in a rolled-back transaction and re-scanned: no new forbidden pair.", go: async () => { if (S.cuts.length) resetLevers(); openTab("cover"); } },
-  { text: "Dana decides. The decision, its reasons and what it relied on go into the graph, and the working paper downloads for the ticket.", go: async () => openTab("sign") },
+  { text: "Priya Nair asks for Payment Approver, to cover Omar's leave. Relate finds every route from Priya to a forbidden pair, through nested teams. Blocked: Priya can already create suppliers, and this role would let Priya pay them too.", go: () => base() },
+  { text: "The last time this role was approved, DEC-0001, it went wrong. One query walks the whole chain: Lena set up a supplier, paid it six times just under $5,000, and two later decisions cited that approval. Click a step for its part of the query.", go: async () => { await base(); await openTrace("DEC-0001"); } },
+  { text: "The $5,000 second-approver line is draggable. At $4,700, all six of Lena's payments would have needed a second approver, at the cost of six more second approvals in the year. Relate re-counts as you drag.", go: async () => { await base(); await setLimit(4700); } },
+  { text: "Rewrite history: what if DEC-0001 had been denied? Relate makes that change inside a transaction, replays the year and rolls back. No one person could have set up Brightwater and paid it, and no later decision rests on a bad precedent.", go: async () => { await base({ drawer: true }); await rewriteHistory("DEC-0001"); } },
+  { text: "Back to today. Solve tries every set of up to 3 links on Priya's routes, each in a rolled-back transaction, and picks the one that takes access away from the fewest people. Or flip the CUT switches yourself.", go: async () => { await base(); await runSolve(); } },
+  { text: "An agent gets the same request. Every proposal is checked before anything is saved: a blind approval is refused by a rule, a team-wide workaround is blocked by a rolled-back scan of the company, and a safe cover is allowed but waits for a person.", go: async () => {
+    await base({ drawer: true }); await openTab("agent");
+    [...$("drawerBody").querySelectorAll("button")].find((b) => b.textContent === "Run the agent")?.click(); } },
+  { text: "Dana decides. The decision, its reasons and what it relied on go into the graph, and the working paper downloads for the ticket.", go: async () => { await base({ drawer: true }); await openTab("sign"); } },
 ];
 async function jump(ticket, asOf) {
   if (S.asOf !== asOf) { S.asOf = asOf; $("today").hidden = asOf === S.today; await Promise.all([loadInbox(), loadTimeline()]); }
