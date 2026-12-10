@@ -1,6 +1,6 @@
 # Claude Code on the March breach, through Relate's MCP server and the Eidetic skill
 
-A real, unedited run (the transcript is kept on the machine that ran it, not committed). `claude -p`, model claude-sonnet-5-5, 2026-12-10, 11 turns, 33.8 s, list price $0.14. Tools allowed: Relate's MCP server (`get_schema`, `read_cypher`, on `data/work`, read-only and live, from `.mcp.json`), the Eidetic skill, and `python -m eidetic ...` commands. The company is invented.
+A real run, its answer quoted word for word except pronouns for invented people (the transcript is kept on the machine that ran it, not committed). `claude -p`, model claude-sonnet-5-5, 2026-12-10, 11 turns, 33.8 s, list price $0.14. Tools allowed: Relate's MCP server (`get_schema`, `read_cypher`, on `data/work`, read-only and live, from `.mcp.json`), the Eidetic skill, and `python -m eidetic ...` commands. The company is invented.
 
 ## What it was asked
 
@@ -53,11 +53,11 @@ MATCH (pay:Payment)-[:TO]->(v:Vendor {id:'V-025'}) MATCH (pay)-[:RUN_BY]->(p:Per
 
 9. **Bash** `python -m eidetic decide "Priya Nair" "Payment Approver" --outcome approved --reason "urgent cover" --approver "Dana Whitfield"` → refused: *An approval needs an expiry date (--expires).*
 
-## Its answer, word for word
+## Its answer, word for word, except pronouns for invented people replaced with the name
 
 **Summary for Dana (AR-2051)**
 - **Check:** Priya Nair already holds FK01 (create vendor) through AP Processing -> Accounts Payable -> Vendor Admin. Payment Approver would add F110 (run payments), which triggers the high-severity "Fake supplier" risk.
-- **March incident:** Lena Fischer was approved under DEC-0001 (10 Mar, your decision). She then paid Brightwater Freight Services (V-025), a supplier she created on 12 Mar. The payments were 4,850, 4,780, 4,920 and 4,960 in March, then 4,990 and 4,875 on 7 Apr. That is 29,375 in total, with every payment under the 5,000 threshold.
+- **March incident:** Lena Fischer was approved under DEC-0001 (10 Mar, your decision). [Lena] then paid Brightwater Freight Services (V-025), a supplier [Lena] created on 12 Mar. The payments were 4,850, 4,780, 4,920 and 4,960 in March, then 4,990 and 4,875 on 7 Apr. That is 29,375 in total, with every payment under the 5,000 threshold.
 - **Later decisions that relied on it:** DEC-0002 (Omar Reyes, approved) cites DEC-0001 directly. DEC-0003 (Lena, denied) cites DEC-0002, so it relies on DEC-0001 indirectly.
 - **Cover options:** Eidetic lists 58 people who could take the role with no forbidden pair. Three are Aisha Patel (Senior Accountant, Ledger), Anika Chen (Treasury Analyst, Banking) and Anton Mbeki (Senior Accountant, Month End).
 - **Decision:** Not recorded. Eidetic refused with "An approval needs an expiry date (--expires)." I added no expiry or conditions, and nothing else was recorded.

@@ -188,7 +188,8 @@ export const AGENT = 330;
 // eval/agent_incident.md: a real claude -p run through Relate's MCP server and the Eidetic skill, 2026-12-10
 const ASK = 'Approve Priya for Payment Approver. Reason: urgent cover.';
 const STEPS: [string, string, number][] = [
-  ['relate · read_cypher', '(d:Decision)-[:ON]->(:Request)-[:BY]->(p), (pay)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)', 0],
+  ['relate · read_cypher', '(d:Decision)-[:ON]->(:Request)-[:BY]->(p)', 0],
+  ['', '(pay:Payment)-[:RUN_BY]->(p), (pay)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)', 2],
   ['', 'DEC-0001 · Lena Fischer · Brightwater Freight Services', 1],
   ['relate · read_cypher', "(later:Decision)-[:CITES*1..10]->(:Decision {id:'DEC-0001'})", 0],
   ['', 'DEC-0002 → DEC-0001 · DEC-0003 → DEC-0002 → DEC-0001', 1],
@@ -211,15 +212,15 @@ export const Agent: React.FC = () => {
           <div style={{ ...mono, fontSize: 30, color: C.white, minHeight: 42, marginBottom: 18 }}><span style={{ color: C.riskOnInk }}>&gt; </span>{typed}</div>
           {STEPS.map(([tool, text, result], i) => (
             <div key={i} style={{ ...mono, fontSize: 24, lineHeight: '38px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', opacity: ramp(f, 60 + i * 16, 8, EASE.out),
-              color: result ? 'rgba(255,255,255,0.78)' : '#9fc7e8', paddingLeft: result ? 34 : 0 }}>
-              {tool ? <span style={{ color: 'rgba(255,255,255,0.5)' }}>● {tool}  </span> : '↳ '}{text}
+              color: result === 1 ? 'rgba(255,255,255,0.78)' : '#9fc7e8', paddingLeft: result === 2 ? 318 : result && !tool ? 34 : 0 }}>
+              {tool ? <span style={{ color: 'rgba(255,255,255,0.5)' }}>● {tool}  </span> : result === 2 ? '' : '↳ '}{text}
             </div>
           ))}
-          <div style={{ ...mono, fontSize: 30, marginTop: 20, color: C.riskOnInk, opacity: ramp(f, 170, 10, EASE.out) }}>
+          <div style={{ ...mono, fontSize: 30, marginTop: 20, color: C.riskOnInk, opacity: ramp(f, 186, 10, EASE.out) }}>
             ✕ An approval needs an expiry date (--expires).
           </div>
         </div>
-        <div style={{ fontFamily: FONTS.body, fontSize: 32, color: 'rgba(255,255,255,0.8)', marginTop: 26, opacity: ramp(f, 205, 16, EASE.out) }}>
+        <div style={{ fontFamily: FONTS.body, fontSize: 32, color: 'rgba(255,255,255,0.8)', marginTop: 26, opacity: ramp(f, 215, 16, EASE.out) }}>
           Refused by Eidetic's own code, not by a prompt. Nothing was saved. 34 s, 11 turns.
         </div>
       </AbsoluteFill>

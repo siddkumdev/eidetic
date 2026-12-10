@@ -132,9 +132,11 @@ USED BOTH HALVES  Lena Fischer created Brightwater Freight Services on 2026-03-1
 ```
 
 Lena was approved as Payment Approver in March (DEC-0001) on condition of a second approver on payments
-over 5,000. All six payments were under it. And when Priya asks for the same role today, the ledger of
-past decisions says so beside DEC-0001: *Afterwards: 6 payments to a supplier Lena created, $29,375,
-the largest $4,990*, and beside DEC-0002, which relied on it: *Relied on DEC-0001, which went wrong*.
+over 5,000. All six payments were under it. And when Priya asks for the same role today, the register of
+past decisions says so beside DEC-0001: *Went wrong: while it was in force, Lena Fischer paid $29,375 to
+Brightwater Freight Services, a supplier Lena Fischer set up*; beside DEC-0002, which relied on it: *Tainted:
+relies on DEC-0001 through CITES*; and DEC-0003, which relied on DEC-0002, is marked too, with a red thread
+drawn between them.
 
 An investigator's question, answered from the dates on every grant:
 
@@ -359,3 +361,6 @@ in Remotion, with a music bed synthesised by `video/music.py`. Its outro and eas
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+`data/worlds/iam-vulnerable/` is derived from [BishopFox/iam-vulnerable](https://github.com/BishopFox/iam-vulnerable),
+MIT licence, copyright Bishop Fox; its licence is in that folder.

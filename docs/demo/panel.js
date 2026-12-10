@@ -626,6 +626,7 @@ function drawGraph() {
     sv("title", { text: `${p.id} ${day(p.paid_at)} ${money(p.amount)} to ${p.vendor_name}, run by ${p.payer_name}${p.self_paid ? " — a supplier they set up" : ""}` })));
   const cx = x(S.asOf);
   kids.push(sv("line", { class: "cursor", x1: cx, x2: cx, y1: 4, y2: bot }), sv("text", { class: "cursorLabel", x: cx + 4, y: top - 4, text: day(S.asOf).toUpperCase() }));
+  kids.sort((a, b) => (a.tagName === "text") - (b.tagName === "text"));  // labels last, so their halo sits over the ticks
   fill(svg, ...kids);
 }
 addEventListener("resize", drawGraph);
