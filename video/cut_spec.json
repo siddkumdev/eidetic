@@ -41,7 +41,7 @@
   },
   {
    "at": "trace",
-   "off": 0.3,
+   "off": -0.2,
    "len": 7.0,
    "head": "Memory",
    "phrase": {
@@ -79,7 +79,7 @@
   },
   {
    "at": "rewrite",
-   "off": 0.2,
+   "off": -0.15,
    "len": 6.0,
    "head": "Rewrite history",
    "phrase": {
@@ -117,7 +117,7 @@
   },
   {
    "at": "solve",
-   "off": 0.2,
+   "off": -0.6,
    "len": 4.3,
    "phrase": {
     "text": "Solve finds the change that takes access from the fewest people.",
@@ -135,7 +135,7 @@
   },
   {
    "at": "agent",
-   "off": 0.2,
+   "off": 0.0,
    "len": 8.5,
    "head": "Agent firewall",
    "phrase": {

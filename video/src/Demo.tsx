@@ -70,7 +70,7 @@ export const Demo: React.FC<{ music: boolean; voice?: boolean }> = ({ music, voi
       <Sequence from={t.proof} durationInFrames={AGENT}><Agent /></Sequence>
       <Sequence from={t.proof + AGENT} durationInFrames={PROOF2 - AGENT}><Scoreboard /></Sequence>
       <Sequence from={t.outro} durationInFrames={OUTRO_DURATION}><Outro dark /></Sequence>
-      {music && <Audio src={staticFile('music/bed.wav')} volume={voice ? 0.22 : 0.35} />}
+      {music && <Audio src={staticFile('audio/final_mix.wav')} volume={voice ? 0.5 : 1} />}  {/* score + effects, mastered to -14 LUFS by video/mix.py */}
       {voice && <Audio src={staticFile('voice/voiceover.wav')} />}
     </AbsoluteFill>
   );

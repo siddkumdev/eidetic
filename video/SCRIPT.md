@@ -1,6 +1,6 @@
 # Eidetic demo video: script
 
-104 s (the limit is 2:00). 1920×1080, 30 fps, a quiet original music bed from `music.py`, and room for a
+104 s (the limit is 2:00). 1920×1080, 30 fps, an original score (`score.py`) and signal-box sound effects (`sfx.py`) mixed and mastered to -14 LUFS (`mix.py`), and room for a
 voice-over (`VOICEOVER.md`). All app footage is the live demo build (relate-wasm in the tab) driven by
 `record.mjs`, which moves a visible cursor and clicks like a person would. The panel sits as a card on a
 dark backdrop, the whole panel always in frame; each beat's line is a subtitle under the card, never over it.
@@ -40,6 +40,6 @@ python -m eidetic site                 # the live demo build in docs/demo
 python -m http.server 8470 -d docs     # in one terminal (or the eidetic-pages preview)
 node record.mjs                        # writes run/raw.mp4 and run/events.txt
 python make_cuts.py run
-python music.py                        # needs numpy; writes public/music/bed.wav
+python score.py && python sfx.py && python mix.py    # needs numpy, scipy, numba, pedalboard; writes public/audio/final_mix.wav
 npx remotion render src/index.ts Demo out/demo.mp4
 ```

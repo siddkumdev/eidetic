@@ -27,7 +27,36 @@ addEventListener('DOMContentLoaded', () => {
   document.body.append(c);
   addEventListener('mousemove', (e) => { c.style.transform = 'translate(' + (e.clientX - 3) + 'px,' + (e.clientY - 2) + 'px)'; }, true);
   addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.className = 'vr'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.append(r); setTimeout(() => r.remove(), 600); }, true);
-});`;
+});
+// what changed on screen, checked every painted frame and logged with the wall clock, so sfx.py can put a sound on it
+(() => {
+  const seen = { lock: 0, steps: 0, stamps: 0, amber: 0, solve: false, signed: false, verdict: '', limit: null, out: '' };
+  const ev = (name, v = '') => console.debug('EV|' + name + '|' + v + '|' + Date.now());
+  const vis = (e) => { let o = 1; for (; e && e.id !== 'tracks'; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o > 0.5; };  // opacity is not inherited: multiply up the tree
+  const tick = () => {
+    const locks = [...document.querySelectorAll('#tracks .lock')].filter(vis).length;
+    if (locks > seen.lock) ev('lock', locks); seen.lock = locks;
+    const steps = [...document.querySelectorAll('#tracks .tr-step')].filter(vis).length;
+    if (steps > seen.steps) ev('step', steps); seen.steps = steps;
+    const v = (document.querySelector('.verdict')?.textContent || '').trim().slice(0, 60);
+    if (v !== seen.verdict) ev('verdict', v.split('|').join('/')); seen.verdict = v;
+    const lim = window.eideticState?.limit ?? null;
+    if (lim !== seen.limit && lim !== null) ev('limit', lim); seen.limit = lim;
+    const stamps = document.querySelectorAll('.agentlog .stamp');
+    if (stamps.length > seen.stamps) ev('stamp', stamps[stamps.length - 1].textContent); seen.stamps = stamps.length;
+    const amber = document.querySelectorAll('#graph circle[stroke="var(--amber)"]').length;
+    if (amber > seen.amber) ev('amber', amber); seen.amber = amber;
+    const solve = [...document.querySelectorAll('.proof b')].some((b) => b.textContent.startsWith('SOLVE'));
+    if (solve && !seen.solve) ev('solve'); seen.solve = solve;
+    const signed = [...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('Download the working paper'));
+    if (signed && !seen.signed) ev('signed'); seen.signed = signed;
+    const out = document.querySelector('#cypherOut table')?.textContent || '';
+    if (out && out !== seen.out) ev('query'); seen.out = out;
+    requestAnimationFrame(tick);
+  };
+  addEventListener('mousedown', (e) => ev('click', e.clientX + ',' + e.clientY), true);
+  addEventListener('DOMContentLoaded', () => requestAnimationFrame(tick));
+})();`;
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--hide-scrollbars'] });
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.2 });
@@ -39,8 +68,10 @@ let t0 = null, n = 0;
 const frames = [];
 const events = [];
 const now = () => (Date.now() - t0) / 1000;
-cdp.on('Page.screencastFrame', async ({ data, sessionId }) => {
-  const t = Date.now();
+const pageEvents = [];
+page.on('console', (m) => { const s = m.text(); if (s.startsWith('EV|')) pageEvents.push(s.split('|')); });
+cdp.on('Page.screencastFrame', async ({ data, sessionId, metadata }) => {
+  const t = metadata.timestamp ? metadata.timestamp * 1000 : Date.now();  // when Chrome painted it, on the same clock as the page's events
   if (t0 === null) t0 = t;
   const file = `${String(n++).padStart(6, '0')}.jpg`;
   fs.writeFileSync(path.join(FRAMES, file), Buffer.from(data, 'base64'));
@@ -192,6 +223,8 @@ const end = now();
 const list = frames.map(([t, f], i) => `file 'frames/${f}'\nduration ${((frames[i + 1]?.[0] ?? end) - t).toFixed(4)}`).join('\n');
 fs.writeFileSync(path.join(RUN, 'frames.txt'), list + `\nfile 'frames/${frames.at(-1)[1]}'\n`);
 fs.writeFileSync(path.join(RUN, 'events.txt'), events.join('\n') + '\n');
+// screen changes for sfx.py: seconds into raw.mp4, name, value
+fs.writeFileSync(path.join(RUN, 'screen.txt'), pageEvents.map(([, name, v, at]) => `${((+at - t0) / 1000).toFixed(3)}\t${name}\t${v}`).join('\n') + '\n');
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'frames.txt',
   '-vf', 'fps=30,scale=1920:1080:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', 'raw.mp4'], { cwd: RUN, stdio: 'inherit' });
 console.log(`frames: ${frames.length} over ${end.toFixed(1)} s -> run/raw.mp4`);
