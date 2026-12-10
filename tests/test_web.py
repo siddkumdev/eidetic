@@ -195,6 +195,13 @@ class Parity(Served):
         calls += [("/api/solve?" + q(person=p, role=r, as_of="2026-12-10"), None) for p, r in
                   (("P-0219", "ROLE-PAY-APPROVER"), ("Olga Petrov", "ROLE-CONTROLLER"), ("Nikhil Das", "ROLE-PAY-APPROVER"), ("Quinn Parker", "ROLE-AP-SUPERUSER"))]
         calls += [(f"/api/limit?amount={a}&as_of={d}", None) for a, d in ((5000, "2026-12-10"), (4700, "2026-12-10"), (4500, "2026-12-10"), (4700, "2026-03-25"), (10000, "2026-12-10"))]
+        for g in ({"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave"},
+                  {"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "short", "expires": "2026-12-28"},
+                  {"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28", "conditions": "Second approver over 5000"},
+                  {"kind": "team_grant", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-004"},
+                  {"kind": "approve", "person": "P-0099", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28"},
+                  {"kind": "move", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-002"}):
+            calls.append(("/api/guard", {"proposal": g, "as_of": "2026-12-10"}))
         calls += [("/api/trace?decision=DEC-0001&as_of=2026-12-10", None), ("/api/trace?decision=DEC-0001&as_of=2026-03-25", None), ("/api/trace?decision=DEC-0002&as_of=2026-12-10", None)]
         calls += [("/api/rewrite?decision=DEC-0001&as_of=2026-12-10", None), ("/api/rewrite?decision=DEC-0002&as_of=2026-12-10", None),
                   ("/api/rewrite?decision=DEC-0001&as_of=2026-04-01", None), ("/api/rewrite?decision=DEC-0003&as_of=2026-12-10", None)]

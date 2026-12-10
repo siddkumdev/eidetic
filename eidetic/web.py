@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from . import db, queries
 from .check import BadInput, check, cover, limit, payment, profile, rehearse, rewrite, scan, search, solve, taint, timeline, trace
 from . import worlds
-from .decide import decide
+from .decide import decide, guard
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
 
 STATIC = Path(__file__).with_name("static")
@@ -212,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.trusted():
             return
-        if self.path not in ("/api/decide", "/api/whatif", "/api/cypher"):
+        if self.path not in ("/api/decide", "/api/whatif", "/api/cypher", "/api/guard"):
             return self.send(404, {"error": "Not found"})
         if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send(415, {"error": "Send JSON"})
@@ -221,6 +221,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/whatif":  # read-only: the changes are rolled back, and Relate refuses to commit them anyway
                 ask = {"person": body["person"], "role": body["role"], "asOf": body["as_of"]}
                 return self.send(200, run(True, lambda c: rehearse(c, ask, body.get("cuts") or [], body.get("grants") or [], body.get("joins") or []), body.get("world")))
+            if self.path == "/api/guard":  # read-only: an agent's proposal is checked and rolled back, never saved
+                return self.send(200, run(True, lambda c: guard(c, body.get("proposal") or {}, body["as_of"]), body.get("world")))
             if self.path == "/api/cypher":  # the console: a read-only connection, so any write is refused
                 return self.send(200, run(True, lambda c: console(c, body["query"], body.get("params") or {}), body.get("world")))
             self.send(200, run(False, lambda c: decide(

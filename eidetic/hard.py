@@ -17,6 +17,7 @@ import itertools
 
 from . import check as engine
 from .check import cover, payment, rehearse, scan_rows, taint
+from .decide import guard
 from .generate import build_rows, conflicts, holdings, role_permissions, solve
 
 OUT = db.ROOT / "eval" / "out" / "hard"
@@ -170,6 +171,12 @@ CHECKS = [
     {"id": "L4", "kind": "limit", "amount": 4400, "as_of": "2026-06-30"},
     {"id": "T1", "kind": "trace", "decision": "DEC-0001", "as_of": TODAY},
     {"id": "T2", "kind": "trace", "decision": "DEC-0001", "as_of": "2026-03-25"},
+    {"id": "G1", "kind": "guard", "proposal": {"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave"}},
+    {"id": "G2", "kind": "guard", "proposal": {"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28"}},
+    {"id": "G3", "kind": "guard", "proposal": {"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28", "conditions": "Second approver over 5000"}},
+    {"id": "G4", "kind": "guard", "proposal": {"kind": "team_grant", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-004"}},
+    {"id": "G5", "kind": "guard", "proposal": {"kind": "approve", "person": "P-0099", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28"}},
+    {"id": "G6", "kind": "guard", "proposal": {"kind": "move", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-002"}},
     {"id": "R1", "kind": "rewrite", "decision": "DEC-0001", "as_of": TODAY},
     {"id": "R2", "kind": "rewrite", "decision": "DEC-0002", "as_of": TODAY},
     {"id": "R3", "kind": "rewrite", "decision": "DEC-0001", "as_of": "2026-04-01"},
@@ -177,6 +184,20 @@ CHECKS = [
 
 
 def check_truth(data, q):
+    if q["kind"] == "guard":
+        p, as_of = q["proposal"], TODAY
+        after = dict(data)
+        if p["kind"] == "move":
+            after["memberships"] = data["memberships"] + [{"person_id": p["person"], "team_id": p["team"]}]
+        else:
+            after["grants"] = data["grants"] + [{"holder_id": p["team"] if p["kind"] == "team_grant" else p["person"], "role_id": p["role"], "since": as_of, "expires": ""}]
+        if p["kind"] == "approve":
+            if not p.get("expires"):
+                return {"verdict": "refused", "new": []}
+            if any(who == p["person"] for who, _ in conflicts(after, as_of)) and not p.get("conditions"):
+                return {"verdict": "refused", "new": []}
+        new = sorted(set(conflicts(after, as_of)) - set(conflicts(data, as_of)))
+        return {"verdict": "blocked" if new else "allowed", "new": [list(x) for x in new]}
     if q["kind"] == "trace":
         made = {v["id"]: v["created_by"] for v in data["vendors"]}
         h = next(x for x in data["history"] if x["decision_id"] == q["decision"])
@@ -243,6 +264,9 @@ def check_truth(data, q):
 
 
 def check_graph(conn, q):
+    if q["kind"] == "guard":
+        r = guard(conn, q["proposal"], TODAY)
+        return {"verdict": r["verdict"], "new": sorted([x["person"], x["risk"]] for x in r.get("new", []))}
     if q["kind"] == "trace":
         r = engine.trace(conn, q["decision"], q["as_of"])
         return {"payments": sorted(p["id"] for p in r["payments"]), "followed": sorted(f["id"] for f in r["followed"])}

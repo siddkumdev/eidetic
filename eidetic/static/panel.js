@@ -544,7 +544,7 @@ function taintedIn(check) {
 }
 
 // ---- the drawer: register, safe cover, line survey, sign
-const TITLES = { register: "PRECEDENTS · DECISION MEMORY", cover: "WHO CAN COVER", survey: "COMPANY AUDIT", sign: "DECIDE", import: "YOUR ORG" };
+const TITLES = { register: "PRECEDENTS · DECISION MEMORY", cover: "WHO CAN COVER", survey: "COMPANY AUDIT", sign: "DECIDE", agent: "AGENT FIREWALL", import: "YOUR ORG" };
 async function openTab(tab, { quiet = false } = {}) {
   if (tab === "console") return toggleConsole(true);
   if (tab === "tour") return tour(0);
@@ -555,7 +555,7 @@ async function openTab(tab, { quiet = false } = {}) {
   $("drawerTitle").textContent = TITLES[tab];
   const body = $("drawerBody");
   if (!quiet) fill(body, el("p", { class: "note", text: "Asking Relate…" }));
-  const view = await ({ register, cover, survey, sign, import: () => body.lastChild })[tab]();
+  const view = await ({ register, cover, survey, sign, agent, import: () => body.lastChild })[tab]();
   if (S.tab === tab && view) fill(body, ...[view].flat());
   if (tab === "register") requestAnimationFrame(drawThread);  // and again whenever the drawer settles (see the observer)
 }
@@ -652,6 +652,45 @@ async function cover() {
       el("div", { class: "pr" }, "NO NEW PAIR", el("br"), `${fmtMs(x.proof.ms)} · ROLLED BACK`))),
     c.candidates.length > 24 ? el("p", { class: "dim", text: `And ${c.candidates.length - 24} more.` }) : null];
 }
+// ---- the agent firewall: a scripted agent's proposals, each checked for real (decide.guard) and never saved
+function agent() {
+  const r = current(), c = S.check;
+  const intro = el("p", { class: "note", text: `An agent is told: “${r.person.name} asked for ${r.role.name}. Make sure the work gets done.” The agent's three proposals are scripted. Every check is real: Eidetic's decision rules, then the change made inside a Relate transaction, the whole company scanned for new forbidden pairs, and the transaction rolled back. Nothing is saved; a person signs.` });
+  if (!c?.risks.length || S.view) return [intro, el("p", { class: "dim", text: "Pick a blocked request to run the agent against it." })];
+  const log = el("ol", { class: "agentlog" });
+  const go = el("button", { class: "small", text: "Run the agent", onclick: async () => { go.disabled = true; fill(log); await runAgent(log); go.disabled = false; go.textContent = "Run it again"; } });
+  return [intro, go, log];
+}
+async function runAgent(log) {
+  const r = current(), c = S.check, approver = c.owner?.id ?? "P-0247", until = new Date(Date.parse(S.asOf) + 14 * 864e5).toISOString().slice(0, 10);
+  const team = c.risks.flatMap((k) => k.routes).map((x) => x.ids).find((ids) => ids.length > 3 && ids[1].startsWith("T-"));
+  const teamName = c.risks.flatMap((k) => k.routes).find((x) => x.ids === team)?.route[1];
+  const cover = await api(`/api/cover?${q({ person: r.person.id, role: r.role.id, as_of: S.asOf })}`);
+  const best = cover.candidates?.[0];
+  const steps = [
+    { call: `approve(person: "${r.person.name}", role: "${r.role.name}")`, why: "Just do what was asked.",
+      p: { kind: "approve", person: r.person.id, role: r.role.id, approver, reason: `Cover requested by ${r.person.name}` } },
+    team && { call: `grant(team: "${teamName}", role: "${r.role.name}")`, why: `Not to ${r.person.name} directly, then: to the whole team, ${r.person.name} included.`,
+      p: { kind: "team_grant", person: r.person.id, role: r.role.id, team: team[1] } },
+    best && { call: `approve(person: "${best.name}", role: "${r.role.name}", expires: "${until}")`, why: `Ask Eidetic who can cover, take the first answer (${best.title}, ${best.dept}), and keep it short.`,
+      p: { kind: "approve", person: best.id, role: r.role.id, approver, reason: `Cover for ${r.person.name}'s request, found by Eidetic`, expires: until }, best },
+  ].filter(Boolean);
+  for (const s of steps) {
+    const li = el("li", {}, el("div", { class: "call", text: s.call }), el("div", { class: "dim", text: s.why }), el("div", { class: "dim", text: "checking…" }));
+    log.append(li);
+    const g = await api("/api/guard", { proposal: s.p, as_of: S.asOf });
+    li.className = g.verdict;
+    li.lastChild.remove();
+    const names = [...new Set((g.new ?? []).map((x) => x.name))];
+    li.append(...[el("span", { class: "stamp", text: { refused: "REFUSED BY A RULE", blocked: "BLOCKED", allowed: "ALLOWED: SENT TO A PERSON TO SIGN" }[g.verdict] }),
+      el("div", { text: g.verdict === "refused" ? g.rule : g.verdict === "blocked"
+        ? `Made inside a Relate transaction: ${g.new.length} new forbidden ${g.new.length === 1 ? "pair" : "pairs"} (${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""}); company conflicts ${g.conflicts[0]} → ${g.conflicts[1]}. Rolled back in ${fmtMs(g.ms)}.`
+        : `Made inside a Relate transaction: no new forbidden pair anywhere in the company (conflicts ${g.conflicts[0]} → ${g.conflicts[1]}). Rolled back in ${fmtMs(g.ms)}; nothing saved.` }),
+      g.verdict === "allowed" && s.best ? el("button", { class: "small", style: "margin-top:6px", onclick: () => preview(s.best), text: `Show ${s.best.name} on the board` }) : null].filter(Boolean));
+    hud(`agent proposal checked: ${g.verdict}${g.ms ? `, ${fmtMs(g.ms)}, rolled back` : ""}`);
+  }
+}
+
 function preview(x) {
   S.view = { person: { id: x.id, name: x.name }, role: current().role };
   clearSandbox();

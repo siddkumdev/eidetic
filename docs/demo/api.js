@@ -329,7 +329,8 @@ export async function open(source) {
   };
 
   // Same checks as decide.py; saved only in this tab's memory, gone on reload.
-  function decide(b) {
+  // every rule a decision must pass before anything is saved (decide.rules); used by decide and by guard
+  function rules(b) {
     const outcome = b.outcome, reason = String(b.reason ?? "").trim(), conditions = String(b.conditions ?? "").trim() || null;
     const expires = b.expires || null, asOf = b.as_of;
     if (!["approved", "denied"].includes(outcome)) throw new BadInput("Outcome must be approved or denied.");
@@ -341,18 +342,22 @@ export async function open(source) {
       if (!(days > 0 && days <= 365)) throw new BadInput(`Expiry must be after ${asOf} and at most 365 days later.`);
     }
     const cites = [...new Set((b.cites ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean))].sort(cmp);
+    const found = check(b.person, b.role, asOf, false), person = found.person, role = found.role;  // never trust the caller about risks
+    const approver = find("person", b.approver), risks = found.risks.map((r) => r.risk);
+    if (approver.id === person.id) throw new BadInput("People cannot approve or deny their own request.");
+    if (outcome === "approved" && found.holds_role && !found.holds_role.expires) throw new BadInput(`${person.name} already holds ${role.name} with no expiry.`);
+    const known = new Set(rows("MATCH (d:Decision) WHERE d.id IN $ids AND d.decided_at <= date($asOf) RETURN d.id AS id", { ids: cites, asOf }).map((r) => r.id));
+    const missing = cites.filter((c) => !known.has(c));
+    if (missing.length) throw new BadInput(`No decision on or before ${asOf}: ${missing.join(", ")}`);
+    if (outcome === "approved" && risks.length && !conditions) throw new BadInput(`This approval creates ${risks.join(", ")}; state the conditions (--conditions).`);
+    return { person, role, approver, risks, cites, reason, conditions, outcome, expires, asOf };
+  }
+  function decide(b) {
     if (inTransaction) throw new Error("Busy with a what-if; try again");
     db.begin();
     inTransaction = true;
     try {
-      const found = check(b.person, b.role, asOf, false), person = found.person, role = found.role;  // never trust the caller about risks
-      const approver = find("person", b.approver), risks = found.risks.map((r) => r.risk);
-      if (approver.id === person.id) throw new BadInput("People cannot approve or deny their own request.");
-      if (outcome === "approved" && found.holds_role && !found.holds_role.expires) throw new BadInput(`${person.name} already holds ${role.name} with no expiry.`);
-      const known = new Set(rows("MATCH (d:Decision) WHERE d.id IN $ids AND d.decided_at <= date($asOf) RETURN d.id AS id", { ids: cites, asOf }).map((r) => r.id));
-      const missing = cites.filter((c) => !known.has(c));
-      if (missing.length) throw new BadInput(`No decision on or before ${asOf}: ${missing.join(", ")}`);
-      if (outcome === "approved" && risks.length && !conditions) throw new BadInput(`This approval creates ${risks.join(", ")}; state the conditions (--conditions).`);
+      const { person, role, approver, risks, cites, reason, conditions, outcome, expires, asOf } = rules(b);
       const ids = { request: nextId("Request", "REQ"), decision: nextId("Decision", "DEC") };
       const params = { person: person.id, role: role.id, approver: approver.id, asOf, outcome, reason, conditions, expires, note: b.note ?? null, ...ids };
       write(Q.SAVE, params, 1);
@@ -391,6 +396,20 @@ export async function open(source) {
     const stopped = before.payments.filter((p, i) => p.alone && !after.payments[i].alone);
     return { decision, as_of: asOf, before, after, stopped, stopped_total: stopped.reduce((a, p) => a + p.amount, 0),
       untainted: before.tainted.filter((d) => !after.tainted.includes(d)), ms: run.ms, rolled_back: true };
+  }
+
+  // an agent's proposed change, checked before anything is saved (decide.guard)
+  function guard(p, asOf) {
+    let ask, grants = [], joins = [];
+    if (p.kind === "approve") {
+      let ok;
+      try { ok = rules({ ...p, outcome: "approved", as_of: asOf }); } catch (e) { if (e instanceof BadInput) return { verdict: "refused", rule: e.message, proposal: p }; throw e; }
+      ask = { person: ok.person.id, role: ok.role.id, asOf }; grants = [[ok.person.id, ok.role.id]];
+    } else if (p.kind === "team_grant") { ask = { person: p.person, role: p.role, asOf }; grants = [[p.team, p.role]]; }
+    else if (p.kind === "move") { ask = { person: p.person, role: p.role, asOf }; joins = [[p.person, p.team]]; }
+    else throw new BadInput(`Unknown proposal '${p.kind}'`);
+    const run = rehearse(ask, [], grants, joins);
+    return { verdict: run.new.length ? "blocked" : "allowed", proposal: p, new: run.new, conflicts: [run.before.conflicts, run.after.conflicts], ms: run.ms, rolled_back: true };
   }
 
   return function api(path, body) {
@@ -433,6 +452,7 @@ export async function open(source) {
       case "/api/rewrite": return rewrite(need("decision"), need("as_of"));
       case "/api/cypher": return cypher(needB("query"), body.params ?? {});
       case "/api/decide": return decide(body);
+      case "/api/guard": return guard(body.proposal ?? {}, needB("as_of"));
       default: throw new Error("Not found");
     }
   };

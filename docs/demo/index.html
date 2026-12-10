@@ -93,6 +93,13 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #tracks .tr-title { font: 600 13px var(--sans); fill: var(--engrave); }
 #tracks .tr-sub { font: 10px var(--mono); fill: var(--dim); }
 #tracks .limit { stroke: var(--amber); stroke-dasharray: 4 4; }
+.agentlog { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 10px; }
+.agentlog li { border: 1px solid var(--rule2); padding: 8px 10px; font: 11px/1.5 var(--mono); }
+.agentlog .call { color: var(--engrave); }
+.agentlog .call::before { content: "agent › "; color: var(--faint); }
+.agentlog .stamp { display: inline-block; margin-top: 6px; padding: 1px 6px; border: 1.5px solid; font-weight: 700; letter-spacing: .12em; }
+.agentlog .refused .stamp, .agentlog .blocked .stamp { color: var(--red); }
+.agentlog .allowed .stamp { color: var(--green, #6fbf73); }
 .proof pre.snip { font: 10px/1.4 var(--mono); color: var(--amber); white-space: pre-wrap; margin: 6px 0; }
 #tracks.still * { animation: none !important; }
 #tracks.still .tr-edge { stroke-dashoffset: 0; }
@@ -248,6 +255,7 @@ footer button { background: none; border: 1px solid var(--rule2); padding: 3px 8
       <button data-tab="cover" aria-pressed="false" title="Who else could take this role with no forbidden pair">Who can cover</button>
       <button data-tab="sign" aria-pressed="false" title="Approve or deny, and save it to the graph">Decide</button>
       <button data-tab="survey" aria-pressed="false" title="Everyone who already holds both halves of a forbidden pair">Company audit<span class="n" id="auditN"></span></button>
+      <button data-tab="agent" aria-pressed="false" title="A scripted agent's proposals, checked by Eidetic's rules and a rolled-back Relate transaction">Agent</button>
       <button data-tab="console" aria-pressed="false" title="Read-only Cypher against this graph (key: `)">Cypher</button>
       <button data-tab="tour" aria-pressed="false">Tour</button>
     </div>
