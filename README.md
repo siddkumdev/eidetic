@@ -93,6 +93,8 @@ RISK  RISK-01 Fake supplier  (high)
       Route: Priya Nair -> AP Processing -> Accounts Payable -> Vendor Admin -> FK01
 
 WAYS TO REMOVE RISK-01
+  removes it  Take F110 out of the Payment Approver role
+               1 person loses F110: Arjun Mehta
   removes it  Take Priya Nair out of AP Processing
                Only Priya Nair, who loses every role that comes through AP Processing: AP Clerk, Vendor Admin
   removes it  Take Vendor Admin away from Accounts Payable
@@ -155,29 +157,48 @@ all 300 people on all 46 payment dates, and the same six payments.
 
 ## The panel
 
-One screen, drawn like a railway signal box, because separation of duties is an interlock: two levers that
-must never both be pulled.
+One screen, drawn like a railway signal box, because separation of duties is an interlock: two levers
+that must never both be pulled. The words on it are plain English; only the look is railway.
 
-- **The track** runs from the person (entrance) to the requested role (exit). Every route by which
-  they already hold the other half of a forbidden pair is drawn through its nested teams and roles,
-  and ends at a red **lock**. A role that is risky by itself locks on its own.
-- **Levers** sit on each link the check found as a fix. Pull one and Relate makes that cut inside a
-  transaction, re-runs the check and rolls back: the lock turns green, *proved clear*, with the time
-  it took. Nothing is saved.
-- **Register**: past decisions on the same forbidden pair, newest first, with who decided and why. A red
-  thread follows `CITES` from an approval that went wrong to every decision that relied on it. Search
-  runs on Relate's full-text index over reasons and conditions.
-- **Safe cover**: who else in the division could take the role instead. Each name is proved by granting
-  the role in a rolled-back transaction and re-scanning that person.
-- **Line survey**: everyone holding both halves of a forbidden pair on the chosen date, and the money
-  that moved: payments to a supplier the payer set up.
-- **The train graph** along the bottom is every payment on a log scale, with each approval's window
-  and its condition line. Drag across it to move the date: the whole panel rechecks as of that day.
-- **Sign**: approve or deny with a reason, conditions and expiry. It goes into the graph with what it
-  cites, and **Working paper** downloads the check, proof and decision as Markdown or JSON for the ticket.
-- **Terminal** (backtick key): any read-only Cypher, with `PROFILE`, plus the queries from
-  [docs/explore.md](docs/explore.md). The footer shows the last query's time, database hits and plan steps.
-- **Tour** walks through the March fraud in seven steps; every view has its own link (`?ticket=AR-2051&step=3`).
+- **The routes** run from the requester to the requested role. Every route by which they already hold the
+  other half of a forbidden pair is drawn through its nested teams and roles, and ends at a red **lock**.
+  One sentence above the board says what is blocked and why, and never disagrees with it.
+- **CUT switches** sit on each link a fix could remove. Hover one to see who would lose what; click it and
+  Relate makes that cut inside a transaction, re-runs the check and rolls back. Switches stack into one
+  transaction. **Solve** tries every set of up to 3 links, each in its own rolled-back transaction, and
+  picks the one that takes access away from the fewest people. **Rehearse another change** grants the
+  role to a whole team, or moves the person to another team, and lists every new forbidden pair it would
+  create anywhere in the company.
+- **See what happened** (**Trace**): one Cypher query walks from the approval that went wrong, DEC-0001,
+  to the supplier Lena set up, the six payments, and the two later decisions that cited it. Click a step
+  for the part of the query that proves it, or run the whole query in the terminal.
+- **The $5,000 line** on the payment strip is draggable. Relate re-counts, at each height, how many
+  payments would need a second approver and how many payments to a supplier the payer set up it would
+  have caught; payers who bunched three or more payments to one supplier just under the line are named.
+  At $4,700 it catches all six of Lena's, for six more second approvals in the year.
+- **Precedents**: past decisions on the same forbidden pair, with who decided and why. A red thread
+  follows `CITES` from the approval that went wrong to every decision that relied on it. Search runs on
+  Relate's full-text index. **What if this had been denied?** turns a past approval into a denial inside a
+  rolled-back transaction and replays the year: which payments one person could no longer have made alone,
+  which decisions stop resting on a bad precedent, and today's conflicts (often unchanged, and it says so).
+- **Who can cover**: who else in the division could take the role. Each name is proved by granting the
+  role in a rolled-back transaction and re-scanning that person.
+- **Company audit**: everyone holding both halves of a forbidden pair on the chosen date, the money that
+  moved, and **Solve** for the whole company.
+- **Agent**: a scripted agent's proposals (labelled as scripted), each checked for real before anything is
+  saved: by the same rules `decide` enforces, then inside a rolled-back transaction that scans the whole
+  company. A blind approval is refused, a team-wide workaround is blocked (16 new forbidden pairs), and the
+  first safe cover found by Eidetic is allowed but still needs a person to sign.
+- **Decide**: approve or deny with a reason, conditions and expiry. It goes into the graph with what it
+  cites, and the working paper downloads as Markdown or JSON for the ticket.
+- **Cypher** (backtick key): any read-only Cypher, with `PROFILE`, plus the queries from
+  [docs/explore.md](docs/explore.md).
+- **Tour** walks through all of it in seven steps; every step has its own link (`?step=3`).
+
+Every number on the panel comes from Relate, and every rehearsal is rolled back: the tests check that the
+in-browser database answers exactly as the untouched Python store after all of them. Solve, the line,
+Trace, the rewrite and the agent's verdicts each have a plain-Python answer key that never touches the
+graph (`eidetic/hard.py`), and the Python and browser engines are compared call by call.
 
 The [live demo](https://siddkumdev.github.io/eidetic/demo/) is the same panel built by
 `python -m eidetic site` into `docs/demo`: each world's graph as JSON, the queries from
