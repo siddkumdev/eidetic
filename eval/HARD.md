@@ -2,22 +2,24 @@
 
 Written by `python -m eidetic eval --hard`. Each answer is compared with a plain-Python answer key that never touches the graph (eidetic/hard.py, `truth`).
 
-| Question | Kind | Eidetic (graph) |
-|---|---|---|
-| H01 | taint | right |
-| H02 | payment | right |
-| H03 | payment | right |
-| H04 | payment | right |
-| H05 | scan | right |
-| H06 | scan | right |
-| H07 | scan | right |
-| H08 | scan | right |
-| H09 | cover | right |
-| H10 | cover | right |
-| H11 | cut | right |
-| H12 | cut | right |
-| H13 | cut | right |
-| **Right** | | **13/13** |
+| Question | Kind | Eidetic (graph) | Claude reading the files | Claude with files and code |
+|---|---|---|---|---|
+| H01 | taint | right | right (9 s) | right (19 s) |
+| H02 | payment | right | right (11 s) | right (18 s) |
+| H03 | payment | right | right (9 s) | right (16 s) |
+| H04 | payment | right | right (9 s) | right (19 s) |
+| H05 | scan | right | right (20 s) | right (17 s) |
+| H06 | scan | right | right (19 s) | right (17 s) |
+| H07 | scan | right | right (19 s) | right (13 s) |
+| H08 | scan | right | right (21 s) | right (18 s) |
+| H09 | cover | right | right (21 s) | right (15 s) |
+| H10 | cover | right | right (22 s) | right (16 s) |
+| H11 | cut | right | right (19 s) | right (26 s) |
+| H12 | cut | right | right (10 s) | right (23 s) |
+| H13 | cut | right | right (16 s) | right (29 s) |
+| **Right** | | **13/13** | **13/13** | **13/13** |
+| Average seconds | | 0.42 | 16 | 19 |
+| Average tokens | | 0 | 28,193 | 63,431 |
 
 ## The questions
 
@@ -39,5 +41,7 @@ Written by `python -m eidetic eval --hard`. Each answer is compared with a plain
 
 - The company and its records are invented, and the same author wrote the data, the questions, the answer key and the tool. The key is computed without the graph, but not by an independent person.
 - Eidetic's answers are checked against the key here and in the tests; Eidetic was built knowing these kinds of question.
-- Claude runs: none yet. One run per question; answers can differ between runs.
+- Claude runs: claude-sonnet-5-5 on 2026-12-10. One run per question, so each Claude result is a single sample; answers can differ between runs.
+- Eidetic's seconds are the graph work alone, with no language model. Claude's include reading the files.
+- Runs that looked outside their folder: none.
 - Prompt: [hard_prompt.md](hard_prompt.md). Answers: [out/hard/](out/hard/).

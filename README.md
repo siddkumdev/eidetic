@@ -330,7 +330,14 @@ Claude allowance).
 across the whole company: which approvals went wrong and every decision relying on them, who held both
 halves on the day of a payment, who holds a forbidden pair on four dates, who could safely cover a role,
 and what three hypothetical cuts would change. Each answer is compared with a key computed in plain
-Python that never touches the graph; Eidetic's answers match all 13, and a test keeps it that way.
+Python that never touches the graph. **All three setups got all 13 right**: Eidetic in 0.42 s on average with
+no model, Claude reading the files in 16 s and 28,000 tokens, Claude with code in 19 s and 63,000 tokens
+(one run each, so treat Claude's score as one sample). A test keeps Eidetic's answers equal to the key.
+
+So the case for the graph here is not that a strong model gets these wrong. It is that the graph gives
+the same answer every time, offline, in under a second, for no tokens; that `decide` refuses an approval
+with no expiry or conditions in code, not by asking nicely; and that each decision and what it relied on
+is written back into the graph, so the next check sees it.
 
 ## Where the data lives
 - `data/seed/` is the committed store. `data/seed/graph.json` holds the graph.

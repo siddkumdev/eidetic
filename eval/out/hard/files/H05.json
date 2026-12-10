@@ -1,0 +1,25 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-10",
+  "answer": {
+    "conflicts": [
+      [
+        "P-0042",
+        "RISK-01"
+      ],
+      [
+        "P-0164",
+        "RISK-06"
+      ]
+    ]
+  },
+  "seconds": 20.0,
+  "tokens_in": 26252,
+  "tokens_out": 2625,
+  "list_price_usd": 0.1287229,
+  "tool_calls": 0,
+  "denied": 0,
+  "ended": "success",
+  "left_folder": false,
+  "right": true
+}

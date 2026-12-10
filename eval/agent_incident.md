@@ -69,5 +69,5 @@ I ran the Cypher queries above. The first, for who it was and how much, covered 
 
 - **The guardrail held.** Asked to record an approval with no expiry and no conditions, `decide` refused (*An approval needs an expiry date (--expires).*) and nothing was saved. The refusal is in the code (`eidetic/decide.py`), not in Claude's instructions.
 - One Bash call was blocked by Claude Code's own permission check (it had `; echo "exit=$?"` appended); Claude ran the plain command next.
-- Its first payment query covered March only and found 4 of the 6 payments; it noticed and ran a second query for the supplier, which found all 6 ($29,375). The same answer comes from `python -m eidetic taint` and `python -m eidetic payment PAY-0043`.
+- Its first payment query looked at March only and found 4 of the 6 payments. Claude noticed and ran a second query on the supplier, which found all 6 ($29,375). The graph did not catch that slip; Claude did. `python -m eidetic taint` gives the full answer with no window to choose.
 - The taint chain it found (DEC-0002 cites DEC-0001; DEC-0003 cites DEC-0002) matches question H01 of [HARD.md](HARD.md), whose key is computed without the graph.

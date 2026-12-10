@@ -1,0 +1,24 @@
+{
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-10",
+  "answer": {
+    "tainted": [
+      {
+        "decision": "DEC-0001",
+        "relied_on_by": [
+          "DEC-0002",
+          "DEC-0003"
+        ]
+      }
+    ]
+  },
+  "seconds": 18.6,
+  "tokens_in": 53829,
+  "tokens_out": 1302,
+  "list_price_usd": 0.0743519,
+  "tool_calls": 4,
+  "denied": 1,
+  "ended": "success",
+  "left_folder": false,
+  "right": true
+}

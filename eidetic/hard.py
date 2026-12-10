@@ -230,6 +230,10 @@ def report():
             cells.append("–" if r is None else ("right" if r["right"] else "**wrong**") + (f" ({r['seconds']:.0f} s)" if s != "graph" else ""))
         lines.append(f"| {q['id']} | {q['kind']} | " + " | ".join(cells) + " |")
     lines.append("| **Right** | | " + " | ".join(f"**{sum(r['right'] for r in sides[s].values())}/{len(sides[s])}**" for s in sides) + " |")
+    mean = lambda s, f: sum(f(r) for r in sides[s].values()) / len(sides[s])
+    lines.append("| Average seconds | | " + " | ".join(f"{mean(s, lambda r: r['seconds']):.2f}" if s == "graph" else f"{mean(s, lambda r: r['seconds']):.0f}" for s in sides) + " |")
+    lines.append("| Average tokens | | " + " | ".join("0" if s == "graph" else f"{mean(s, lambda r: r['tokens_in'] + r['tokens_out']):,.0f}" for s in sides) + " |")
+    strayed = sorted(f"{s} {q}" for s in sides for q, r in sides[s].items() if r.get("left_folder"))
     lines += ["", "## The questions", ""] + [f"- **{q['id']}** ({q['kind']}): {q['text']}" for q in QUESTIONS]
     stamps = sorted({f"{r['model']} on {r['date']}" for s in ("files", "code") if s in sides for r in sides[s].values()})
     lines += ["", "## Read before quoting these numbers", "",
@@ -237,7 +241,10 @@ def report():
               "answer key and the tool. The key is computed without the graph, but not by an independent person.",
               "- Eidetic's answers are checked against the key here and in the tests; Eidetic was built knowing these "
               "kinds of question.",
-              f"- Claude runs: {', '.join(stamps) or 'none yet'}. One run per question; answers can differ between runs.",
+              f"- Claude runs: {', '.join(stamps) or 'none yet'}. One run per question, so each Claude result is a single "
+              "sample; answers can differ between runs.",
+              "- Eidetic's seconds are the graph work alone, with no language model. Claude's include reading the files.",
+              f"- Runs that looked outside their folder: {', '.join(strayed) or 'none'}.",
               f"- Prompt: [hard_prompt.md](hard_prompt.md). Answers: [out/hard/](out/hard/).", ""]
     RESULTS.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print("\n".join(lines))

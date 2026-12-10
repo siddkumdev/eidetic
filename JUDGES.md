@@ -49,8 +49,9 @@ python -m unittest
 - **The same queries in the browser**: [eidetic/static/api.js](eidetic/static/api.js). A test runs both
   runtimes and compares every answer.
 - **Is it right?** [eval/RESULTS.md](eval/RESULTS.md) (24 requests, against Claude reading the files and
-  Claude with code) and [eval/HARD.md](eval/HARD.md) (13 forensic and what-if questions). Every answer
-  is checked against a key computed in plain Python without the graph.
+  Claude with code: Claude reading the files missed 2) and [eval/HARD.md](eval/HARD.md) (13 forensic and
+  what-if questions: all three setups got all 13; Eidetic in 0.42 s with no tokens, Claude in 16–19 s and
+  28,000–63,000 tokens). Every answer is checked against a key computed in plain Python without the graph.
 - **With an agent**: [eval/agent_incident.md](eval/agent_incident.md) is a real Claude Code run through
   Relate's MCP server. It finds the breach with Cypher and then hits Eidetic's guardrail when asked to
   approve with no expiry or conditions. To try it yourself, install the `relate` CLI, run
