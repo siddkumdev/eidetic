@@ -164,10 +164,24 @@ CHECKS = [
     {"id": "S4", "kind": "solve", "person": "P-0064", "role": "ROLE-AP-SUPERUSER", "as_of": TODAY},
     {"id": "S5", "kind": "solve", "person": None, "as_of": TODAY},
     {"id": "S6", "kind": "solve", "person": None, "as_of": "2026-03-24"},
+    {"id": "R1", "kind": "rewrite", "decision": "DEC-0001", "as_of": TODAY},
+    {"id": "R2", "kind": "rewrite", "decision": "DEC-0002", "as_of": TODAY},
+    {"id": "R3", "kind": "rewrite", "decision": "DEC-0001", "as_of": "2026-04-01"},
 ]
 
 
 def check_truth(data, q):
+    if q["kind"] == "rewrite":
+        after = dict(data, history=[dict(h, outcome="denied") if h["decision_id"] == q["decision"] else h for h in data["history"]])
+        made = {v["id"]: v["created_by"] for v in data["vendors"]}
+        pairs = [{k["perm_a"], k["perm_b"]} for k in data["risks"] if k["id"] == "RISK-01"]
+        alone = lambda d, p: any(pair <= held_perms(d, p["run_by"], p["paid_at"]) for pair in pairs)
+        mine = [p for p in data["payments"] if made[p["vendor_id"]] == p["run_by"] and p["paid_at"] <= q["as_of"]]
+        stopped = sorted(p["id"] for p in mine if alone(data, p) and not alone(after, p))
+        tainted = lambda d: {x["decision"] for x in truth(d, {"kind": "taint", "as_of": q["as_of"]})["tainted"]} | {
+            y for x in truth(d, {"kind": "taint", "as_of": q["as_of"]})["tainted"] for y in x["relied_on_by"]}
+        return {"stopped": stopped, "untainted": sorted(tainted(data) - tainted(after)),
+                "conflicts": [len(conflicts(data, q["as_of"])), len(conflicts(after, q["as_of"]))]}
     if q["kind"] == "solve":
         # every link that touches the people's holdings, a superset of the graph's route links: a link off every
         # route never helps, so the smallest clearing sets are the same
@@ -204,6 +218,10 @@ def check_truth(data, q):
 
 
 def check_graph(conn, q):
+    if q["kind"] == "rewrite":
+        r = engine.rewrite(conn, q["decision"], q["as_of"])
+        return {"stopped": sorted(p["id"] for p in r["stopped"]), "untainted": r["untainted"],
+                "conflicts": [r["before"]["conflicts"], r["after"]["conflicts"]]}
     if q["kind"] == "solve":
         s = engine.solve(conn, q["as_of"], {"person": q["person"], "role": q["role"], "asOf": q["as_of"]} if q["person"] else None)
         n, size = len(s["answers"][0]["people"]), len(s["answers"][0]["cuts"])

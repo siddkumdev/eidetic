@@ -194,6 +194,8 @@ class Parity(Served):
                   for cut in ([["member", "P-0219", "T-004"]], [["perm", "ROLE-VENDOR-ADMIN", "FK01"]], [["grant", "T-003", "ROLE-VENDOR-ADMIN"]])]
         calls += [("/api/solve?" + q(person=p, role=r, as_of="2026-12-10"), None) for p, r in
                   (("P-0219", "ROLE-PAY-APPROVER"), ("Olga Petrov", "ROLE-CONTROLLER"), ("Nikhil Das", "ROLE-PAY-APPROVER"), ("Quinn Parker", "ROLE-AP-SUPERUSER"))]
+        calls += [("/api/rewrite?decision=DEC-0001&as_of=2026-12-10", None), ("/api/rewrite?decision=DEC-0002&as_of=2026-12-10", None),
+                  ("/api/rewrite?decision=DEC-0001&as_of=2026-04-01", None), ("/api/rewrite?decision=DEC-0003&as_of=2026-12-10", None)]
         calls += [("/api/solve?as_of=2026-12-10", None), ("/api/solve?as_of=2026-03-24", None), ("/api/teams", None),
                   ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "grants": [["T-004", "ROLE-PAY-APPROVER"]]}),
                   ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "joins": [["P-0219", "T-001"]], "cuts": [["member", "P-0219", "T-004"]]})]

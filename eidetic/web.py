@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import db, queries
-from .check import BadInput, check, cover, payment, profile, rehearse, scan, search, solve, taint, timeline
+from .check import BadInput, check, cover, payment, profile, rehearse, rewrite, scan, search, solve, taint, timeline
 from . import worlds
 from .decide import decide
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
@@ -185,6 +185,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, get(lambda c: cover(c, ask["person"], ask["role"], ask["as_of"])))
             elif url.path == "/api/solve":  # no person: everyone holding a forbidden pair on as_of
                 self.send(200, get(lambda c: solve(c, ask["as_of"], {"person": ask["person"], "role": ask["role"], "asOf": ask["as_of"]} if ask.get("person") else None)))
+            elif url.path == "/api/rewrite":
+                self.send(200, get(lambda c: rewrite(c, ask["decision"], ask["as_of"])))
             elif url.path == "/api/teams":
                 self.send(200, get(lambda c: db.rows(c, queries.TEAMS)))
             elif url.path == "/api/taint":

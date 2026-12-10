@@ -389,6 +389,35 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
             "most": most, "found": len(answers), "answers": shown, "ms": round((time.perf_counter() - started) * 1000, 1)}
 
 
+def replay(conn, as_of):
+    """For every payment run by the person who set up its supplier: did that person hold both halves of the fake-supplier
+    pair on the day? And which decisions rest on a tainted precedent, and how many conflicts stand on as_of."""
+    out = []
+    for case in db.rows(conn, queries.SELF_PAID, {"asOf": as_of}):
+        for pay in case["payments"]:
+            alone = any(r["risk"] == FAKE_SUPPLIER for r in db.rows(conn, queries.SCAN_ONE, {"person": case["person"], "asOf": pay["paid_at"]}))
+            out.append(dict(pay, person=case["name"], vendor=case["vendor_name"], alone=alone))
+    found = db.rows(conn, queries.TAINT, {"asOf": as_of})
+    return {"payments": out, "tainted": sorted({t["source"] for t in found} | {d for t in found for c in t["chains"] for d in c}),
+            "conflicts": len({(r["person"], r["risk"]) for r in scan_rows(conn, as_of)})}
+
+
+def rewrite(conn, decision, as_of):
+    """What if an approval had been denied? In one rolled-back transaction the decision becomes a denial and the grant
+    it made disappears; then the year is replayed. Payments are recorded facts: the question is only whether one person
+    could still have set up the supplier and released the payment alone."""
+    found = db.rows(conn, "MATCH (d:Decision {id: $d}) RETURN d.outcome AS outcome, toString(d.decided_at) AS decided_at", {"d": decision})
+    if not found or found[0]["outcome"] != "approved" or found[0]["decided_at"] > as_of:
+        raise BadInput(f"{decision} is not an approval made on or before {as_of}")
+    before = replay(conn, as_of)
+    run = whatif(conn, as_of, cuts=[("decision", decision, "")], probe=lambda c: replay(c, as_of), diff=False)
+    after = run["probe"]
+    stopped = [p for p, q in zip(before["payments"], after["payments"]) if p["alone"] and not q["alone"]]
+    return {"decision": decision, "as_of": as_of, "before": before, "after": after, "stopped": stopped,
+            "stopped_total": sum(p["amount"] for p in stopped), "untainted": [d for d in before["tainted"] if d not in after["tainted"]],
+            "ms": run["ms"], "rolled_back": True}
+
+
 def taint(conn, as_of):
     """Approvals whose grantee then paid a supplier they set up, and every later decision that relied on them."""
     return db.rows(conn, queries.TAINT, {"asOf": as_of})

@@ -138,6 +138,12 @@ RETURN count(*) AS n
 """,
     "grant": "MATCH (:Person|Team {id: $a})-[h:HAS_ROLE]->(:Role {id: $b}) DELETE h RETURN count(*) AS n",
     "perm": "MATCH (:Role {id: $a})-[g:GRANTS]->(:Permission {id: $b}) DELETE g RETURN count(*) AS n",
+    # rewrite history: approval $a becomes a denial, and the grant it made is gone ($b unused)
+    "decision": """
+MATCH (d:Decision {id: $a, outcome: 'approved'}) SET d.outcome = 'denied'
+WITH d OPTIONAL MATCH ()-[h:HAS_ROLE]->() WHERE h.decision_id = d.id DELETE h
+RETURN count(*) AS n
+""",
 }
 ADD_GRANT = ("MATCH (x:Person|Team {id: $a}), (r:Role {id: $b}) "
              "CREATE (x)-[:HAS_ROLE {since: date($asOf), expires: date($asOf) + duration('P30D')}]->(r) RETURN count(*) AS n")

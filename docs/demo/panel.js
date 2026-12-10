@@ -157,6 +157,10 @@ function renderTicket() {
 function verdict() {
   const r = current(), c = S.check, p = S.proof, first = c.person.name;
   const decided = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
+  const w = S.rewrite;
+  if (w) return el("div", { class: "verdict amber" }, el("b", { text: `REWRITE: IF ${w.decision} HAD BEEN DENIED` }),
+    el("span", { text: `${w.stopped.length ? `${w.stopped.length} payments (${money(w.stopped_total)}) to ${w.stopped[0].vendor} could not have been set up and released by ${w.stopped[0].person} alone. ` : "No payment would change: nobody it approved paid a supplier they set up. "}${w.untainted.length ? `${w.untainted.join(", ")} would no longer rest on a tainted precedent. ` : ""}Conflicts on ${day(w.as_of)}: ${w.before.conflicts} → ${w.after.conflicts}. Replayed in a Relate transaction in ${fmtMs(w.ms)} and rolled back.` }),
+    el("button", { onclick: () => { S.rewrite = null; renderTicket(); drawGraph(); if (S.tab === "register") openTab("register", { quiet: true }); }, text: "Back to what happened" }));
   const back = S.view && el("button", { onclick: () => { S.view = null; refresh({ animate: true }); }, text: "Back to the request" });
   if (p?.new?.length) return el("div", { class: "verdict red" }, el("b", { text: `REHEARSAL: ${p.new.length} NEW FORBIDDEN ${p.new.length === 1 ? "PAIR" : "PAIRS"}` }),
     el("span", { text: `${p.label}. That would give ${new Set(p.new.map((x) => x.person)).size} people both halves of a forbidden pair, company-wide. Made in a Relate transaction and rolled back: nothing was saved.` }),
@@ -221,7 +225,7 @@ function layout(check, size = $("stage").getBoundingClientRect()) {
       if (i === 0) return node("P:" + id, { id, name: t.names[0], kind: "person", x: x0, y: yPerson });
       if (last) return node(`G:${t.risk}:${id}`, { id, name: permissions[id]?.name ?? id, code: id, kind: "permission", x: xP, y: t.y, risk: t.risk });
       const kind = i === t.ids.length - (t.risk ? 2 : 1) ? "role" : "team";
-      return node("N:" + t.ids.slice(0, i + 1).join(">"), { id, name: t.names[i], kind, x: x0 + step * i, y: t.y, asked: t.kind === "ask" && kind === "role" });
+      return node("N:" + t.ids.slice(0, i + 1).join(">"), { id, name: t.names[i], kind, x: x0 + step * i, y: t.y, asked: t.kind === "ask" && kind === "role", fromEnd: t.ids.length - 1 - i });
     });
     for (let i = 1; i < pts.length; i++) {
       const key = pts[i - 1].x + "," + pts[i - 1].y + ">" + pts[i].x + "," + pts[i].y;
@@ -270,7 +274,8 @@ function drawTracks(L, { animate = false } = {}) {
   }
   // nodes and labels
   for (const n of L.nodes) {
-    const label = clipMid(n.name, n.kind === "permission" ? 26 : 24);
+    // labels alternate above and below when the stage is tight, so each may use about two steps of width
+    const room = Math.max(9, Math.floor(L.step * (L.step < 150 ? 1.8 : 1) / 7.4)), label = clipMid(n.name, n.asked ? 24 : n.kind === "permission" ? Math.min(26, room + 4) : Math.min(24, room));
     if (n.kind === "person") {
       g.push(sv("circle", { class: "btn", cx: n.x, cy: n.y, r: 11, stroke: "var(--engrave)" }), sv("circle", { cx: n.x, cy: n.y, r: 4, fill: "var(--engrave)" }),
         sv("text", { x: Math.max(8, n.x - 12), y: n.y - 20, "font-size": 13, "font-weight": 700, text: label }, sv("title", { text: n.name })),
@@ -282,9 +287,10 @@ function drawTracks(L, { animate = false } = {}) {
     } else {
       // permission labels end at the node, so they stay clear of the 45° spur into the lock on their right
       const at = n.kind === "permission" ? { x: n.x + 6, "text-anchor": "end" } : { x: n.x, "text-anchor": "middle" };
+      const below = L.step < 150 && n.fromEnd % 2 === 1;  // tight: alternate labels above and below the track
       g.push(sv("rect", { class: "node", x: n.x - 5, y: n.y - 7, width: 10, height: 14 }),
-        sv("text", { ...at, y: n.y - 15, "font-size": 12, text: label }, sv("title", { text: n.code ? `${n.code}: ${n.name}` : n.name })),
-        sv("text", { class: "kind", ...at, y: n.y + 22, text: n.kind === "permission" ? (n.code !== n.name ? n.code : "PERMISSION").toUpperCase().slice(0, 28) : n.kind.toUpperCase() }));
+        sv("text", { ...at, y: below ? n.y + 24 : n.y - 15, "font-size": 12, text: label }, sv("title", { text: n.code ? `${n.code}: ${n.name}` : n.name })),
+        L.step < 150 && n.kind !== "permission" ? null : sv("text", { class: "kind", ...at, y: n.y + 22, text: n.kind === "permission" ? (n.code !== n.name ? n.code : "PERMISSION").toUpperCase().slice(0, 28) : n.kind.toUpperCase() }));
     }
   }
   // locks: a red diamond where two routes meet; green once a pulled lever is proved to clear it
@@ -326,7 +332,7 @@ function drawTracks(L, { animate = false } = {}) {
       sv("rect", { class: "hit", x: -16, y: -16, width: 32, height: 44 }),
       sv("rect", { class: "body", x: -11, y: -11, width: 22, height: 22 }),
       sv("line", { x1: 0, y1: 5, x2: pulled ? 8 : -8, y2: -9 }),
-      sv("text", { x: 0, y: 24, "text-anchor": "middle", text: pulled ? "CUT" : "CUT?" }));
+      L.step < 150 ? null : sv("text", { x: 0, y: 24, "text-anchor": "middle", text: pulled ? "CUT" : "CUT?" }));
     g.push(lever);
   }
   fill(svg, ...g);
@@ -365,7 +371,7 @@ function hover(e, f) {
 
 // ---- levers: the cut runs inside a Relate transaction that is always rolled back
 // switches stack: every flip re-runs ONE rolled-back transaction holding all the cuts (and any move or team grant)
-function clearSandbox() { S.cuts = []; S.extra = null; S.proof = null; S.solved = null; }
+function clearSandbox() { S.cuts = []; S.extra = null; S.proof = null; S.solved = null; S.rewrite = null; }
 async function pull(fix) {
   const id = fix.key.join("|");
   S.cuts = S.cuts.some((c) => c.key.join("|") === id) ? S.cuts.filter((c) => c.key.join("|") !== id) : [...S.cuts, fix];
@@ -499,8 +505,16 @@ function decisionsFor(check) {
   return [...byId.values()].sort((a, b) => b.decided_at.localeCompare(a.decided_at));
 }
 
+async function rewriteHistory(decision) {
+  clearSandbox();
+  S.rewrite = await api(`/api/rewrite?${q({ decision, as_of: S.asOf })}`);
+  drawTracks(layout(S.check)); renderTicket(); renderReadout(); renderActions(); drawGraph();
+  hud(`rewrite replayed in ${fmtMs(S.rewrite.ms)}, rolled back`);
+  openTab("register", { quiet: true });
+}
+
 function register() {
-  const c = S.check, m = taintMap();
+  const c = S.check, m = taintMap(), still = S.rewrite ? new Set(S.rewrite.after.tainted) : null;
   const list = c ? decisionsFor(c) : [];
   const search = el("form", { class: "search", onsubmit: async (e) => {
     e.preventDefault();
@@ -511,7 +525,7 @@ function register() {
       el("div", { class: "dim", text: h.reason }), h.relies_on?.length ? el("div", { class: "mono faint", text: `relies on ${h.relies_on.join(", ")}${h.relies_on.some((x) => m.has(x)) ? " · TAINTED" : ""}` }) : null)) : [el("li", { class: "dim", text: "No decision mentions that." })]));
   } }, el("input", { name: "q", placeholder: "Search reasons: cover during leave…", "aria-label": "Search past decisions" }), el("button", { text: "Search" }));
   const entries = list.map((p) => {
-    const t = m.get(p.decision);
+    const t = still && !still.has(p.decision) ? null : m.get(p.decision), gone = still && m.has(p.decision) && !t;
     return el("div", { class: "entry" + (t ? " tainted" : ""), "data-decision": p.decision, "data-cites": (p.cites || []).join(",") },
       el("span", { class: "dot" }),
       el("div", { class: "hdr" }, el("b", { text: p.decision }), el("span", { text: day(p.decided_at) }), el("span", { text: p.outcome.toUpperCase() }),
@@ -521,7 +535,9 @@ function register() {
       p.approver && el("div", { class: "sig", text: `— ${p.approver}, for ${p.person} (${p.role})` }),
       t?.source && el("div", { class: "taint", text: `WENT WRONG: while it was in force, ${t.t.name} paid ${money(t.t.total)} to ${t.t.vendor}, a supplier ${t.t.name} set up. ${t.t.payments} payments, the largest ${money(t.t.largest)}.` }),
       t && !t.source && el("div", { class: "taint", text: `TAINTED: relies on ${t.via.slice(t.via.indexOf(p.decision) + 1).join(" → ")} through CITES` }),
-      p.cites?.length ? el("div", { class: "cite", text: `relied on ${p.cites.join(", ")}` }) : null);
+      p.cites?.length ? el("div", { class: "cite", text: `relied on ${p.cites.join(", ")}` }) : null,
+      gone ? el("div", { class: "cite", style: "color:var(--amber)", text: `In the rewrite: ${p.decision === S.rewrite.decision ? "denied, so the grant never existed" : "no longer rests on a tainted precedent"}` }) : null,
+      p.outcome === "approved" && p.decided_at <= S.asOf && S.rewrite?.decision !== p.decision ? el("button", { class: "small", style: "margin-top:6px", onclick: () => rewriteHistory(p.decision), text: "What if this had been denied?" }) : null);
   });
   return [el("p", { class: "note", text: "Past decisions on the same forbidden pair, newest first. A red thread follows CITES from a decision that went wrong to every decision that relied on it." }),
     search, el("ul", { class: "hits", id: "hits" }),
@@ -711,6 +727,9 @@ function drawGraph() {
     kids.push(sv("path", { class: "vendor", d: `M${x(v.created_at)},${bot} l-5,8 h10 z`, "data-vendor": v.id }, sv("title", { text: `${v.name} created ${day(v.created_at)} by ${v.created_by}` })),
       sv("text", { x: x(v.created_at) + 2, y: bot - 5, style: "fill:var(--red)", text: `▲ ${v.name.toUpperCase()}: SET UP BY ${v.created_by.toUpperCase()}, THEN PAID ${self.length}× BY THE SAME PERSON${limit && most < limit ? `, ALL UNDER ${money(limit)}` : ""} · ${money(total)}` }));
     for (const p of self) kids.push(sv("circle", { cx: x(p.paid_at), cy: y(p.amount), r: 3.5, fill: "var(--red)", class: p.paid_at > S.asOf ? "later" : null }));
+    const stopped = self.filter((p) => S.rewrite?.stopped.some((s) => s.id === p.id));
+    for (const p of stopped) kids.push(sv("circle", { cx: x(p.paid_at), cy: y(p.amount), r: 8, fill: "none", stroke: "var(--amber)", "stroke-width": 2 }));
+    if (stopped.length) kids.push(sv("text", { x: x(stopped.at(-1).paid_at) + 14, y: y(stopped.at(-1).amount) - 10, style: "fill:var(--amber)", text: `IF ${S.rewrite.decision} HAD BEEN DENIED: NO ONE PERSON COULD RELEASE THESE ${stopped.length}` }));
   }
   for (const p of t.payments) kids.push(sv("line", { class: "tick" + (p.self_paid ? " self" : "") + (p.paid_at > S.asOf ? " later" : ""), x1: x(p.paid_at), x2: x(p.paid_at), y1: y(p.amount) - 4, y2: y(p.amount) + 4 },
     sv("title", { text: `${p.id} ${day(p.paid_at)} ${money(p.amount)} to ${p.vendor_name}, run by ${p.payer_name}${p.self_paid ? " — a supplier they set up" : ""}` })));

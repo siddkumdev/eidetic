@@ -372,6 +372,27 @@ export async function open(source) {
   const timeline = () => ({ grants: rows(Q.TIMELINE_GRANTS), payments: rows(Q.TIMELINE_PAYMENTS),
     decisions: rows(Q.TIMELINE_DECISIONS), vendors: rows(Q.TIMELINE_VENDORS) });
 
+  // ---- rewrite history (check.rewrite): an approval turned into a denial inside a rolled-back transaction, the year replayed
+  function replay(asOf) {
+    const out = [];
+    for (const c of rows(Q.SELF_PAID, { asOf })) for (const pay of c.payments) {
+      const alone = rows(Q.SCAN_ONE, { person: c.person, asOf: pay.paid_at }).some((r) => r.risk === FAKE_SUPPLIER);
+      out.push({ ...pay, person: c.name, vendor: c.vendor_name, alone });
+    }
+    const found = rows(Q.TAINT, { asOf });
+    return { payments: out, tainted: [...new Set([...found.map((t) => t.source), ...found.flatMap((t) => t.chains.flat())])].sort(cmp),
+      conflicts: new Set(rows(Q.SCAN, { asOf }).map((r) => r.person + "|" + r.risk)).size };
+  }
+  function rewrite(decision, asOf) {
+    const found = rows("MATCH (d:Decision {id: $d}) RETURN d.outcome AS outcome, toString(d.decided_at) AS decided_at", { d: decision });
+    if (!found.length || found[0].outcome !== "approved" || found[0].decided_at > asOf) throw new BadInput(`${decision} is not an approval made on or before ${asOf}`);
+    const before = replay(asOf);
+    const run = whatif(asOf, { cuts: [["decision", decision, ""]], probe: () => replay(asOf), diff: false }), after = run.probe;
+    const stopped = before.payments.filter((p, i) => p.alone && !after.payments[i].alone);
+    return { decision, as_of: asOf, before, after, stopped, stopped_total: stopped.reduce((a, p) => a + p.amount, 0),
+      untainted: before.tainted.filter((d) => !after.tainted.includes(d)), ms: run.ms, rolled_back: true };
+  }
+
   return function api(path, body) {
     const url = new URL(path, "http://eidetic/"), ask = Object.fromEntries(url.searchParams);
     const need = (k) => { if (!ask[k]) throw new BadInput(`Missing '${k}'`); return ask[k]; };
@@ -399,6 +420,7 @@ export async function open(source) {
       case "/api/whatif": return rehearse({ person: needB("person"), role: needB("role"), asOf: needB("as_of") }, body.cuts ?? [], body.grants ?? [], body.joins ?? []);
       case "/api/solve": return solve(need("as_of"), ask.person ? { person: ask.person, role: need("role"), asOf: ask.as_of } : null);
       case "/api/teams": return rows(Q.TEAMS);
+      case "/api/rewrite": return rewrite(need("decision"), need("as_of"));
       case "/api/cypher": return cypher(needB("query"), body.params ?? {});
       case "/api/decide": return decide(body);
       default: throw new Error("Not found");
