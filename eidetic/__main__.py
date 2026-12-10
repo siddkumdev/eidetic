@@ -66,6 +66,14 @@ def main(argv=None):
     find_ = commands.add_parser("search", help="search past decisions' reasons and conditions (Relate full-text index)")
     find_.add_argument("text")
     find_.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    bring = commands.add_parser("import", help="check a folder of Eidetic CSVs and build it as another world")
+    bring.add_argument("folder", type=Path)
+    bring.add_argument("--world", required=True, help="a short name, like acme-iam")
+    bring.add_argument("--title", help="how the world is shown (default: the name)")
+    bring.add_argument("--as-of", type=iso_date, default=AS_OF, help="the world's 'today'")
+    commands.add_parser("template", help="write an example org as CSVs, to start an import from").add_argument("folder", type=Path)
+    commands.add_parser("aws", help="build the iam-vulnerable world from a checkout of BishopFox/iam-vulnerable").add_argument(
+        "repo", type=Path)
     commands.add_parser("ui", help="open the one-screen view in your browser").add_argument(
         "--port", type=int, default=8457)
     commands.add_parser("site", help="write docs/demo: the browser view with Relate running in the tab")
@@ -85,6 +93,35 @@ def main(argv=None):
             print(f"  {row['label']:<11}{row['n']}")
         conn.close()
         print(f"Built {db.SEED}")
+    elif args.command == "template":
+        from .worlds import template
+        args.folder.mkdir(parents=True, exist_ok=True)
+        for name, text in template().items():
+            (args.folder / f"{name}.csv").write_text(text, encoding="utf-8", newline="")
+        print(f"Wrote an example org to {args.folder}. Edit it, then: python -m eidetic import {args.folder} --world my-org")
+    elif args.command == "import":
+        from .worlds import import_world
+        try:
+            home = import_world(args.folder, args.world, {"title": args.title or args.world, "as_of": args.as_of,
+                                                          "invented": None, "source": f"Imported from {args.folder.name}", "inbox": []})
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        print(f"Built {home}. Try: python -m eidetic scan --store {home / 'seed'} --as-of {args.as_of}")
+    elif args.command == "aws":
+        import tempfile
+        from . import aws
+        from .worlds import import_world, write_csv
+        tables, meta = aws.extract(args.repo)
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, rows in tables.items():
+                write_csv(Path(tmp), name, rows)
+            home = import_world(Path(tmp), "iam-vulnerable", dict(meta, inbox=[]))
+        conn = db.connect(home / "seed", read_only=True)
+        meta["inbox"] = aws.inbox(conn, meta["as_of"])
+        conn.close()
+        (home / "world.json").write_text(json.dumps(dict(meta, name="iam-vulnerable"), indent=1) + "\n", encoding="utf-8")
+        print(f"Built {home}: {meta['counts']}, {len(meta['inbox'])} hypothetical requests")
     elif args.command == "ui":
         from .web import serve
         serve(args.port)

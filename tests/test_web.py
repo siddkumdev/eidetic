@@ -9,7 +9,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from eidetic import db, web
+from eidetic import db, web, worlds
 from eidetic.build import build
 
 
@@ -27,8 +27,11 @@ class Served(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         build(Path(cls.tmp.name, "seed"))
         shutil.copytree(Path(cls.tmp.name, "seed"), Path(cls.tmp.name, "work"))
+        shutil.copytree(worlds.WORLDS, Path(cls.tmp.name, "worlds"), ignore=shutil.ignore_patterns("work"))
         cls.patch = mock.patch.object(db, "WORK", Path(cls.tmp.name, "work"))
         cls.patch.start()
+        cls.patch_worlds = mock.patch.object(worlds, "WORLDS", Path(cls.tmp.name, "worlds"))
+        cls.patch_worlds.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
         cls.port = cls.server.server_address[1]
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
@@ -38,6 +41,7 @@ class Served(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.patch.stop()
+        cls.patch_worlds.stop()
         cls.tmp.cleanup()
 
     def call(self, method, path, body=None, host=None, kind="application/json"):
@@ -132,14 +136,20 @@ class Site(unittest.TestCase):
         from eidetic.site import OUT, build_site
         with tempfile.TemporaryDirectory() as tmp:
             out = build_site(Path(tmp) / "demo")
-            data = json.loads((out / "data.json").read_text(encoding="utf-8"))
+            names = sorted(f.name for f in (out / "worlds").glob("*.json"))
+            self.assertEqual(names, ["harbourline.json", "iam-vulnerable.json"])
             used = set(re.findall(r"\bQ\.([A-Z0-9_]+)", (out / "api.js").read_text(encoding="utf-8")))
-            self.assertEqual(used - set(data["queries"]), set())
+            for name in names:
+                data = json.loads((out / "worlds" / name).read_text(encoding="utf-8"))
+                self.assertEqual(used - set(data["queries"]), set())
+                self.assertEqual([w["name"] for w in data["worlds"]], ["harbourline", "iam-vulnerable"])
+                self.assertTrue(data["inbox"], name)
+            data = json.loads((out / "worlds" / "harbourline.json").read_text(encoding="utf-8"))
             self.assertEqual((len(data["graph"]["nodes"]), len(data["graph"]["rels"])), (645, 987))
             self.assertIn("EIDETIC_API", (out / "index.html").read_text(encoding="utf-8"))
-            for name in ("index.html", "api.js", "data.json"):
+            for name in ["index.html", "api.js"] + [f"worlds/{n}" for n in names]:
                 self.assertEqual((OUT / name).read_bytes(), (out / name).read_bytes(), f"run: python -m eidetic site ({name} is stale)")
-
+            self.assertFalse((OUT / "data.json").exists(), "docs/demo/data.json is left over")
 
 def canon(value):
     """Answers as comparable text: timings dropped, and lists sorted, since row order may differ where a query sets none."""
@@ -184,10 +194,29 @@ class Parity(Served):
         with tempfile.TemporaryDirectory() as tmp:
             site = build_site(Path(tmp, "demo"))
             Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")
-            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "parity.mjs")), str(site / "data.json"), str(Path(tmp, "calls.json"))],
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "parity.mjs")), str(site / "worlds" / "harbourline.json"), str(Path(tmp, "calls.json"))],
                                  capture_output=True, text=True, encoding="utf-8", timeout=600)
         self.assertEqual(run.returncode, 0, run.stderr)
-        browser = [json.loads(line) for line in run.stdout.splitlines()]
+        self.compare(calls, run.stdout)
+
+    def test_same_answers_aws(self):
+        import subprocess
+        from eidetic.site import build_site
+        meta = json.loads(Path(worlds.WORLDS, "iam-vulnerable", "world.json").read_text(encoding="utf-8"))
+        q = lambda **kw: "&".join(f"{k}={v.replace(' ', '+')}" for k, v in kw.items())
+        calls = [("/api/inbox", None), ("/api/scan", None), ("/api/names", None), ("/api/taint", None)]
+        calls += [("/api/check?" + q(person=p, role=r, as_of=d), None) for _, p, r, d, _ in meta["inbox"]]
+        calls += [("/api/cover?" + q(person=p, role=r, as_of=d), None) for _, p, r, d, _ in meta["inbox"][:2]]
+        with tempfile.TemporaryDirectory() as tmp:
+            site = build_site(Path(tmp, "demo"))
+            Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "parity.mjs")), str(site / "worlds" / "iam-vulnerable.json"),
+                                  str(Path(tmp, "calls.json"))], capture_output=True, text=True, encoding="utf-8", timeout=600)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.compare([(p + ("&" if "?" in p else "?") + "world=iam-vulnerable", b) for p, b in calls], run.stdout)
+
+    def compare(self, calls, stdout):
+        browser = [json.loads(line) for line in stdout.splitlines()]
         self.assertEqual(len(browser), len(calls))
         for (path, body), got in zip(calls, browser):
             status, data = self.call("POST" if body else "GET", path, body)
@@ -197,3 +226,20 @@ class Parity(Served):
                 continue
             self.assertIn("ok", got, f"{path}: {got.get('error')}")
             self.assertEqual(canon(got["ok"]), canon(want), path)
+
+
+class Worlds(Served):
+    def test_aws_world_through_the_server(self):
+        status, data = self.call("GET", "/api/worlds")
+        self.assertEqual([w["name"] for w in json.loads(data)], ["harbourline", "iam-vulnerable"])
+        status, data = self.call("GET", "/api/inbox?world=iam-vulnerable")
+        found = json.loads(data)
+        self.assertEqual((status, found["as_of"]), (200, "2026-03-12"))
+        self.assertTrue(any(r["risks"] for r in found["requests"]))
+        status, data = self.call("GET", "/api/info?world=iam-vulnerable")
+        self.assertEqual(json.loads(data)["world"]["title"], "iam-vulnerable (AWS IAM)")
+        status, data = self.call("GET", "/api/inbox?world=nope")
+        self.assertEqual(status, 400)
+        status, data = self.call("POST", "/api/cypher", {"world": "iam-vulnerable", "query": "MATCH (p:Person) RETURN count(p) AS n"})
+        self.assertEqual(json.loads(data)["rows"], [{"n": 32}])
+        self.assertFalse(Path(db.ROOT, "data", "worlds", "iam-vulnerable", "work").exists(), "tests wrote into the repo")

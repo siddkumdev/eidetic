@@ -1,5 +1,6 @@
 .venv/
 data/work/
+data/worlds/*/work/
 .claude/settings.local.json
 __pycache__/
 _notes/

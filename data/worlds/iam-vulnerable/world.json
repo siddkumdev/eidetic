@@ -1,0 +1,51 @@
+{
+ "title": "iam-vulnerable (AWS IAM)",
+ "as_of": "2026-03-12",
+ "invented": false,
+ "source": "https://github.com/BishopFox/iam-vulnerable (MIT licence, Bishop Fox). Users, groups and policies from modules/free-resources/privesc-paths.",
+ "rules": "Two-permission escalations from Rhino Security Labs' public list of AWS IAM privilege-escalation methods.",
+ "limits": "Actions only: resource and condition constraints are ignored. IAM roles as principals, and single-permission escalations, are left out. The inbox requests are hypothetical.",
+ "counts": {
+  "users": 32,
+  "groups": 3,
+  "policies": 33
+ },
+ "inbox": [
+  [
+   "IAM-100",
+   "privesc15-PassExistingRoleToNewLambdaThenInvoke-user",
+   "POL:privesc17-EditExistingLambdaFunctionWithRole",
+   "2026-03-12",
+   "Hypothetical: asks for one more policy for a migration task."
+  ],
+  [
+   "IAM-101",
+   "privesc-AssumeRole-start-user",
+   "POL:privesc-codeBuildCreateProjectPassRole-policy",
+   "2026-03-12",
+   "Hypothetical: asks for a ready-made policy to unblock a deploy."
+  ],
+  [
+   "IAM-102",
+   "privesc-CloudFormationUpdateStack-user",
+   "POL:privesc-codeBuildCreateProjectPassRole-policy",
+   "2026-03-12",
+   "Hypothetical: asks for a ready-made policy to unblock a deploy."
+  ],
+  [
+   "IAM-103",
+   "privesc-ec2InstanceConnect-user",
+   "POL:privesc-CloudFormationUpdateStack",
+   "2026-03-12",
+   "Hypothetical: asks for read access for an audit."
+  ],
+  [
+   "IAM-104",
+   "privesc-sageMakerCreatePresignedNotebookURL-user",
+   "POL:privesc-CloudFormationUpdateStack",
+   "2026-03-12",
+   "Hypothetical: asks for read access for an audit."
+  ]
+ ],
+ "name": "iam-vulnerable"
+}

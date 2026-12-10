@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import db
 from .check import BadInput, check, cover, payment, profile, rehearse, scan, search, taint, timeline
-from .generate import AS_OF, INBOX
+from . import worlds
 from .decide import decide
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
 
@@ -47,18 +47,25 @@ MATCH (a)-[h:HAS_ROLE]->(b) WHERE {active('h')} RETURN a.id AS source, b.id AS t
 """
 
 
-def store():
-    if not db.WORK.exists():
+def world(name=None):
+    """A world's description and its working store, made from its seed the first time. Default: Harbourline."""
+    found = {w["name"]: w for w in worlds.listed()}
+    meta = found.get(name or "harbourline")
+    if meta is None:
+        raise BadInput(f"No world called {name!r}. Worlds: {', '.join(found)}")
+    seed = meta.pop("seed")
+    work = db.WORK if meta["name"] == "harbourline" else seed.parent / "work"  # never a seed: the view writes here
+    if not work.exists():
         from .build import reset
-        reset()
-    return db.WORK  # never data/seed: the browser view always writes to the working copy
+        reset(work, seed, seed.parent / "csv") if meta["name"] != "harbourline" else reset()
+    return meta, work
 
 
-def inbox(conn, as_of):
+def inbox(conn, as_of, items):
     """The waiting requests, each with what a check finds and any decision already recorded for it."""
     out = []
-    for ticket, person, role, requested, why in INBOX:
-        result = check(conn, person, f"ROLE-{role}", as_of, fixes=False)
+    for ticket, person, role, requested, why in items:
+        result = check(conn, person, role, as_of, fixes=False)
         done = db.rows(conn, DECIDED, {"ticket": ticket})
         out.append({"ticket": ticket, "requested": requested, "justification": why,
                     "person": result["person"], "role": result["role"],
@@ -90,11 +97,12 @@ def console(conn, query, params, limit=200):
     return out
 
 
-def run(read_only, work):
+def run(read_only, work, name=None):
     with LOCK:
-        conn = db.connect(store(), read_only=read_only)
+        meta, store = world(name)
+        conn = db.connect(store, read_only=read_only)
         try:
-            return work(conn)
+            return work(conn, meta) if work.__code__.co_argcount == 2 else work(conn)
         finally:
             conn.close()
 
@@ -122,6 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urlparse(self.path)
         ask = {k: v[0] for k, v in parse_qs(url.query).items()}
+        get = lambda work: run(True, work, ask.get("world"))
         try:
             if url.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
@@ -131,31 +140,35 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path.startswith("/fonts/") and url.path[7:] in FONTS:
                 self.send(200, FONTS[url.path[7:]].read_bytes(), "font/woff2")
             elif url.path == "/api/names":
-                self.send(200, run(True, lambda c: db.rows(c, NAMES)))
+                self.send(200, get(lambda c: db.rows(c, NAMES)))
             elif url.path == "/api/inbox":
-                # the sample company's own today, so the demo reads the same whenever it is opened
-                self.send(200, run(True, lambda c: inbox(c, ask.get("as_of") or AS_OF)))
+                # the world's own today, so the demo reads the same whenever it is opened
+                self.send(200, get(lambda c, w: inbox(c, ask.get("as_of") or w["as_of"], w["inbox"])))
             elif url.path == "/api/check":
-                self.send(200, run(True, lambda c: with_query(check(c, ask["person"], ask["role"], ask["as_of"]))))
+                self.send(200, get(lambda c: with_query(check(c, ask["person"], ask["role"], ask["as_of"]))))
             elif url.path == "/api/scan":
-                self.send(200, run(True, lambda c: dict(scan(c, ask.get("as_of") or AS_OF), query=SCAN.strip())))
+                self.send(200, get(lambda c, w: dict(scan(c, ask.get("as_of") or w["as_of"]), query=SCAN.strip())))
             elif url.path == "/api/explain":
-                self.send(200, run(True, lambda c: explain(c, ask)))
+                self.send(200, get(lambda c: explain(c, ask)))
             elif url.path == "/api/payment":
-                self.send(200, run(True, lambda c: payment(c, ask["id"])))
+                self.send(200, get(lambda c: payment(c, ask["id"])))
             elif url.path == "/api/info":
                 from importlib.metadata import version
-                self.send(200, {"runtime": "python", "relate": f"relate-db {version('relate-db')}", "store": "data/work"})
+                self.send(200, get(lambda c, w: {"runtime": "python", "relate": f"relate-db {version('relate-db')}",
+                                                 "store": "data/work" if w["name"] == "harbourline" else f"data/worlds/{w['name']}/work",
+                                                 "world": w, "load_ms": None}))
+            elif url.path == "/api/worlds":
+                self.send(200, [{k: v for k, v in w.items() if k not in ("seed", "inbox")} for w in worlds.listed()])
             elif url.path == "/api/cover":
-                self.send(200, run(True, lambda c: cover(c, ask["person"], ask["role"], ask["as_of"])))
+                self.send(200, get(lambda c: cover(c, ask["person"], ask["role"], ask["as_of"])))
             elif url.path == "/api/taint":
-                self.send(200, run(True, lambda c: taint(c, ask.get("as_of") or AS_OF)))
+                self.send(200, get(lambda c, w: taint(c, ask.get("as_of") or w["as_of"])))
             elif url.path == "/api/search":
-                self.send(200, run(True, lambda c: search(c, ask["q"])))
+                self.send(200, get(lambda c: search(c, ask["q"])))
             elif url.path == "/api/timeline":
-                self.send(200, run(True, timeline))
+                self.send(200, get(lambda c: timeline(c)))
             elif url.path == "/api/graph":
-                self.send(200, run(True, lambda c: {
+                self.send(200, get(lambda c: {
                     "nodes": db.rows(c, GRAPH_NODES), "links": db.rows(c, GRAPH_LINKS, {"asOf": ask["as_of"]})}))
             else:
                 self.send(404, {"error": "Not found"})
@@ -175,13 +188,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             if self.path == "/api/whatif":  # read-only: the changes are rolled back, and Relate refuses to commit them anyway
                 ask = {"person": body["person"], "role": body["role"], "asOf": body["as_of"]}
-                return self.send(200, run(True, lambda c: rehearse(c, ask, body.get("cuts") or [], body.get("grants") or [])))
+                return self.send(200, run(True, lambda c: rehearse(c, ask, body.get("cuts") or [], body.get("grants") or []), body.get("world")))
             if self.path == "/api/cypher":  # the console: a read-only connection, so any write is refused
-                return self.send(200, run(True, lambda c: console(c, body["query"], body.get("params") or {})))
+                return self.send(200, run(True, lambda c: console(c, body["query"], body.get("params") or {}), body.get("world")))
             self.send(200, run(False, lambda c: decide(
                 c, body["person"], body["role"], outcome=body["outcome"], reason=body["reason"],
                 approver_text=body["approver"], as_of=body["as_of"], expires=body.get("expires") or None,
-                conditions=body.get("conditions"), cites=body.get("cites") or [], note=body.get("note"))))
+                conditions=body.get("conditions"), cites=body.get("cites") or [], note=body.get("note")), body.get("world")))
         except (BadInput, ValueError) as error:
             self.send(400, {"error": str(error)})
         except (KeyError, TypeError) as error:

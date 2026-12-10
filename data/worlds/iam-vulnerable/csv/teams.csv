@@ -1,0 +1,5 @@
+id,name,level,parent_id
+ACCOUNT,AWS account (iam-vulnerable),0,
+G:privesc11-PutGroupPolicy-group,privesc11-PutGroupPolicy-group,1,ACCOUNT
+G:privesc8-AttachGroupPolicy-group,privesc8-AttachGroupPolicy-group,1,ACCOUNT
+G:privesc-sre-group,privesc-sre-group,1,ACCOUNT

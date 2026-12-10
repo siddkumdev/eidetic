@@ -4,7 +4,6 @@ import json
 import shutil
 
 from . import db, decide, queries, web
-from .generate import AS_OF, INBOX
 
 OUT = db.ROOT / "docs" / "demo"
 HOOK = ('<script>window.EIDETIC_API = import("./api.js").then((m) => m.ready);</script>\n'
@@ -31,16 +30,25 @@ def export(conn):
 
 
 def build_site(out=OUT):
-    conn = db.connect(db.SEED, read_only=True)
-    try:
-        graph = export(conn)
-    finally:
-        conn.close()
+    from . import worlds
     found = {k: v for k, v in vars(queries).items() if k.isupper()}
     found |= {k: getattr(web, k) for k in ("NAMES", "DECIDED", "GRAPH_NODES", "GRAPH_LINKS")}
     found |= {k: getattr(decide, k) for k in ("SAVE", "TRIGGERS", "CITES", "GRANT")}
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "data.json").write_text(json.dumps({"world": "harbourline", "as_of": AS_OF, "inbox": INBOX, "queries": found, "graph": graph}), encoding="utf-8")
+    every = worlds.listed()
+    listing = [{k: v for k, v in w.items() if k not in ("seed", "inbox")} for w in every]
+    (out / "worlds").mkdir(parents=True, exist_ok=True)
+    for old in (out / "worlds").glob("*.json"):
+        old.unlink()
+    (out / "data.json").unlink(missing_ok=True)
+    for w in every:
+        conn = db.connect(w.pop("seed"), read_only=True)
+        try:
+            graph = export(conn)
+        finally:
+            conn.close()
+        (out / "worlds" / f"{w['name']}.json").write_text(
+            json.dumps({"world": w, "worlds": listing, "as_of": w["as_of"], "inbox": w["inbox"], "queries": found, "graph": graph}),
+            encoding="utf-8")
     page = web.PAGE.read_text(encoding="utf-8")
     assert page.count("<script>") == 1, "the hook goes before the page's one script"
     (out / "index.html").write_text(page.replace("<script>", HOOK + "<script>"), encoding="utf-8", newline="\n")

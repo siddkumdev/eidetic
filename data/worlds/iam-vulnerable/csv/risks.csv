@@ -1,0 +1,12 @@
+id,name,why,severity,perm_a,perm_b
+ESC-01,EC2 with a passed role,Launch an instance that runs as a more privileged role,high,iam:PassRole,ec2:RunInstances
+ESC-02,Lambda with a passed role,Create a function that runs as a more privileged role,high,iam:PassRole,lambda:CreateFunction
+ESC-03,Glue endpoint with a passed role,Create a dev endpoint that runs as a more privileged role,high,iam:PassRole,glue:CreateDevEndpoint
+ESC-04,CloudFormation with a passed role,Create a stack that acts as a more privileged role,high,iam:PassRole,cloudformation:CreateStack
+ESC-05,Data Pipeline with a passed role,Create a pipeline that runs as a more privileged role,high,iam:PassRole,datapipeline:CreatePipeline
+ESC-06,CodeBuild with a passed role,Create a build project that runs as a more privileged role,high,iam:PassRole,codebuild:CreateProject
+ESC-07,SageMaker notebook with a passed role,Create a notebook that runs as a more privileged role,high,iam:PassRole,sagemaker:CreateNotebookInstance
+ESC-08,SageMaker training with a passed role,Start a training job that runs as a more privileged role,high,iam:PassRole,sagemaker:CreateTrainingJob
+ESC-09,SageMaker processing with a passed role,Start a processing job that runs as a more privileged role,high,iam:PassRole,sagemaker:CreateProcessingJob
+ESC-10,"Rewrite a role's trust, then assume it","Let yourself assume any role, then become it",high,iam:UpdateAssumeRolePolicy,sts:AssumeRole
+ESC-11,Rewrite and run an existing Lambda,"Replace a privileged function's code, then run it",high,lambda:UpdateFunctionCode,lambda:InvokeFunction

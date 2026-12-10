@@ -247,7 +247,7 @@ export async function open(source) {
 
   function inbox(asOf) {
     return { as_of: asOf, requests: data.inbox.map(([ticket, person, role, requested, why]) => {
-      const r = check(person, `ROLE-${role}`, asOf, false), done = rows(Q.DECIDED, { ticket });
+      const r = check(person, role, asOf, false), done = rows(Q.DECIDED, { ticket });
       return { ticket, requested, justification: why, person: r.person, role: r.role, risks: r.risks.map((x) => x.risk),
         decision: done[0] ?? null, severity: r.risks.some((x) => x.severity === "high") ? "high" : r.risks[0]?.severity ?? null };
     }) };
@@ -311,7 +311,8 @@ export async function open(source) {
     const need = (k) => { if (!ask[k]) throw new BadInput(`Missing '${k}'`); return ask[k]; };
     const needB = (k) => { if (body?.[k] == null) throw new BadInput(`Missing '${k}'`); return body[k]; };
     switch (url.pathname.slice(url.pathname.lastIndexOf("/api/"))) {
-      case "/api/info": return { runtime: "browser", relate: RELATE, store: "this tab's memory", world: data.world ?? null, load_ms: loadMs };
+      case "/api/info": return { runtime: "browser", relate: RELATE, store: "this tab's memory", world: data.world, load_ms: loadMs };
+      case "/api/worlds": return data.worlds;
       case "/api/names": return rows(Q.NAMES);
       case "/api/inbox": return inbox(ask.as_of || data.as_of);
       case "/api/check": return withQuery(check(need("person"), need("role"), need("as_of")));
@@ -335,4 +336,5 @@ export async function open(source) {
   };
 }
 
-export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open("data.json");
+const named = () => (new URLSearchParams(globalThis.location?.search).get("world") || "harbourline").replace(/[^a-z0-9-]/g, "");
+export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json`);
