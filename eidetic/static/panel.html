@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Eidetic · Interlock</title>
+<title>Eidetic</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,35 +35,31 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .plate { padding: 7px 16px; border-right: 1px solid var(--rule); display: flex; flex-direction: column; justify-content: center; }
 .plate b { font: 700 15px/1 var(--sans); letter-spacing: .22em; }
 .plate span { font: 10px/1.4 var(--mono); color: var(--dim); letter-spacing: .08em; text-transform: uppercase; margin-top: 3px; }
-.plate select { background: transparent; border: 0; padding: 0; font: 10px/1.4 var(--mono); color: var(--dim); letter-spacing: .08em; text-transform: uppercase; margin-top: 3px; cursor: pointer; }
+.plate select { max-width: 230px; }
+.plate select, .pick select { background: var(--panel2); border: 1px solid var(--rule2); padding: 3px 6px; font: 11px/1.3 var(--mono); color: var(--engrave); letter-spacing: .04em; margin-top: 4px; cursor: pointer; max-width: 100%; }
 .plate select option { background: var(--panel); color: var(--engrave); }
-#describer { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
-#describer::-webkit-scrollbar { display: none; }
-.berth { border: 1px solid var(--rule); background: var(--panel2); padding: 4px 8px 4px 7px; display: flex; align-items: center; gap: 7px; font: 11px/1.2 var(--mono); white-space: nowrap; color: var(--dim); }
-.berth[aria-current="true"] { border-color: var(--engrave); color: var(--engrave); }
-.berth i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--faint); flex: none; }
-.berth i.red { background: var(--red); border-color: var(--red); }
-.berth i.amber { background: var(--amber); border-color: var(--amber); }
-.berth i.clear { background: transparent; border-color: var(--engrave); }
-.berth i.done { background: var(--faint); border-color: var(--faint); }
+.pick { flex: 1; min-width: 0; padding: 7px 16px; display: flex; flex-direction: column; justify-content: center; font: 10px var(--mono); letter-spacing: .12em; color: var(--dim); }
+.pick select { font-size: 12.5px; padding: 4px 8px; }
+.pick .nav { display: flex; gap: 4px; align-items: center; }
+.pick .nav select { flex: 1; min-width: 0; }
+.pick .nav button { background: var(--panel2); border: 1px solid var(--rule2); margin-top: 4px; padding: 3px 8px; font: 11px var(--mono); color: var(--dim); }
 .tabs { display: flex; border-left: 1px solid var(--rule); }
-.tabs button { background: none; border: 0; border-left: 1px solid var(--rule); padding: 0 14px; font: 11px var(--mono); letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+.tabs button { background: none; border: 0; border-left: 1px solid var(--rule); padding: 0 11px; font: 11px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+.tabs button .n { color: var(--red); margin-left: 4px; }
 .tabs button:first-child { border-left: 0; }
 .tabs button[aria-pressed="true"] { color: var(--engrave); background: var(--tile); }
 
 /* the ticket under examination */
-#ticket { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--rule); }
-#ticket .id { font: 700 12px var(--mono); letter-spacing: .12em; border: 1px solid var(--engrave); padding: 4px 8px; white-space: nowrap; }
-#ticket > div { min-width: 0; }
+#ticket { padding: 9px 18px 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
+#ticket .id { font: 11px var(--mono); letter-spacing: .1em; color: var(--faint); margin-right: 8px; font-style: normal; }
+.verdict { margin-top: 7px; display: flex; gap: 12px; align-items: baseline; font-size: 13.5px; line-height: 1.4; }
+.verdict > b { font: 700 11px/1.2 var(--mono); letter-spacing: .14em; border: 2px solid currentColor; padding: 3px 8px; white-space: nowrap; flex: none; }
+.verdict.red > b { color: var(--red); } .verdict.green > b { color: var(--green); } .verdict.plain > b { color: var(--dim); } .verdict.amber > b { color: var(--amber); }
+.verdict .then { color: var(--red); }
+.verdict button { background: none; border: 1px solid var(--rule2); padding: 2px 8px; font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--engrave); white-space: nowrap; margin-left: 6px; }
 #ticket .ask { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ticket .ask b { font-weight: 700; }
-#ticket .why { font: italic 15px/1.35 var(--hand); color: var(--dim); margin-top: 2px; max-width: 80ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stamp { font: 700 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; border: 2px solid currentColor; padding: 5px 9px; transform: rotate(-2deg); white-space: nowrap; }
-.stamp.red { color: var(--red); }
-.stamp.green { color: var(--green); }
-.stamp.amber { color: var(--amber); }
-.stamp.plain { color: var(--dim); }
-#stamps { display: flex; gap: 10px; align-items: center; }
+#ticket .why { font: italic 15px/1.35 var(--hand); color: var(--dim); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* stage: the track diagram; the drawer slides over its right side */
 #middle { position: relative; min-height: 0; display: grid; grid-template-columns: 1fr auto; }
@@ -83,7 +79,17 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #tracks .lever line { stroke: var(--engrave); stroke-width: 3; stroke-linecap: round; transition: transform .25s; transform-box: fill-box; }
 #tracks .lever:hover rect.body, #tracks .lever:focus rect.body { stroke: var(--amber); }
 #tracks .lever.pulled rect.body { stroke: var(--amber); fill: #2a2412; }
-#tracks .lever text { font: 9px var(--mono); fill: var(--dim); letter-spacing: .1em; }
+#tracks .lever text { font: 700 9px var(--mono); fill: var(--amber); letter-spacing: .12em; }
+#tracks .lever rect.hit { fill: transparent; }
+#tracks .lever:hover line, #tracks .lever:focus line { stroke: var(--amber); }
+#legend { position: absolute; left: 18px; top: 12px; display: flex; gap: 16px; font: 10px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; pointer-events: none; flex-wrap: wrap; }
+#legend span { display: flex; gap: 6px; align-items: center; }
+#legend i { display: inline-block; width: 18px; height: 4px; }
+#legend i.d { width: 9px; height: 9px; transform: rotate(45deg); background: var(--red); }
+#legend i.s { width: 11px; height: 11px; border: 1.5px solid var(--engrave); background: none; }
+#hovercard { position: absolute; z-index: 3; pointer-events: none; background: var(--panel); border: 1px solid var(--amber); padding: 7px 10px; font: 11px/1.5 var(--mono); max-width: 360px; display: none; }
+#hovercard.on { display: block; }
+#hovercard b { color: var(--amber); letter-spacing: .1em; }
 #stage .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: italic 18px var(--hand); text-align: center; padding: 40px; }
 #readout { position: absolute; left: 18px; bottom: 14px; right: 18px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
 #readout > * { pointer-events: auto; }
@@ -106,10 +112,12 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #drawer .head { padding: 10px 16px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: baseline; }
 #drawer .head b { font: 700 12px var(--mono); letter-spacing: .16em; }
 #drawer .head button { background: none; border: 0; color: var(--dim); font: 16px var(--mono); }
-#drawer .body { overflow-y: auto; padding: 12px 16px 20px; flex: 1; min-height: 0; position: relative; }
+#drawer .body { overflow-y: auto; padding: 12px 16px 60px; flex: 1; min-height: 0; position: relative; }
+.rules { border: 1px solid var(--rule2); padding: 8px 10px; margin: 0 0 10px; font: 11px/1.6 var(--mono); color: var(--dim); }
+.rules b { color: var(--engrave); letter-spacing: .1em; }
 .note { color: var(--dim); font-size: 12px; margin: 0 0 10px; }
 
-/* the Train Register: decisions as a written log */
+/* decision memory: decisions as a written log */
 .entry { position: relative; padding: 10px 0 12px 22px; border-bottom: 1px dashed var(--rule2); }
 .entry .hdr { font: 11px var(--mono); letter-spacing: .06em; color: var(--dim); display: flex; gap: 10px; flex-wrap: wrap; }
 .entry .hdr b { color: var(--engrave); }
@@ -168,11 +176,11 @@ form.sign .cites input { width: auto; flex: none; }
 #graph .cursor { stroke: var(--amber); stroke-width: 1.5; }
 #graph .cursorLabel { fill: var(--amber); font-weight: 700; }
 #graph .vendor { fill: var(--red); }
-footer { display: grid; grid-template-columns: 1fr auto; border-top: 1px solid var(--rule); font: 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-top: 1px solid var(--rule); font: 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 footer > div { padding: 8px 16px; display: flex; gap: 16px; align-items: center; white-space: nowrap; overflow: hidden; }
 footer b { color: var(--engrave); font-weight: 400; }
 footer button { background: none; border: 1px solid var(--rule2); padding: 3px 8px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--dim); }
-footer input[type=date] { background: var(--panel2); border: 1px solid var(--rule2); padding: 2px 6px; font: 11px var(--mono); color-scheme: dark; }
+#graph:focus-visible { outline-offset: -2px; }
 
 /* the maintenance terminal: a Cypher console over the strip */
 #console { position: absolute; left: 0; right: 0; bottom: 0; height: 0; overflow: hidden; background: #0f1112; border-top: 1px solid var(--rule2); transition: height .2s; z-index: 5; display: grid; grid-template-columns: 220px 1fr; }
@@ -190,13 +198,14 @@ footer input[type=date] { background: var(--panel2); border: 1px solid var(--rul
 #console th { color: var(--dim); font-weight: 400; }
 
 /* the guided tour */
-#tour { position: fixed; left: 0; right: 0; background: var(--engrave); color: var(--ink); padding: 8px 18px; z-index: 6; display: none; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }
+#tour { position: absolute; left: 18px; bottom: 14px; max-width: min(640px, 60%); background: var(--engrave); color: var(--ink); padding: 10px 14px; z-index: 6; display: none; grid-template-columns: 1fr; gap: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
 #tour.on { display: grid; }
 #tour p { margin: 0; font: italic 16px/1.35 var(--hand); }
 #tour .ctl { display: flex; gap: 8px; align-items: center; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 #tour button { background: var(--ink); color: var(--engrave); border: 0; padding: 4px 10px; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 #tour button.ghost { background: none; color: var(--ink); border: 1px solid var(--ink); }
 #tour .n { margin-left: auto; }
+#tour.on ~ #readout { display: none; }
 #drop { position: fixed; inset: 0; background: rgba(22,25,26,.92); border: 2px dashed var(--amber); display: none; place-items: center; z-index: 20; font: italic 22px var(--hand); text-align: center; }
 #drop.on { display: grid; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--panel); z-index: 30; font: 11px var(--mono); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
@@ -209,14 +218,14 @@ footer input[type=date] { background: var(--panel2); border: 1px solid var(--rul
 <div id="loading">Loading the panel…</div>
 <div id="app">
   <header>
-    <div class="plate"><b>EIDETIC</b><select id="world" aria-label="World"></select></div>
-    <div id="describer" role="tablist" aria-label="Requests waiting"></div>
+    <div class="plate"><b>EIDETIC</b><select id="world" aria-label="Which company's data"></select><input type="file" id="files" accept=".csv" multiple hidden></div>
+    <label class="pick">ACCESS REQUESTS<span class="nav"><button id="prevReq" aria-label="Previous request" type="button">◀</button><select id="queue" aria-label="Access request"></select><button id="nextReq" aria-label="Next request" type="button">▶</button></span></label>
     <div class="tabs">
-      <button data-tab="register" aria-pressed="false">Register</button>
-      <button data-tab="cover" aria-pressed="false">Safe cover</button>
-      <button data-tab="survey" aria-pressed="false">Line survey</button>
-      <button data-tab="sign" aria-pressed="false">Sign</button>
-      <button data-tab="console" aria-pressed="false">Terminal</button>
+      <button data-tab="register" aria-pressed="false" title="Past decisions on the same forbidden pair">Precedents</button>
+      <button data-tab="cover" aria-pressed="false" title="Who else could take this role with no forbidden pair">Who can cover</button>
+      <button data-tab="sign" aria-pressed="false" title="Approve or deny, and save it to the graph">Decide</button>
+      <button data-tab="survey" aria-pressed="false" title="Everyone who already holds both halves of a forbidden pair">Company audit<span class="n" id="auditN"></span></button>
+      <button data-tab="console" aria-pressed="false" title="Read-only Cypher against this graph (key: `)">Cypher</button>
       <button data-tab="tour" aria-pressed="false">Tour</button>
     </div>
   </header>
@@ -224,12 +233,15 @@ footer input[type=date] { background: var(--panel2); border: 1px solid var(--rul
   <section id="middle">
     <div id="stage">
       <svg id="tracks" role="img" aria-label="Access routes"></svg>
+      <div id="legend"><span><i style="background:var(--engrave)"></i>Access already held</span><span><i style="background:var(--amber)"></i>What the role would add</span><span><i class="d"></i>Forbidden pair</span><span><i class="s"></i>Cut switch: test removing a link</span></div>
       <div id="actions"></div>
+      <div id="hovercard" role="tooltip"></div>
+      <div id="tour" role="dialog" aria-live="polite"></div>
       <div id="readout"></div>
     </div>
     <aside id="drawer" aria-label="Drawer"><div class="head"><b id="drawerTitle"></b><button id="drawerClose" aria-label="Close">×</button></div><div class="body" id="drawerBody"></div></aside>
   </section>
-  <section id="strip"><svg id="graph" role="img" aria-label="Payments over time; drag to move the date"></svg>
+  <section id="strip"><svg id="graph" role="slider" tabindex="0" aria-label="Date: drag along the payments, or use the arrow keys"></svg>
     <div id="console" aria-label="Cypher terminal"><nav id="presets"></nav><div class="work">
       <textarea id="cypher" spellcheck="false" aria-label="Cypher"></textarea>
       <div class="bar"><button class="small" id="runCypher">Run ⌃↵</button><button class="small" id="profileCypher">Profile</button><span id="cypherInfo">Read-only: a write is refused by Relate.</span></div>
@@ -237,10 +249,9 @@ footer input[type=date] { background: var(--panel2); border: 1px solid var(--rul
   </section>
   <footer>
     <div id="hud"></div>
-    <div><button id="prevDay" aria-label="Back one week">◀ 7D</button><input type="date" id="date" aria-label="Date"><button id="nextDay" aria-label="Forward one week">7D ▶</button><button id="today">Today</button></div>
+    <div><button id="today" hidden>Back to today</button></div>
   </footer>
 </div>
-<div id="tour" role="dialog" aria-live="polite"></div>
 <div id="drop">Drop your org's CSV files here<br><span class="mono" style="font-size:12px;font-style:normal">people · teams · memberships · permissions · roles · role_permissions · grants · risks (+ history, vendors, payments)</span></div>
 <script type="module" src="panel.js"></script>
 </body>

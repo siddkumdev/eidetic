@@ -1,4 +1,4 @@
-// The Interlock panel: an access request drawn as a railway route that the graph either sets or locks.
+// The panel: an access request drawn as routes through the org that the graph either clears or locks.
 // Every number on it comes from Relate: the Python server (eidetic ui) or relate-wasm in this tab (the Pages build).
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
@@ -70,28 +70,35 @@ async function boot() {
   const w = S.info.world;
   S.world = w.name; S.today = w.as_of; S.asOf ||= w.as_of;
   document.title = `Eidetic · ${w.title}`;
-  fill($("world"), ...S.worlds.map((x) => el("option", { value: x.name, selected: x.name === w.name, text: `${x.title}${x.invented ? " · invented" : x.invented === false ? " · real, public" : ""}` })),
-    ...(local ? [el("option", { value: w.name, selected: true, text: w.title + " · dropped in" })] : []));
-  $("date").value = S.asOf;
+  fillWorlds(local ? w : null);
   await Promise.all([loadInbox(), loadTimeline()]);
   $("loading").classList.add("gone");
   const first = S.inbox.find((r) => r.ticket === S.ticket) ?? S.inbox.find((r) => r.risks.length && !r.decision) ?? S.inbox[0];
   if (first) await select(first.ticket, { animate: !S.step });
-  else showEmpty("No requests are waiting in this world. Open the line survey, or drop your own org's CSVs here.");
+  else showEmpty("No requests are waiting in this world. Open the company audit, or load your own org's CSV files from the company menu.");
+  $("today").hidden = S.asOf === S.today;
+  loadAudit();
   if (S.tab) openTab(S.tab);
   if (S.step != null) tour(+S.step);
 }
 
+function fillWorlds(dropped) {
+  fill($("world"), ...S.worlds.map((x) => el("option", { value: x.name, selected: !dropped && x.name === S.world, text: `${x.title}${x.invented ? " (invented)" : x.invented === false ? " (real, public)" : ""}` })),
+    dropped ? el("option", { value: "dropped", selected: true, text: `${dropped.title} (in this tab)` }) : null,
+    el("option", { value: "__files", text: "Load your own org (CSV files)…" }));
+}
+
 async function loadInbox() {
   S.inbox = (await api(`/api/inbox?${q({ as_of: S.asOf })}`)).requests;
-  fill($("describer"), ...S.inbox.map((r) => {
-    const lamp = r.decision ? "done" : r.severity === "high" ? "red" : r.risks.length ? "amber" : "clear";
-    const state = r.decision ? r.decision.outcome : r.risks.length ? `${r.risks.length} lock${r.risks.length > 1 ? "s" : ""}` : "clear";
-    return el("button", { class: "berth", role: "tab", "data-ticket": r.ticket, "aria-current": String(r.ticket === S.ticket),
-      title: `${r.person.name} asks for ${r.role.name}: ${state}`, onclick: () => select(r.ticket, { animate: true }) },
-      el("i", { class: lamp }), r.ticket);
+  fill($("queue"), ...S.inbox.map((r) => {
+    const state = r.decision ? r.decision.outcome : r.risks.length ? `blocked: ${r.risks.join(", ")}` : "clear";
+    return el("option", { value: r.ticket, selected: r.ticket === S.ticket, text: `${r.person.name} → ${r.role.name} (${state})` });
   }));
 }
+$("queue").onchange = (e) => select(e.target.value, { animate: true });
+const step = (d) => { const i = S.inbox.findIndex((r) => r.ticket === S.ticket), r = S.inbox[(i + d + S.inbox.length) % S.inbox.length]; if (r) select(r.ticket, { animate: true }); };
+$("prevReq").onclick = () => step(-1);
+$("nextReq").onclick = () => step(1);
 
 async function loadTimeline() {
   [S.timeline, S.taint] = await Promise.all([api("/api/timeline"), api(`/api/taint?${q({ as_of: S.asOf })}`)]);
@@ -100,8 +107,7 @@ async function loadTimeline() {
 // ---- a request: check it, then draw it
 async function select(ticket, { animate = false } = {}) {
   S.ticket = ticket; S.view = null; S.pulled = null; S.proof = null; S.cover = null;
-  for (const b of document.querySelectorAll(".berth")) b.setAttribute("aria-current", String(b.dataset.ticket === ticket));
-  document.querySelector(`.berth[data-ticket="${ticket}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  $("queue").value = ticket;
   remember();
   await refresh({ animate });
 }
@@ -132,29 +138,42 @@ function hud(extra) {
   const i = S.info, p = S.explain, w = i.world;
   const hits = p ? p.steps.reduce((a, s) => a + (s.db_hits || 0), 0) : null;
   fill($("hud"), 
-    el("span", {}, el("b", { text: i.relate }), ` · ${i.runtime === "browser" ? "in this tab" : "in-process"}`),
-    p && el("span", { title: "Relate's own PROFILE of the check, median of 5 runs" }, "check ", el("b", { text: fmtMs(p.median_ms) }), ` · ${hits} db hits · ${p.steps.length} steps`),
+    el("span", {}, el("b", { text: i.relate }), i.runtime === "browser" ? " running in this tab" : " in-process"),
+    extra ? el("span", {}, el("b", { text: extra })) : p && el("span", { title: `Relate's own PROFILE of this check: ${hits} database hits in ${p.steps.length} steps; median of ${p.runs} runs` }, "this check took ", el("b", { text: fmtMs(p.median_ms) })),
     p && el("span", {}, el("b", { text: (p.nodes + p.rels).toLocaleString("en-US") }), " records"),
-    extra && el("span", {}, extra),
-    el("span", { class: "faint", text: w.invented ? `${w.title} is invented` : w.invented === false ? `Real, public data: ${clip(w.source, 60)}` : (w.source || "") }),
-    i.runtime === "browser" && el("span", { class: "faint", text: "Decisions last until you reload" }));
+    el("span", { class: "faint", text: w.invented ? `${w.title} is invented` : w.invented === false ? `Real, public data: ${clip(w.source, 48)}` : clip(w.source || "", 48) }),
+    i.runtime === "browser" && el("span", { class: "faint", text: "Decisions are kept until you reload" }));
 }
 
 function renderTicket() {
   const r = current(), c = S.check, preview = S.view;
-  const stamps = [];
-  if (c.holds_role) stamps.push(el("span", { class: "stamp plain", text: "Already holds this role" }));
-  if (c.risks.length) stamps.push(el("span", { class: "stamp red", text: `Locked · ${c.risks.map((x) => x.risk).join(" · ")}` }));
-  else stamps.push(el("span", { class: "stamp green", text: preview ? "Safe route · no lock" : "Clear · no lock" }));
-  if (taintedIn(c).size) stamps.push(el("span", { class: "stamp red", text: "Precedent tainted" }));
-  const decision = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
-  if (decision && !preview) stamps.push(el("span", { class: "stamp plain", text: `Signed · ${decision.outcome}` }));
-  fill($("ticket"), 
-    el("span", { class: "id", text: preview ? "PREVIEW" : r.ticket }),
-    el("div", {},
-      el("div", { class: "ask" }, el("b", { text: c.person.name }), el("span", { class: "dim", text: ` ${c.person.title}, ${c.person.dept}` }), "  asks for  ", el("b", { text: c.role.name }), el("span", { class: "dim", text: `  ${c.role.system}` })),
-      el("div", { class: "why", text: preview ? `Safe cover for ${r.person.name}'s request (${r.ticket}): granted inside a rolled-back transaction, no new lock.` : `“${r.justification}” · requested ${day(r.requested)}${c.owner ? ` · role owner ${c.owner.name}` : ""}` })),
-    el("div", { id: "stamps" }, stamps, preview && el("button", { class: "small", onclick: () => { S.view = null; refresh({ animate: true }); }, text: "Back to the request" })));
+  fill($("ticket"),
+    el("div", { class: "ask" }, el("b", { text: c.person.name }), el("span", { class: "dim", text: ` ${c.person.title}, ${c.person.dept}` }), preview ? "  could take  " : "  asks for  ", el("b", { text: c.role.name }), el("span", { class: "dim", text: `  ${c.role.system}` })),
+    el("div", { class: "why" }, el("span", { class: "id", text: r.ticket }), preview ? `Cover for ${r.person.name}'s request: the role granted inside a rolled-back transaction.` : `“${r.justification}” · requested ${day(r.requested)}${c.owner ? ` · role owner ${c.owner.name}` : ""}`),
+    verdict());
+}
+
+// one sentence that always agrees with the board: blocked, clear, a rehearsal's result, or the decision
+function verdict() {
+  const r = current(), c = S.check, p = S.proof, first = c.person.name;
+  const decided = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
+  const back = S.view && el("button", { onclick: () => { S.view = null; refresh({ animate: true }); }, text: "Back to the request" });
+  if (p) {
+    const clear = !p.after.risks.length;
+    return el("div", { class: "verdict " + (clear ? "green" : "red") }, el("b", { text: clear ? "REHEARSAL: PROVED CLEAR" : "REHEARSAL: STILL BLOCKED" }),
+      el("span", { text: `${p.label}. ${clear ? `That clears ${p.before.risks.join(", ")}` : `${p.after.risks.join(", ")} still stands`}. Made in a Relate transaction and rolled back: nothing was saved.` }),
+      el("button", { onclick: () => resetLevers(), text: "Reset" }));
+  }
+  if (!c.risks.length) return el("div", { class: "verdict green" }, el("b", { text: S.view ? "COVER: NO FORBIDDEN PAIR" : "CLEAR" }),
+    el("span", { text: `${first} would hold no forbidden pair with ${c.role.name}${c.holds_role ? " (and already holds it)" : ""}.` }), back);
+  const k = c.risks[0], more = c.risks.length > 1 ? ` (and ${c.risks.slice(1).map((x) => x.risk).join(", ")})` : "";
+  const t = taintedIn(c), src = S.taint.find((x) => t.has(x.source));
+  const word = decided && !S.view ? `DECIDED: ${decided.outcome.toUpperCase()}` : k.already_exists ? "ALREADY HOLDS BOTH" : "BLOCKED";
+  return el("div", { class: "verdict " + (decided && !S.view ? "plain" : "red") }, el("b", { text: word }),
+    el("span", {}, k.toxic_role ? `${c.role.name} gives both halves of ${k.risk} ${k.name} by itself: ${k.why.toLowerCase()}.`
+      : `With this role, ${first} would hold both halves of ${k.risk} ${k.name}${more}: ${k.why.charAt(0).toLowerCase() + k.why.slice(1)}.`,
+      src ? el("span", { class: "then", text: ` The last approval of this kind, ${src.source}, was followed by ${money(src.total)} paid to a supplier ${src.name} set up.` }) : null,
+      src ? el("button", { onclick: () => openTab("register"), text: "See what happened" }) : null), back);
 }
 
 function showEmpty(text) {
@@ -252,11 +271,11 @@ function drawTracks(L, { animate = false } = {}) {
     if (n.kind === "person") {
       g.push(sv("circle", { class: "btn", cx: n.x, cy: n.y, r: 11, stroke: "var(--engrave)" }), sv("circle", { cx: n.x, cy: n.y, r: 4, fill: "var(--engrave)" }),
         sv("text", { x: Math.max(8, n.x - 12), y: n.y - 20, "font-size": 13, "font-weight": 700, text: label }, sv("title", { text: n.name })),
-        sv("text", { class: "kind", x: Math.max(8, n.x - 12), y: n.y + 26, text: "ENTRANCE" }));
+        sv("text", { class: "kind", x: Math.max(8, n.x - 12), y: n.y + 26, text: S.view ? "COULD COVER" : "REQUESTER" }));
     } else if (n.asked) {
       g.push(sv("circle", { class: "btn", cx: n.x, cy: n.y, r: 11, stroke: "var(--amber)" }), sv("circle", { cx: n.x, cy: n.y, r: 4, fill: "var(--amber)" }),
         sv("text", { x: n.x, y: n.y - 19, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--amber)", style: "fill:var(--amber)", text: label }, sv("title", { text: n.name })),
-        sv("text", { class: "kind", x: n.x, y: n.y + 25, "text-anchor": "middle", text: "EXIT · REQUESTED ROLE" }));
+        sv("text", { class: "kind", x: n.x, y: n.y + 25, "text-anchor": "middle", text: "REQUESTED ROLE" }));
     } else {
       // permission labels end at the node, so they stay clear of the 45° spur into the lock on their right
       const at = n.kind === "permission" ? { x: n.x + 6, "text-anchor": "end" } : { x: n.x, "text-anchor": "middle" };
@@ -270,19 +289,19 @@ function drawTracks(L, { animate = false } = {}) {
   for (const l of L.locks) {
     const proved = after && !after.includes(l.risk), still = after && after.includes(l.risk);
     const colour = proved ? "var(--green)" : "var(--red)";
-    const word = proved ? "PROVED CLEAR" : l.exists ? "ALREADY BOTH" : "LOCKED";
+    const word = proved ? "PROVED CLEAR" : l.exists ? "ALREADY BOTH" : "BLOCKED";
     const lg = sv("g", { class: "lock", "data-risk": l.risk },
       sv("rect", { x: l.x - 13, y: l.y - 13, width: 26, height: 26, transform: `rotate(45 ${l.x} ${l.y})`, fill: colour }),
       sv("text", { x: l.x + 26, y: l.y - 6, "font-size": 12, "font-weight": 700, style: `fill:${colour}`, text: `${word} · ${l.risk}` }),
       sv("text", { x: l.x + 26, y: l.y + 10, "font-size": 12, text: clip(l.name, 30) }),
-      sv("text", { class: "kind", x: l.x + 26, y: l.y + 24, text: still ? "STILL LOCKED AFTER THE CUT" : l.toxic ? "THE ROLE HOLDS BOTH HALVES" : (l.severity || "").toUpperCase() + " · FORBIDDEN PAIR" }),
+      sv("text", { class: "kind", x: l.x + 26, y: l.y + 24, text: still ? "STILL BLOCKED AFTER THE CUT" : proved ? "IN A ROLLED-BACK REHEARSAL" : l.toxic ? "THE ROLE HOLDS BOTH HALVES" : (l.severity || "").toUpperCase() + " RISK · FORBIDDEN PAIR" }),
       sv("title", { text: `${l.risk} ${l.name}: ${l.why}` }));
     g.push(lg); lockEls.push(lg);
   }
   if (!L.locks.length) {
     const end = L.nodes.find((n) => n.asked);
     if (end) g.push(sv("circle", { cx: end.x + 60, cy: end.y, r: 9, fill: "var(--green)" }),
-      sv("text", { x: end.x + 76, y: end.y + 4, "font-size": 12, "font-weight": 700, style: "fill:var(--green)", text: S.view ? "SAFE ROUTE · NO LOCK" : "CLEAR · NO FORBIDDEN PAIR" }));
+      sv("text", { x: end.x + 76, y: end.y + 4, "font-size": 12, "font-weight": 700, style: "fill:var(--green)", text: "CLEAR · NO FORBIDDEN PAIR" }));
   }
   // levers: one on each link a proved fix would cut
   const fixes = L.check.risks.flatMap((k) => k.fixes.map((f) => ({ ...f, risk: k.risk })));
@@ -297,12 +316,14 @@ function drawTracks(L, { animate = false } = {}) {
     const start = dy < 0.5 ? s.a.x : s.a.x + (dx - run) / 2 + run;  // where the track runs level into b
     const mx = (start + s.b.x) / 2, my = s.b.y + 10 + Math.min(20, L.lane * 0.3);  // below the track, midway between nodes, clear of the next lane
     const pulled = S.pulled && S.pulled.key.join("|") === id;
-    const lever = sv("g", { class: "lever" + (pulled ? " pulled" : ""), tabindex: 0, role: "button", "data-lever": id,
-      "aria-label": `Pull lever: ${f.change}. ${f.effect}`, transform: `translate(${mx},${my - 30})`,
-      onclick: () => pull(f), onkeydown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pull(f)) },
-      sv("rect", { class: "body", x: -9, y: -9, width: 18, height: 18 }),
-      sv("line", { x1: 0, y1: 4, x2: pulled ? 7 : -7, y2: -8 }),
-      sv("title", { text: `${f.change}\n${f.effect}\nProved in a rolled-back transaction: ${f.removes ? `removes ${f.risk}` : `does not clear ${f.risk} alone`}` }));
+    const lever = sv("g", { class: "lever" + (pulled ? " pulled" : ""), tabindex: 0, role: "button", "data-lever": id, "aria-pressed": String(!!pulled),
+      "aria-label": `Cut switch: ${f.change}. ${f.effect}. ${f.removes ? `Clears ${f.risk} on its own` : `Not enough on its own`}.`, transform: `translate(${mx},${my - 30})`,
+      onclick: () => pull(f), onkeydown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pull(f)),
+      onpointerenter: (e) => hover(e, f), onpointerleave: () => hover(), onfocus: (e) => hover(e, f), onblur: () => hover() },
+      sv("rect", { class: "hit", x: -16, y: -16, width: 32, height: 44 }),
+      sv("rect", { class: "body", x: -11, y: -11, width: 22, height: 22 }),
+      sv("line", { x1: 0, y1: 5, x2: pulled ? 8 : -8, y2: -9 }),
+      sv("text", { x: 0, y: 24, "text-anchor": "middle", text: pulled ? "CUT" : "CUT?" }));
     g.push(lever);
   }
   fill(svg, ...g);
@@ -327,17 +348,31 @@ new ResizeObserver(([e]) => {
   if (size !== lastSize && S.layout) { lastSize = size; drawTracks(layout(S.layoutCheck ?? S.check)); }
 }).observe($("stage"));
 
+function hover(e, f) {
+  const card = $("hovercard");
+  if (!f) return card.classList.remove("on");
+  fill(card, el("b", { text: `CUT LINK: ${f.cut.join(" → ")}` }), el("div", { text: f.change }), el("div", { class: "dim", text: f.effect }),
+    el("div", { style: `color:var(--${f.removes ? "green" : "amber"})`, text: f.removes ? `Clears ${f.risk} on its own` : `Not enough on its own: another route still reaches ${f.risk}` }),
+    el("div", { class: "faint", text: "Click to rehearse it: made in a transaction, re-checked, rolled back" }));
+  const box = $("stage").getBoundingClientRect(), r = e.currentTarget.getBoundingClientRect();
+  card.classList.add("on");
+  const w = card.offsetWidth;
+  Object.assign(card.style, { left: Math.min(box.width - w - 12, Math.max(12, r.left - box.left - w / 2 + r.width / 2)) + "px", top: (r.bottom - box.top + 8) + "px" });
+}
+
 // ---- levers: the cut runs inside a Relate transaction that is always rolled back
 async function pull(fix) {
   const r = current(), c = S.check;
-  if (S.pulled && S.pulled.key.join("|") === fix.key.join("|")) { S.pulled = null; S.proof = null; drawTracks(S.layout); renderReadout(); return; }
+  if (S.pulled && S.pulled.key.join("|") === fix.key.join("|")) return resetLevers();
   S.pulled = fix;
+  S.everPulled = true;
   S.proof = await api("/api/whatif", { person: c.person.id, role: c.role.id, as_of: S.asOf, cuts: [fix.key] });
-  S.proof.fix = fix;
+  S.proof.fix = fix; S.proof.label = fix.change;
   drawTracks(layout(c));
-  renderReadout();
-  hud(`what-if ${fmtMs(S.proof.ms)} · rolled back`);
+  renderTicket(); renderReadout();
+  hud(`rehearsal ${fmtMs(S.proof.ms)}, rolled back`);
 }
+function resetLevers() { S.pulled = null; S.proof = null; drawTracks(layout(S.check)); renderTicket(); renderReadout(); hud(); }
 
 function renderReadout() {
   const p = S.proof, box = [];
@@ -345,22 +380,17 @@ function renderReadout() {
     const cleared = p.before.risks.filter((x) => !p.after.risks.includes(x));
     const lost = p.lost.reduce((a, x) => a + 1, 0);
     box.push(el("div", { class: "proof " + (p.after.risks.length ? "red" : "green") },
-      el("b", { text: p.after.risks.length ? `STILL LOCKED: ${p.after.risks.join(", ")}` : `PROVED: THE CUT CLEARS ${cleared.join(", ")}` }),
-      el("button", { onclick: () => pull(p.fix), text: "Reset lever" }),
-      el("div", { text: `${p.fix.change}. ${lost} ${lost === 1 ? "person loses" : "people lose"} access: ${p.lost.slice(0, 4).map((x) => `${x.name} (${x.roles.join(", ") || x.perms.join(", ")})`).join("; ")}${lost > 4 ? ` and ${lost - 4} more` : ""}.` }),
-      el("div", { class: "dim", text: `Company-wide conflicts ${p.before.conflicts} → ${p.after.conflicts}. Run in a Relate transaction in ${fmtMs(p.ms)}, then ${p.rolled_back ? "rolled back: nothing was saved" : "NOT rolled back"}.` })));
-  } else if (S.check?.risks.some((k) => k.fixes.length)) {
-    box.push(el("div", { class: "proof dim" }, "Pull a lever on any link to rehearse cutting it. Relate makes the change in a transaction, re-runs the check, and rolls back."));
+      el("b", { text: p.after.risks.length ? `STILL BLOCKED: ${p.after.risks.join(", ")}` : `PROVED CLEAR: ${cleared.join(", ")}` }),
+      el("div", { text: `Who loses access: ${lost ? `${lost} ${lost === 1 ? "person" : "people"}, ${p.lost.slice(0, 4).map((x) => `${x.name} (${x.roles.join(", ") || x.perms.join(", ")})`).join("; ")}${lost > 4 ? ` and ${lost - 4} more` : ""}` : "nobody"}.` }),
+      el("div", { class: "dim", text: `People holding a forbidden pair, company-wide: ${p.before.conflicts} → ${p.after.conflicts}. ${fmtMs(p.ms)} in a Relate transaction, ${p.rolled_back ? "rolled back" : "NOT rolled back"}.` })));
+  } else if (!S.everPulled && S.check?.risks.some((k) => k.fixes.length)) {
+    box.push(el("div", { class: "proof dim" }, "Each CUT? switch removes one link, in a Relate transaction that is rolled back. Hover to preview, click to rehearse."));
   }
   fill($("readout"), ...box);
 }
 
 function renderActions() {
-  const r = current(), c = S.check, decided = (S.decided?.ticket === r.ticket ? S.decided.decision : r.decision);
-  fill($("actions"), 
-    !S.view && c.risks.length ? el("button", { class: "act green", "data-act": "cover", onclick: () => openTab("cover") }, el("i"), "Offer a safe route") : null,
-    !S.view ? el("button", { class: "act", "data-act": "sign", onclick: () => openTab("sign"), disabled: !!decided }, el("i"), decided ? `Signed: ${decided.outcome}` : "Sign the register") : null,
-    !S.view ? el("button", { class: "act", "data-act": "paper", onclick: () => exportPaper("md") }, el("i"), "Working paper ↓") : null);
+  fill($("actions"));  // the stage's own controls (Solve) go here; the drawer tabs hold everything else
 }
 
 // ---- tainted precedents: decisions whose grantee later paid a supplier they set up, and every decision citing them
@@ -379,7 +409,7 @@ function taintedIn(check) {
 }
 
 // ---- the drawer: register, safe cover, line survey, sign
-const TITLES = { register: "TRAIN REGISTER · PAST DECISIONS", cover: "SAFE COVER · WHO CAN TAKE IT", survey: "LINE SURVEY · WHOLE COMPANY", sign: "SIGN THE REGISTER", import: "DROPPED-IN ORG" };
+const TITLES = { register: "PRECEDENTS · DECISION MEMORY", cover: "WHO CAN COVER", survey: "COMPANY AUDIT", sign: "DECIDE", import: "YOUR ORG" };
 async function openTab(tab, { quiet = false } = {}) {
   if (tab === "console") return toggleConsole(true);
   if (tab === "tour") return tour(0);
@@ -466,14 +496,15 @@ async function cover() {
   const r = current();
   S.cover ??= await api(`/api/cover?${q({ person: r.person.id, role: r.role.id, as_of: S.asOf })}`);
   const c = S.cover;
-  if (!c.candidates.length) return el("p", { class: "dim", text: `Nobody in ${r.person.name}'s part of the company can take ${r.role.name} without a lock.` });
-  return [el("p", { class: "note", text: `${c.candidates.length} people near ${r.person.name} could take ${r.role.name} on ${day(c.as_of)} with no new forbidden pair. Each was proved by granting the role inside a Relate transaction, scanning that person, and rolling back.` }),
+  if (!c.candidates.length) return el("p", { class: "dim", text: `Nobody in ${r.person.name}'s part of the company can take ${r.role.name} without a forbidden pair.` });
+  return [el("p", { class: "note", text: `${c.candidates.length} people in ${r.person.name}'s part of the company could take ${r.role.name} on ${day(c.as_of)} with no new forbidden pair. Each was proved: Relate granted the role inside a transaction, re-scanned that person, and rolled back. ${r.person.name}'s own team comes first. Click a name to draw it.` }),
     ...c.candidates.slice(0, 24).map((x) => el("div", { class: "row", "data-cover": x.id },
       el("span", { class: "lamp green" }),
       el("button", { class: "link", onclick: () => preview(x), title: "Show this route on the panel" },
-        el("div", { class: "who", text: x.name }), el("div", { class: "sub", text: `${x.title} · ${x.teams.join(", ")}${x.same_team ? " · same team" : ""}` }),
-        x.proof.existing.length ? el("div", { class: "sub", text: `Already has ${x.proof.existing.join(", ")} (not from this role)` }) : null),
-      el("div", { class: "pr" }, "0 NEW LOCKS", el("br"), `${fmtMs(x.proof.ms)} · ROLLED BACK`))),
+        el("div", { class: "who", text: x.name }), el("div", { class: "sub", text: `${x.title} · ${x.teams.join(", ")}` }),
+        el("div", { class: "sub", text: [x.same_team ? `same team as ${r.person.name}` : null, x.self_paid ? "has paid a supplier they set up" : "never paid a supplier they set up"].filter(Boolean).join(" · ") }),
+        x.proof.existing.length ? el("div", { class: "sub", style: "color:var(--amber)", text: `Already holds ${x.proof.existing.join(", ")} through other roles` }) : null),
+      el("div", { class: "pr" }, "NO NEW PAIR", el("br"), `${fmtMs(x.proof.ms)} · ROLLED BACK`))),
     c.candidates.length > 24 ? el("p", { class: "dim", text: `And ${c.candidates.length - 24} more.` }) : null];
 }
 function preview(x) {
@@ -482,10 +513,14 @@ function preview(x) {
   refresh({ animate: true });
 }
 
+async function loadAudit() {
+  S.scan = await api(`/api/scan?${q({ as_of: S.asOf })}`).catch(() => null);
+  $("auditN").textContent = S.scan?.conflicts.length ? ` ${S.scan.conflicts.length}` : "";
+}
 async function survey() {
-  S.scan = await api(`/api/scan?${q({ as_of: S.asOf })}`);
+  await loadAudit();
   const s = S.scan;
-  return [el("p", { class: "note", text: `On ${day(s.as_of)}, ${s.conflicts.length} ${s.conflicts.length === 1 ? "person holds" : "people hold"} both halves of a forbidden pair. One query over everyone.` }),
+  return [el("p", { class: "note", text: `On ${day(s.as_of)}, ${s.conflicts.length} ${s.conflicts.length === 1 ? "person already holds" : "people already hold"} both halves of a forbidden pair, found by one query over everyone. Click a name to draw the routes.` }),
     ...s.used.map((u) => el("div", { class: "row" }, el("span", { class: "lamp red" }),
       el("div", {}, el("div", { class: "who", text: `${u.name} paid ${money(u.total)} to a supplier they set up` }), el("div", { class: "sub", text: `${u.vendor_name}, created ${day(u.created_at)} · ${u.payments.length} payments` })),
       el("div", { class: "pr", text: "USED" }))),
@@ -496,10 +531,10 @@ async function survey() {
 function showConflict(k) {
   S.pulled = null; S.proof = null;
   const fake = { person: k.person, role: { id: "", name: "" }, risks: [{ ...k, would_gain: [], fixes: [], precedents: [] }], permissions: S.scan.permissions };
-  fill($("ticket"), el("span", { class: "id", text: "SURVEY" }),
-    el("div", {}, el("div", { class: "ask" }, el("b", { text: k.person.name }), el("span", { class: "dim", text: ` ${k.person.title}, ${k.person.dept}` }), "  already holds both halves"),
-      el("div", { class: "why", text: `${k.risk} ${k.name}: ${k.why}` })),
-    el("div", { id: "stamps" }, el("span", { class: "stamp red", text: `Both halves · ${k.risk}` }), el("button", { class: "small", onclick: () => refresh({ animate: true }), text: "Back to the request" })));
+  fill($("ticket"), el("div", { class: "ask" }, el("b", { text: k.person.name }), el("span", { class: "dim", text: ` ${k.person.title}, ${k.person.dept}` }), "  already holds both halves of a forbidden pair"),
+    el("div", { class: "why" }, el("span", { class: "id", text: "COMPANY AUDIT" }), `on ${day(S.scan.as_of)}`),
+    el("div", { class: "verdict red" }, el("b", { text: `ALREADY HOLDS BOTH: ${k.risk}` }), el("span", { text: `${k.name}: ${k.why}. ${k.routes.length} routes.` }),
+      el("button", { onclick: () => refresh({ animate: true }), text: "Back to the request" })));
   drawTracks(layout(fake), { animate: true });
   fill($("actions"), ); fill($("readout"), );
 }
@@ -507,7 +542,8 @@ function showConflict(k) {
 function sign() {
   const r = current(), c = S.check, m = taintMap();
   const decided = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
-  if (decided) return [el("p", { class: "note", text: `Signed: ${decided.outcome} by ${decided.approver ?? "the approver"}${decided.decided_at ? ` on ${day(decided.decided_at)}` : ""}${decided.decision ? `. Saved in the graph as ${decided.decision}` : ""}.` }),
+  const paper = el("div", { style: "display:flex;gap:6px;margin-top:14px" }, el("button", { class: "small", type: "button", onclick: () => exportPaper("md"), text: "Download working paper (.md)" }), el("button", { class: "small", type: "button", onclick: () => exportPaper("json"), text: ".json" }));
+  if (decided) return [el("p", { class: "note", text: `Decided: ${decided.outcome} by ${decided.approver ?? "the approver"}${decided.decided_at ? ` on ${day(decided.decided_at)}` : ""}${decided.decision ? `. Saved in the graph as ${decided.decision}` : ""}.` }),
     el("button", { class: "go", onclick: () => exportPaper("md"), text: "Download the working paper (Markdown)" }),
     el("button", { class: "go", style: "background:var(--panel2);color:var(--engrave);border:1px solid var(--rule2)", onclick: () => exportPaper("json"), text: "Download it as JSON" })];
   const precedents = c.risks.flatMap((k) => k.precedents);
@@ -526,7 +562,9 @@ function sign() {
       renderTicket(); renderActions(); openTab("sign");
     } catch (x) { err.textContent = x.message; }
   } },
-    el("p", { class: "note", text: c.risks.length ? `This request sets off ${c.risks.map((k) => k.risk).join(", ")}. Eidetic never decides: you do. An approval needs an expiry and conditions.` : "No forbidden pair. Eidetic never decides: you do." }),
+    el("p", { class: "note", text: c.risks.length ? `This request is blocked by ${c.risks.map((k) => k.risk).join(", ")}. Eidetic never decides: a person does.` : "No forbidden pair. Eidetic never decides: a person does." }),
+    el("div", { class: "rules" }, el("b", { text: "CHECKED IN CODE BEFORE ANYTHING IS SAVED" }), el("br"), "· a reason of at least 10 characters", el("br"), "· an approval needs an expiry, at most 365 days away",
+      el("br"), "· an approval that creates a forbidden pair needs conditions", el("br"), "· nobody decides their own request", el("br"), "· any decision it relied on must already exist"),
     el("label", { text: "Outcome" }),
     el("div", { class: "outcome" }, ...["approved", "denied"].map((v) => el("button", { type: "button", "data-v": v, "aria-pressed": "false", onclick: (e) => {
       outcome = v;
@@ -542,7 +580,7 @@ function sign() {
       el("input", { type: "checkbox", name: "cite", value: p.decision }), `${p.decision} · ${p.outcome} · ${day(p.decided_at)}`,
       m.has(p.decision) ? el("span", { class: "mono", style: "color:var(--red)", text: " TAINTED" }) : null))) : null,
     el("div", { class: "err", role: "alert" }),
-    el("button", { class: "go", type: "submit", text: "Sign and save to the graph" }));
+    el("button", { class: "go", type: "submit", text: "Save the decision to the graph" }), paper);
   return form;
 }
 
@@ -601,7 +639,8 @@ function drawGraph() {
   const y = (a) => bot - (Math.log10(Math.max(a, 1000)) - 3) / (Math.log10(max) - 3) * (bot - top - 8);
   const kids = [sv("line", { class: "axis", x1: L, x2: R, y1: bot, y2: bot })];
   for (let d = lo; d <= hi; d = addDays(d.slice(0, 8) + "28", 7).slice(0, 8) + "01") kids.push(sv("line", { class: "axis", x1: x(d), x2: x(d), y1: bot, y2: bot + 4 }), sv("text", { x: x(d) + 3, y: bot + 14, text: MONTHS[+d.slice(5, 7) - 1].toUpperCase() }));
-  kids.push(sv("text", { x: 16, y: top + 4, text: "PAYMENTS" }), sv("text", { x: 16, y: top + 17, class: "faint", text: t.payments.length ? `${t.payments.length} · LOG $` : "NONE IN THIS WORLD" }));
+  kids.push(sv("text", { x: 16, y: top + 4, text: "PAYMENTS" }), sv("text", { x: 16, y: top + 17, text: t.payments.length ? `${t.payments.length}, BY SIZE` : "NONE IN THIS WORLD" }),
+    sv("text", { x: 16, y: top + 36, style: "fill:var(--amber)", text: "DRAG TO SET" }), sv("text", { x: 16, y: top + 48, style: "fill:var(--amber)", text: "THE DATE" }));
   // the decisions relevant to this request, as the windows they were in force
   const relevant = new Set(S.check ? decisionsFor(S.check).map((d) => d.decision) : []), m = taintMap();
   let row = 0;
@@ -619,7 +658,7 @@ function drawGraph() {
     if (!self.length) continue;
     const total = self.reduce((a, p) => a + p.amount, 0), most = Math.max(...self.map((p) => p.amount));
     kids.push(sv("path", { class: "vendor", d: `M${x(v.created_at)},${bot} l-5,8 h10 z`, "data-vendor": v.id }, sv("title", { text: `${v.name} created ${day(v.created_at)} by ${v.created_by}` })),
-      sv("text", { x: x(v.created_at) + 2, y: bot - 5, style: "fill:var(--red)", text: `▲ ${clip(v.name, 18).toUpperCase()} SET UP BY ${v.created_by.toUpperCase()} · PAID BY THEM ${self.length}×${limit && most < limit ? `, ALL UNDER ${money(limit)}` : ""} · ${money(total)}` }));
+      sv("text", { x: x(v.created_at) + 2, y: bot - 5, style: "fill:var(--red)", text: `▲ ${v.name.toUpperCase()}: SET UP BY ${v.created_by.toUpperCase()}, THEN PAID ${self.length}× BY THE SAME PERSON${limit && most < limit ? `, ALL UNDER ${money(limit)}` : ""} · ${money(total)}` }));
     for (const p of self) kids.push(sv("circle", { cx: x(p.paid_at), cy: y(p.amount), r: 3.5, fill: "var(--red)", class: p.paid_at > S.asOf ? "later" : null }));
   }
   for (const p of t.payments) kids.push(sv("line", { class: "tick" + (p.self_paid ? " self" : "") + (p.paid_at > S.asOf ? " later" : ""), x1: x(p.paid_at), x2: x(p.paid_at), y1: y(p.amount) - 4, y2: y(p.amount) + 4 },
@@ -634,11 +673,11 @@ addEventListener("resize", drawGraph);
 let scrubTimer;
 function setDate(iso, { now = false } = {}) {
   if (!iso || iso === S.asOf) return;
-  S.asOf = iso; $("date").value = iso; remember();
+  S.asOf = iso; remember(); $("today").hidden = iso === S.today;
   S.pulled = null; S.proof = null; S.cover = null;
   drawGraph();
   clearTimeout(scrubTimer);
-  scrubTimer = setTimeout(async () => { await Promise.all([loadInbox(), api(`/api/taint?${q({ as_of: S.asOf })}`).then((x) => (S.taint = x))]); refresh(); }, now ? 0 : 180);
+  scrubTimer = setTimeout(async () => { await Promise.all([loadInbox(), api(`/api/taint?${q({ as_of: S.asOf })}`).then((x) => (S.taint = x))]); refresh(); loadAudit(); }, now ? 0 : 180);
 }
 {
   const svg = $("graph");
@@ -649,12 +688,17 @@ function setDate(iso, { now = false } = {}) {
   };
   svg.addEventListener("pointerdown", (e) => { svg.setPointerCapture(e.pointerId); setDate(at(e)); });
   svg.addEventListener("pointermove", (e) => svg.hasPointerCapture(e.pointerId) && setDate(at(e)));
+  svg.addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (d) { e.preventDefault(); setDate(addDays(S.asOf, d * (e.shiftKey ? 7 : 1))); }
+  });
 }
-$("date").onchange = (e) => setDate(e.target.value, { now: true });
-$("prevDay").onclick = () => setDate(addDays(S.asOf, -7), { now: true });
-$("nextDay").onclick = () => setDate(addDays(S.asOf, 7), { now: true });
 $("today").onclick = () => setDate(S.today, { now: true });
-$("world").onchange = (e) => { location.search = e.target.value === "harbourline" ? "" : `?world=${e.target.value}`; };
+$("world").onchange = (e) => {
+  if (e.target.value === "__files") { fillWorlds(local ? S.info.world : null); return $("files").click(); }
+  if (e.target.value !== "dropped") location.search = e.target.value === "harbourline" ? "" : `?world=${e.target.value}`;
+};
+$("files").onchange = (e) => loadFiles([...e.target.files]);
 
 // ---- the maintenance terminal: read-only Cypher with Relate's timings
 function toggleConsole(open) {
@@ -696,17 +740,17 @@ $("cypher").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctr
 // ---- the tour: the story, played on the live panel (each step is also a link: ?step=N)
 const STEPS = [
   { text: "Priya Nair asks for Payment Approver, to cover Omar's leave. Eidetic asks Relate for every route from Priya to a forbidden pair, through nested teams.", go: async () => { closeDrawer(); await jump("AR-2051", "2026-12-10"); } },
-  { text: "The route locks. Priya can already create suppliers: Vendor Admin comes down from Accounts Payable, the team above Priya's own. Payment Approver would let Priya pay them too.", go: async () => { document.querySelector(".lock")?.scrollIntoView(); } },
-  { text: "The register: the same role was approved twice before. DEC-0001 went wrong, and the red thread follows CITES to every decision that relied on it.", go: async () => openTab("register") },
+  { text: "Blocked. Priya can already create suppliers: Vendor Admin comes down from Accounts Payable, the team above Priya's own. Payment Approver would let Priya pay them too.", go: async () => { document.querySelector(".lock")?.scrollIntoView(); } },
+  { text: "Precedents: the same role was approved twice before. DEC-0001 went wrong, and the red thread follows CITES to every decision that relied on it.", go: async () => openTab("register") },
   { text: "Back to March, while DEC-0001 was in force. Lena held both halves: Lena set up Brightwater, then paid it six times, each just under the $5,000 second-approver line.", go: async () => {
     await jump("AR-2051", "2026-04-08"); await openTab("survey");
     const k = S.scan.conflicts.find((c) => c.person.name === "Lena Fischer"); if (k) showConflict(k); } },
-  { text: "Pull a lever. Relate cuts the link inside a transaction, re-runs the check, and rolls back. Proved, and nothing saved.", go: async () => { setDate("2026-12-10", { now: true }); await new Promise((r) => setTimeout(r, 400)); const f = S.check.risks[0]?.fixes.find((x) => x.key[0] === "member"); if (f) await pull(f); } },
-  { text: "Omar is still on leave. Who can cover? Each name was granted the role in a rolled-back transaction and re-scanned: no new lock.", go: async () => { if (S.pulled) await pull(S.pulled); openTab("cover"); } },
-  { text: "Dana signs the register. The decision, its reasons and what it relied on go into the graph, and the working paper downloads for the ticket.", go: async () => openTab("sign") },
+  { text: "Flip a CUT switch. Relate removes the link inside a transaction, re-runs the check, and rolls back. Proved, and nothing saved.", go: async () => { setDate("2026-12-10", { now: true }); await new Promise((r) => setTimeout(r, 400)); const f = S.check.risks[0]?.fixes.find((x) => x.key[0] === "member"); if (f) await pull(f); } },
+  { text: "Omar is still on leave. Who can cover? Each name was granted the role in a rolled-back transaction and re-scanned: no new forbidden pair.", go: async () => { if (S.pulled) await pull(S.pulled); openTab("cover"); } },
+  { text: "Dana decides. The decision, its reasons and what it relied on go into the graph, and the working paper downloads for the ticket.", go: async () => openTab("sign") },
 ];
 async function jump(ticket, asOf) {
-  if (S.asOf !== asOf) { S.asOf = asOf; $("date").value = asOf; await Promise.all([loadInbox(), loadTimeline()]); }
+  if (S.asOf !== asOf) { S.asOf = asOf; $("today").hidden = asOf === S.today; await Promise.all([loadInbox(), loadTimeline()]); }
   await select(ticket, { animate: true });
 }
 async function tour(n) {
@@ -715,8 +759,6 @@ async function tour(n) {
   if (n == null || n >= STEPS.length) { box.classList.remove("on"); S.step = null; remember(); return; }
   S.step = String(n); remember();
   box.classList.add("on");
-  const row = $("ticket");
-  Object.assign(box.style, { top: row.offsetTop + "px", minHeight: row.offsetHeight + "px" });
   fill(box, el("p", { text: STEPS[n].text }), el("div", { class: "ctl" },
     n > 0 ? el("button", { class: "ghost", onclick: () => tour(n - 1), text: "Back" }) : null,
     el("button", { onclick: () => tour(n + 1), "data-tour": "next", text: n === STEPS.length - 1 ? "Explore" : "Next" }),
@@ -729,9 +771,12 @@ let dragDepth = 0;
 addEventListener("dragenter", (e) => { if (e.dataTransfer?.types.includes("Files")) { dragDepth++; $("drop").classList.add("on"); } });
 addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("drop").classList.remove("on"); } });
 addEventListener("dragover", (e) => e.preventDefault());
-addEventListener("drop", async (e) => {
+addEventListener("drop", (e) => {
   e.preventDefault(); dragDepth = 0; $("drop").classList.remove("on");
-  const files = [...(e.dataTransfer?.files ?? [])].filter((f) => /\.csv$/i.test(f.name));
+  loadFiles([...(e.dataTransfer?.files ?? [])]);
+});
+async function loadFiles(all) {
+  const files = all.filter((f) => /\.csv$/i.test(f.name));
   if (!files.length) return;
   $("drawer").classList.add("open"); $("drawerTitle").textContent = TITLES.import; S.tab = "import";
   const body = $("drawerBody");
@@ -753,16 +798,16 @@ addEventListener("drop", async (e) => {
     S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = S.pulled = S.proof = null;  // or the stage redraws the old request
     for (const id of ["ticket", "actions", "readout"]) fill($(id));
     [S.info] = await Promise.all([api("/api/info")]);
-    S.info.world = meta; S.today = asOf; $("date").value = asOf;
+    S.info.world = meta; S.today = asOf; $("today").hidden = true;
     await Promise.all([loadInbox(), loadTimeline()]);
     drawGraph(); hud();
-    fill($("world"), ...S.worlds.map((x) => el("option", { value: x.name, text: x.title })), el("option", { value: "dropped", selected: true, text: meta.title + " · in this tab" }));
+    fillWorlds(meta);
     S.tab = "survey"; await openTab("survey");
-    showEmpty("Your org is loaded into Relate in this tab. The line survey lists everyone who already holds both halves of a forbidden pair; pick one to draw it.");
+    showEmpty("Your org is loaded into Relate in this tab. The company audit lists everyone who already holds both halves of a forbidden pair; pick one to draw it.");
   } catch (x) {
     fill(body, el("p", { class: "err", text: x.message }));
   }
-});
+}
 
 addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select")) return;
