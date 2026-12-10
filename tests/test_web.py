@@ -234,7 +234,7 @@ class Worlds(Served):
         self.assertEqual([w["name"] for w in json.loads(data)], ["harbourline", "iam-vulnerable"])
         status, data = self.call("GET", "/api/inbox?world=iam-vulnerable")
         found = json.loads(data)
-        self.assertEqual((status, found["as_of"]), (200, "2026-03-12"))
+        self.assertEqual((status, found["as_of"]), (200, "2025-09-11"))
         self.assertTrue(any(r["risks"] for r in found["requests"]))
         status, data = self.call("GET", "/api/info?world=iam-vulnerable")
         self.assertEqual(json.loads(data)["world"]["title"], "iam-vulnerable (AWS IAM)")

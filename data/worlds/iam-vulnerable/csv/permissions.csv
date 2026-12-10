@@ -1,9 +1,13 @@
 id,name,system
 cloudformation:CreateStack,CreateStack,cloudformation
+cloudformation:DescribeStacks,DescribeStacks,cloudformation
+cloudformation:UpdateStack,UpdateStack,cloudformation
 codebuild:CreateProject,CreateProject,codebuild
 codebuild:StartBuild,StartBuild,codebuild
 codebuild:StartBuildBatch,StartBuildBatch,codebuild
+datapipeline:ActivatePipeline,ActivatePipeline,datapipeline
 datapipeline:CreatePipeline,CreatePipeline,datapipeline
+datapipeline:PutPipelineDefinition,PutPipelineDefinition,datapipeline
 ec2-instance-connect:SendSSHPublicKey,SendSSHPublicKey,ec2-instance-connect
 ec2-instance-connect:SendSerialConsoleSSHPublicKey,SendSerialConsoleSSHPublicKey,ec2-instance-connect
 ec2:AssociateIamInstanceProfile,AssociateIamInstanceProfile,ec2

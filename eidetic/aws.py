@@ -41,14 +41,16 @@ def blocks(text, kind):
 def actions(body):
     """Every Allow action in a policy body (iam-vulnerable's privesc paths use only Allow, on Resource "*")."""
     out = []
-    for m in re.finditer(r'Action\s*=\s*(\[[^\]]*\]|"[^"]*")', body):
+    for m in re.finditer(r'"?Action"?\s*[=:]\s*(\[[^\]]*\]|"[^"]*")', body):
         out += re.findall(r'"([^"]+)"', m.group(1))
     return out
 
 
-def extract(repo, as_of="2026-03-12"):
-    """Eidetic tables plus world.json fields. as_of: the repo's last change, used as every grant's start."""
+def extract(repo, as_of="2025-09-11"):
+    """Eidetic tables plus world.json fields. as_of: the date of the repo's last commit, used as every grant's start
+    (the Terraform has no dates)."""
     text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(Path(repo, "modules/free-resources/privesc-paths").glob("*.tf")))
+    assert not re.search(r"\bDeny\b|NotAction", text), "a Deny or NotAction would need real policy evaluation"
     users = [n for n, _ in blocks(text, "aws_iam_user")]
     groups = [n for n, _ in blocks(text, "aws_iam_group")]
     policies = {n: actions(b) for n, b in blocks(text, "aws_iam_policy")}
@@ -81,7 +83,10 @@ def extract(repo, as_of="2026-03-12"):
             "source": f"{SOURCE} (MIT licence, Bishop Fox). Users, groups and policies from modules/free-resources/privesc-paths.",
             "rules": "Two-permission escalations from Rhino Security Labs' public list of AWS IAM privilege-escalation methods.",
             "limits": "Actions only: resource and condition constraints are ignored. IAM roles as principals, and "
-                      "single-permission escalations, are left out. The inbox requests are hypothetical.",
+                      "single-permission escalations, are left out. Methods that need three permissions (pass a role, "
+                      "create, then invoke) are cut down to their first two, so a pair can flag a user the full method "
+                      "would not. The Terraform has no dates: every grant is dated to the repo's last commit "
+                      "(2025-09-11). The inbox requests are hypothetical.",
             "counts": {"users": len(users), "groups": len(groups), "policies": len(policies)}}
     return tables, meta
 
@@ -115,7 +120,9 @@ def inbox(conn, as_of, size=8):
             if u not in used:
                 picked.append((u, p, kind))
                 used.add(u)
-    why = {"route": "Hypothetical: asks for one more policy for a migration task.",
-           "toxic": "Hypothetical: asks for a ready-made policy to unblock a deploy.",
-           "clear": "Hypothetical: asks for read access for an audit."}
-    return [[f"IAM-{100 + i}", u.split(":", 1)[1], p, as_of, why[kind]] for i, (u, p, kind) in enumerate(picked[:size])]
+    grants = {r["role"]: r["perms"] for r in db.rows(conn, "MATCH (r:Role)-[:GRANTS]->(p) RETURN r.id AS role, collect(p.id) AS perms")}
+    why = {"route": "Hypothetical request; with what the user already holds, it would complete an escalation pair.",
+           "toxic": "Hypothetical request; the policy holds both halves of an escalation pair by itself.",
+           "clear": "Hypothetical request; it completes no escalation pair for this user."}
+    return [[f"IAM-{100 + i}", u.split(":", 1)[1], p, as_of,
+             f"{why[kind]} It grants: {', '.join(sorted(grants.get(p, [])))}."] for i, (u, p, kind) in enumerate(picked[:size])]

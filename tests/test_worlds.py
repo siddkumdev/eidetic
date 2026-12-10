@@ -81,9 +81,12 @@ class AwsWorld(unittest.TestCase):
             via = db.rows(conn, "MATCH (:Person {name: 'privesc-sre-user'})-[:MEMBER_OF]->(g:Team) RETURN g.name AS g")
             self.assertEqual([r["g"] for r in via], ["privesc-sre-group"])
             for ticket, person, role, as_of, why in meta["inbox"]:
-                self.assertTrue(why.startswith("Hypothetical"))
+                self.assertTrue(why.startswith("Hypothetical request"))
                 check(conn, person, role, as_of, fixes=False)
         finally:
             conn.close()
         with open(home / "csv" / "people.csv", encoding="utf-8") as handle:
             self.assertEqual(len(list(csv.DictReader(handle))), meta["counts"]["users"])
+        with open(home / "csv" / "role_permissions.csv", encoding="utf-8") as handle:
+            granting = {r["role_id"] for r in csv.DictReader(handle)}
+        self.assertEqual(len(granting), meta["counts"]["policies"], "every policy's actions were read, both Terraform styles")
