@@ -7,7 +7,7 @@ import { C, FONTS } from './theme';
 
 // ---- grain-dissolve outro ---------------------------------------------------------------------------------
 // The tagline breaks into grains that settle into the EIDETIC wordmark (turbulence + displacement).
-export const OUTRO_DURATION = 180;
+export const OUTRO_DURATION = 240;
 export const Outro: React.FC<{ dark?: boolean }> = ({ dark = false }) => {
   const ink = dark ? C.white : C.ink, soft = dark ? 'rgba(255,255,255,0.62)' : C.grey;
   const f = useCurrentFrame();
@@ -22,7 +22,7 @@ export const Outro: React.FC<{ dark?: boolean }> = ({ dark = false }) => {
   const tagA = tagIn * (1 - cond);
   const markA = cond;
   const markScale = 1 + 0.06 * (1 - lock);
-  const credits = ramp(f, Math.round(0.7 * durationInFrames), 24, EASE.out);
+  const credits = ramp(f, Math.round(0.5 * durationInFrames), 24, EASE.out);
   const SAND = Array.from({ length: 160 }, (_, i) => {
     const r = (k: number) => rand(i * 13.7 + k * 101.3);
     const ang = r(3) * Math.PI * 2;

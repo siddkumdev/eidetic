@@ -39,7 +39,7 @@
   },
   {
    "from": 16.85,
-   "len": 5.0,
+   "len": 4.0,
    "focus": [
     62,
     42
@@ -58,7 +58,7 @@
   },
   {
    "from": 25.07,
-   "len": 5.4,
+   "len": 4.0,
    "focus": [
     58,
     42
@@ -88,8 +88,8 @@
    ],
    "head": "Memory",
    "phrase": {
-    "text": "The last time this was approved, $29,375 went out.",
-    "accent": "$29,375",
+    "text": "Here is that approval, on file, with what followed.",
+    "accent": "what followed.",
     "tone": "risk"
    },
    "src": "footage/clips/main_4.mp4"

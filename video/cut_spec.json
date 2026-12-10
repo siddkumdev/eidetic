@@ -42,7 +42,7 @@
   {
    "at": "replay",
    "off": 0.4,
-   "len": 5.0,
+   "len": 4.0,
    "head": "On Relate",
    "phrase": {
     "text": "One Cypher query walks the whole team tree.",
@@ -61,7 +61,7 @@
   {
    "at": "engine",
    "off": 0.8,
-   "len": 5.4,
+   "len": 4.0,
    "head": "Under the hood",
    "phrase": {
     "text": "Relate's own plan: every hop up the team tree, profiled.",
@@ -83,8 +83,8 @@
    "len": 5.4,
    "head": "Memory",
    "phrase": {
-    "text": "The last time this was approved, $29,375 went out.",
-    "accent": "$29,375",
+    "text": "Here is that approval, on file, with what followed.",
+    "accent": "what followed.",
     "tone": "risk"
    },
    "focus": [

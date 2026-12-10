@@ -2,7 +2,7 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile } from 'remotion';
 import { OUTRO_DURATION, Outro } from './shots';
-import { Agent, AGENT, Backdrop, CardClip, CardFrame, COLD_CARD, Cold1, Cold2, Cold3, Head, Phrase, PROOF2, Scoreboard, TITLE2, TitleCard, Tone } from './scenes';
+import { Agent, AGENT, Backdrop, CardClip, CardFrame, COLD_CARD, Cold3, Head, Phrase, PROOF2, REVEAL, Reveal, Scoreboard, TITLE2, TitleCard, Tone } from './scenes';
 import { loadFonts } from './theme';
 import cutsJson from './cuts.json';
 
@@ -16,7 +16,7 @@ export const CUTS = cutsJson as unknown as Record<string, Cut[]>;
 const sec = (s: number) => Math.round(s * FPS);
 
 export const layout = () => {
-  const t = { cold: 0, title: 3 * COLD_CARD } as Record<string, number>;
+  const t = { cold: 0, title: REVEAL + COLD_CARD } as Record<string, number>;
   t.main = t.title + TITLE2;
   t.proof = t.main + CUTS.main.reduce((a, c) => a + sec(c.len), 0);
   t.outro = t.proof + PROOF2;
@@ -63,9 +63,8 @@ export const Demo: React.FC<{ music: boolean }> = ({ music }) => {
   const t = layout();
   return (
     <AbsoluteFill style={{ background: '#121317' }}>
-      {[Cold1, Cold2, Cold3].map((Card, i) => (
-        <Sequence key={i} from={i * COLD_CARD} durationInFrames={COLD_CARD}><Card /></Sequence>
-      ))}
+      <Sequence from={0} durationInFrames={REVEAL}><Reveal /></Sequence>
+      <Sequence from={REVEAL} durationInFrames={COLD_CARD}><Cold3 /></Sequence>
       <Sequence from={t.title} durationInFrames={TITLE2}><TitleCard /></Sequence>
       <Sequence from={t.main} durationInFrames={t.proof - t.main}><Main /></Sequence>
       <Sequence from={t.proof} durationInFrames={AGENT}><Agent /></Sequence>

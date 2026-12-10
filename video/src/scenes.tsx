@@ -102,28 +102,66 @@ const Field: React.FC<{ bg: string; children: React.ReactNode }> = ({ bg, childr
 };
 
 export const COLD_CARD = 84;
-export const Cold1: React.FC = () => (
-  <Field bg={C.risk}>
-    <Stagger text="One person ran both sides of a city's money." accent="both sides" color={C.white} accentColor={C.ink} size={96} start={4} />
-  </Field>
-);
-export const Cold2: React.FC = () => {
-  const f = useCurrentFrame();
-  const n = Math.round(53_700_000 * ramp(f, 4, 46, EASE.out));
-  return (
-    <Field bg={C.ink}>
-      <div style={{ fontFamily: FONTS.mono, fontSize: 190, color: C.riskOnInk, letterSpacing: '-0.04em' }}>${n.toLocaleString('en-US')}</div>
-      <div style={{ marginTop: 18 }}><Stagger text="taken over 20 years before anyone noticed." accent="20 years" color={C.white} accentColor={C.riskOnInk} size={60} start={24} weight={400} /></div>
-      <Source text="Rita Crundwell, Dixon, Illinois · US Department of Justice, 2013" color="rgba(255,255,255,0.55)" at={30} />
-    </Field>
-  );
-};
 export const Cold3: React.FC = () => (
   <Field bg={C.paper}>
     <Stagger text="A typical fraud costs $104,000 and runs 12 months before it is found." accent="$104,000 12 months" color={C.ink} accentColor={C.risk} size={84} start={4} />
     <Source text="Median case, ACFE Report to the Nations, 2026" color={C.grey} at={26} />
   </Field>
 );
+
+// ---- the reveal: three records that each look fine join into one path that ends at the money --------------------
+// Facts from the sample data: DEC-0001 (history.csv), V-025 (vendors.csv), Lena's six payments (python -m eidetic scan).
+export const REVEAL = 330;
+const RECORDS = [
+  { sys: 'ACCESS TICKET', when: 'DEC-0001 · 10 Mar 2026', what: 'Lena Fischer gets Payment Approver', note: '"Cover while the AP lead was on leave"' },
+  { sys: 'SUPPLIER MASTER', when: '12 Mar 2026', what: 'Brightwater Freight Services added', note: 'Created by Lena Fischer' },
+  { sys: 'PAYMENT RUNS', when: '17 Mar to 7 Apr 2026', what: '6 payments to Brightwater', note: 'Each under the $5,000 check · released by Lena Fischer' },
+];
+export const Reveal: React.FC = () => {
+  const f = useCurrentFrame();
+  const join = ramp(f, 112, 40, EASE.smooth), dim = ramp(f, 178, 16, EASE.out);
+  const money = Math.round(29_375 * ramp(f, 186, 40, EASE.out));
+  const X = [180, 710, 1240], W = 500, TOP = 210, H = 290, NODE = { x: 960, y: 610 };
+  const name = (s: string) => s.split('Lena Fischer').flatMap((part, i) => i ? [<span key={i} style={{ color: join > 0.05 ? C.riskOnInk : undefined, fontWeight: join > 0.05 ? 600 : undefined }}>Lena Fischer</span>, part] : [part]);
+  return (
+    <AbsoluteFill>
+      <Backdrop />
+      <div style={{ position: 'absolute', top: 110, width: '100%', textAlign: 'center', fontFamily: FONTS.mono, fontSize: 26, letterSpacing: '0.18em', color: 'rgba(255,255,255,0.62)', opacity: ramp(f, 0, 12, EASE.out) }}>
+        THREE RECORDS · THREE SYSTEMS · <span style={{ color: C.riskOnInk }}>EACH ONE LOOKS FINE</span>
+      </div>
+      <svg width={1920} height={1080} style={{ position: 'absolute', inset: 0 }}>
+        {X.map((x, i) => {
+          const sx = x + W / 2, sy = TOP + H;
+          const d = `M ${sx} ${sy} C ${sx} ${sy + 80}, ${NODE.x} ${NODE.y - 90}, ${NODE.x} ${NODE.y - 22}`;
+          return <path key={i} d={d} fill="none" stroke={C.risk} strokeWidth={4} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - join} opacity={1 - dim} />;
+        })}
+        <circle cx={NODE.x} cy={NODE.y} r={22 * ramp(f, 140, 14, EASE.snappy)} fill={C.risk} opacity={1 - dim} />
+      </svg>
+      <div style={{ position: 'absolute', left: 0, top: NODE.y + 34, width: '100%', textAlign: 'center', fontFamily: FONTS.body, fontSize: 34, fontWeight: 600, color: C.white, opacity: ramp(f, 146, 12, EASE.out) * (1 - dim) }}>
+        One person
+      </div>
+      {RECORDS.map((r, i) => {
+        const k = ramp(f, 10 + i * 30, 16, EASE.snappy);
+        return (
+          <div key={i} style={{ position: 'absolute', left: X[i], top: TOP, width: W, height: H, boxSizing: 'border-box', background: C.paper, borderRadius: 10, padding: '26px 30px',
+            boxShadow: '0 30px 80px rgba(0,0,0,0.5)', opacity: k * (1 - 0.6 * dim), transform: `translateY(${((1 - k) * 40).toFixed(1)}px)` }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: FONTS.mono, fontSize: 20, letterSpacing: '0.12em', color: C.grey }}>
+              <span>{r.sys}</span>
+              <span style={{ color: join > 0.5 ? C.risk : '#3f7d4f' }}>{join > 0.5 ? '● SAME PERSON' : '✓ OK'}</span>
+            </div>
+            <div style={{ fontFamily: FONTS.mono, fontSize: 22, color: C.grey, marginTop: 22 }}>{r.when}</div>
+            <div style={{ fontFamily: FONTS.body, fontSize: 36, fontWeight: 600, color: C.ink, lineHeight: 1.15, marginTop: 10 }}>{name(r.what)}</div>
+            <div style={{ fontFamily: FONTS.body, fontSize: 24, color: C.grey, lineHeight: 1.3, marginTop: 14 }}>{name(r.note)}</div>
+          </div>
+        );
+      })}
+      <div style={{ position: 'absolute', top: 560, width: '100%', textAlign: 'center', opacity: ramp(f, 182, 12, EASE.out) }}>
+        <div style={{ fontFamily: FONTS.mono, fontSize: 200, color: C.riskOnInk, letterSpacing: '-0.04em', lineHeight: 1 }}>${money.toLocaleString('en-US')}</div>
+        <div style={{ marginTop: 26 }}><Stagger text="paid to a supplier Lena created, by Lena." accent="Lena created by" color={C.white} accentColor={C.riskOnInk} size={54} start={214} weight={400} /></div>
+      </div>
+    </AbsoluteFill>
+  );
+};
 
 // ---- title: the word lands, a vermilion rule wipes under it --------------------------------------------------
 export const TITLE2 = 78;
