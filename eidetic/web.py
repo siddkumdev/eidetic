@@ -6,12 +6,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import db
-from .check import BadInput, check, payment, profile, scan
+from .check import BadInput, check, cover, payment, profile, rehearse, scan, search, taint, timeline
 from .generate import AS_OF, INBOX
 from .decide import decide
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
 
 STATIC = Path(__file__).with_name("static")
+ASSETS = {p.name: p for p in STATIC.glob("*.js")} | {p.name: p for p in STATIC.glob("*.css")}
 PAGE = STATIC / "index.html"
 FONTS = {p.name: p for p in (STATIC / "fonts").glob("*.woff2")}
 def with_query(found):
@@ -57,7 +58,7 @@ def inbox(conn, as_of):
     """The waiting requests, each with what a check finds and any decision already recorded for it."""
     out = []
     for ticket, person, role, requested, why in INBOX:
-        result = check(conn, person, f"ROLE-{role}", as_of)
+        result = check(conn, person, f"ROLE-{role}", as_of, fixes=False)
         done = db.rows(conn, DECIDED, {"ticket": ticket})
         out.append({"ticket": ticket, "requested": requested, "justification": why,
                     "person": result["person"], "role": result["role"],
@@ -71,10 +72,22 @@ def explain(conn, ask):
     """The profiled plan behind what the page shows: the request's check, or the company-wide scan."""
     if ask.get("what") == "scan":
         return profile(conn, SCAN, {"asOf": ask["as_of"]})
-    found = check(conn, ask["person"], ask["role"], ask["as_of"])
+    found = check(conn, ask["person"], ask["role"], ask["as_of"], fixes=False)
     query = with_query(found)["query"]
     params = {"role": found["role"]["id"]} if query == Q2_TOXIC_ROLE.strip() else         {"person": found["person"]["id"], "role": found["role"]["id"], "asOf": ask["as_of"]}
     return profile(conn, query, params)
+
+
+def console(conn, query, params, limit=200):
+    """Run one statement for the Cypher console, with Relate's own timings."""
+    cursor = conn.execute(query, params)
+    rows = [dict(r) for r in cursor.fetchmany(limit + 1)] if cursor.description else []
+    summary = cursor.consume()
+    out = {"columns": [d[0] for d in cursor.description or []], "rows": rows[:limit], "more": len(rows) > limit,
+           "ms": {k: getattr(summary, k, None) for k in ("parse_ms", "plan_ms", "execute_ms", "elapsed_ms")}}
+    if getattr(summary, "plan", None):
+        out["plan"] = summary.plan
+    return out
 
 
 def run(read_only, work):
@@ -112,6 +125,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if url.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif url.path[1:] in ASSETS:
+                kind = "text/javascript" if url.path.endswith(".js") else "text/css"
+                self.send(200, ASSETS[url.path[1:]].read_bytes(), kind + "; charset=utf-8")
             elif url.path.startswith("/fonts/") and url.path[7:] in FONTS:
                 self.send(200, FONTS[url.path[7:]].read_bytes(), "font/woff2")
             elif url.path == "/api/names":
@@ -127,6 +143,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, run(True, lambda c: explain(c, ask)))
             elif url.path == "/api/payment":
                 self.send(200, run(True, lambda c: payment(c, ask["id"])))
+            elif url.path == "/api/info":
+                from importlib.metadata import version
+                self.send(200, {"runtime": "python", "relate": f"relate-db {version('relate-db')}", "store": "data/work"})
+            elif url.path == "/api/cover":
+                self.send(200, run(True, lambda c: cover(c, ask["person"], ask["role"], ask["as_of"])))
+            elif url.path == "/api/taint":
+                self.send(200, run(True, lambda c: taint(c, ask.get("as_of") or AS_OF)))
+            elif url.path == "/api/search":
+                self.send(200, run(True, lambda c: search(c, ask["q"])))
+            elif url.path == "/api/timeline":
+                self.send(200, run(True, timeline))
             elif url.path == "/api/graph":
                 self.send(200, run(True, lambda c: {
                     "nodes": db.rows(c, GRAPH_NODES), "links": db.rows(c, GRAPH_LINKS, {"asOf": ask["as_of"]})}))
@@ -134,16 +161,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(404, {"error": "Not found"})
         except (BadInput, KeyError) as error:
             self.send(400, {"error": str(error) if isinstance(error, BadInput) else f"Missing {error}"})
+        except Exception as error:  # a Relate error (bad search text, say): report it rather than drop the connection
+            self.send(500, {"error": str(error)})
 
     def do_POST(self):
         if not self.trusted():
             return
-        if self.path != "/api/decide":
+        if self.path not in ("/api/decide", "/api/whatif", "/api/cypher"):
             return self.send(404, {"error": "Not found"})
         if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send(415, {"error": "Send JSON"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            if self.path == "/api/whatif":  # read-only: the changes are rolled back, and Relate refuses to commit them anyway
+                ask = {"person": body["person"], "role": body["role"], "asOf": body["as_of"]}
+                return self.send(200, run(True, lambda c: rehearse(c, ask, body.get("cuts") or [], body.get("grants") or [])))
+            if self.path == "/api/cypher":  # the console: a read-only connection, so any write is refused
+                return self.send(200, run(True, lambda c: console(c, body["query"], body.get("params") or {})))
             self.send(200, run(False, lambda c: decide(
                 c, body["person"], body["role"], outcome=body["outcome"], reason=body["reason"],
                 approver_text=body["approver"], as_of=body["as_of"], expires=body.get("expires") or None,
@@ -152,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400, {"error": str(error)})
         except (KeyError, TypeError) as error:
             self.send(400, {"error": f"Missing or wrong field: {error}"})
+        except Exception as error:  # the console's own Cypher errors, and a write the read-only store refuses
+            self.send(400 if self.path == "/api/cypher" else 500, {"error": str(error)})
 
     def log_message(self, *args):
         pass

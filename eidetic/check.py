@@ -1,5 +1,6 @@
 """What would this role combine with, and how was that decided before? Reads only."""
 import difflib
+import time
 
 from . import db, queries
 
@@ -21,7 +22,8 @@ def find(conn, kind, text):
     raise BadInput(f"No {kind} '{text}'.{hint}")
 
 
-def check(conn, person_text, role_text, as_of):
+def check(conn, person_text, role_text, as_of, fixes=True):
+    """fixes=True tries each fix in a transaction that is rolled back."""
     person, role = find(conn, "person", person_text), find(conn, "role", role_text)
     ask = {"person": person["id"], "role": role["id"], "asOf": as_of}
     risks = {}
@@ -52,8 +54,8 @@ def check(conn, person_text, role_text, as_of):
             past["cites"].sort()  # collect() has no fixed order
             past["cited_by"].sort()
 
-    if risks:
-        add_fixes(conn, list(risks.values()), role, as_of)
+    if risks and fixes:
+        add_fixes(conn, list(risks.values()), role, ask)
     holds = db.rows(conn, queries.Q3_HOLDS_ROLE, ask)
     owner = db.rows(conn, queries.Q5_OWNER, {"role": role["id"]})
     return {
@@ -66,81 +68,95 @@ def check(conn, person_text, role_text, as_of):
     }
 
 
-def add_fixes(conn, risks, role, as_of):
-    """For each risk, the single changes that would remove it, and who else each one takes access from."""
-    routes, names = {}, {}
-    for row in db.rows(conn, queries.ALL_ROUTES, {"asOf": as_of}):
-        routes.setdefault(row["person"], []).append(row["ids"])
-        names.update(zip(row["ids"], row["names"]))
-    gives = {}
-    for row in db.rows(conn, queries.ROLE_GRANTS):
-        gives.setdefault(row["role"], set()).add(row["perm"])
-    names.update({p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)})
-    roots = {r["id"] for r in db.rows(conn, queries.ROOT_TEAMS)}
+def holdings(conn, as_of):
+    """Who holds which roles and permissions on as_of, through any team."""
+    return {r["person"]: (set(r["roles"]), set(r["perms"])) for r in db.rows(conn, queries.HOLDS, {"asOf": as_of})}
 
-    def losers(cut):  # people for whom every route to what is cut runs through the cut
-        out = []
-        for person, held in routes.items():
-            reach = [ids for ids in held if cut["reaches"](ids)]
-            if reach and all(cut["through"](ids) for ids in reach):
-                out.append(person)
-        return out
 
-    def lose_text(lose, what, nobody):
-        if not lose:
-            return nobody
-        return f"{len(lose)} {'person loses' if len(lose) == 1 else 'people lose'} {what}: {people(lose)}"
+def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None):
+    """Make the changes inside a transaction, measure what they do, then roll back: nothing is ever saved.
+
+    cuts: (kind, a, b) with kind member (a leaves team b), grant (a loses role b) or perm (role a loses permission b).
+    grants: (holder, role) given for 30 days. Works on a read-only connection too: Relate lets a read-only
+    transaction see its own changes and refuses to commit them, so a what-if can never be saved."""
+    before = before or holdings(conn, as_of)
+    was = conn.autocommit
+    conn.autocommit = False
+    started = time.perf_counter()
+    try:
+        for kind, a, b in cuts:
+            if db.rows(conn, queries.CUT[kind], {"a": a, "b": b})[0]["n"] == 0:
+                raise BadInput(f"Nothing to change: {kind} {a} -> {b}")
+        for holder, role in grants:
+            if db.rows(conn, queries.ADD_GRANT, {"a": holder, "b": role, "asOf": as_of})[0]["n"] != 1:
+                raise BadInput(f"Cannot grant {role} to {holder}")
+        after = holdings(conn, as_of)
+        seen = probe(conn) if probe else None
+    finally:
+        conn.rollback()
+        conn.autocommit = was
+    ms = round((time.perf_counter() - started) * 1000, 2)
+    empty = (set(), set())
+    diff = lambda x, y: {p: (sorted(x[p][0] - y.get(p, empty)[0]), sorted(x[p][1] - y.get(p, empty)[1]))
+                         for p in x if x[p][0] - y.get(p, empty)[0] or x[p][1] - y.get(p, empty)[1]}
+    return {"lost": diff(before, after), "gained": diff(after, before), "probe": seen, "ms": ms, "rolled_back": True}
+
+
+def add_fixes(conn, risks, role, ask):
+    """For each risk, the single changes that would remove it, each tried in Relate and rolled back."""
+    as_of = ask["asOf"]
+    names = {p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)}
+    before = holdings(conn, as_of)
+    still = lambda c: set(db.rows(c, queries.RISK_IDS, ask)[0]["risks"])
 
     def people(ids):
         shown = [names[i] for i in sorted(ids, key=lambda i: names[i])[:3]]
         more = len(ids) - len(shown)
         return ", ".join(shown) + (f" and {more} more" if more else "")
 
+    def lose_text(lose, what, nobody):
+        if not lose:
+            return nobody
+        return f"{len(lose)} {'person loses' if len(lose) == 1 else 'people lose'} {what}: {people(lose)}"
+
+    tried = {}
     for risk in risks:
-        fixes = {}
+        keys = []
         if risk["toxic_role"]:
-            for perm in risk["would_gain"]:
-                lose = losers({"reaches": lambda ids, p=perm: p in gives.get(ids[-1], ()),
-                               "through": lambda ids: ids[-1] == role["id"]})
-                fixes[("perm", role["id"], perm)] = {"cut": [role["name"], perm],
-                    "change": f"Take {perm} out of the {role['name']} role", "count": len(lose),
-                    "effect": lose_text(lose, perm, f"Nobody holds {role['name']} today, so no one's access changes")}
+            keys += [("perm", role["id"], perm) for perm in risk["would_gain"]]
         for route in risk["routes"]:
             ids = route["ids"]  # person, teams..., role, permission
-            person, holder, via, perm = ids[0], ids[-3], ids[-2], ids[-1]
             if len(ids) > 3:
-                team = ids[1]
-                mine = routes.get(person, [])
-                # roles every one of whose routes runs through this team; company-wide roles come back with any team
-                lost = sorted({x[-1] for x in mine if all(len(y) > 2 and y[1] == team for y in mine if y[-1] == x[-1])
-                               and not any(y[-2] in roots for y in mine if y[-1] == x[-1])}, key=names.get)
-                fixes.setdefault(("member", person, team), {"cut": [names[person], names[team]],
-                    "change": f"Take {names[person]} out of {names[team]}", "count": 1,
-                    "effect": f"Only {names[person]}, who loses every role that comes through {names[team]}: "
-                              + ", ".join(names[r] for r in lost) if lost else
-                              f"Only {names[person]}, and nothing is lost: every role also comes through another team"})
-            lose = losers({"reaches": lambda ids, v=via: ids[-1] == v, "through": lambda ids, h=holder: ids[-2] == h})
-            granted = f" (granted by {route['decision']})" if route["decision"] else ""
-            fixes.setdefault(("grant", holder, via), {"cut": [names[holder], names[via]],
-                "change": f"Take {names[via]} away from {names[holder]}{granted}", "count": len(lose),
-                "effect": lose_text(lose, names[via], f"Nobody loses {names[via]}: everyone who has it this way also has it another way")})
-            lose = losers({"reaches": lambda ids, p=perm: p in gives.get(ids[-1], ()),
-                           "through": lambda ids, v=via: ids[-1] == v})
-            fixes.setdefault(("perm", via, perm), {"cut": [names[via], perm],
-                "change": f"Take {perm} out of the {names[via]} role", "count": len(lose),
-                "effect": lose_text(lose, perm, f"Nobody loses {perm}: everyone who has it this way also has it another way")})
-        for key, fix in fixes.items():  # a change removes the conflict only if every route runs through it
-            fix["removes"] = risk["toxic_role"] or all(_crosses(key, r["ids"]) for r in risk["routes"])
-        risk["fixes"] = sorted(fixes.values(), key=lambda f: (not f["removes"], f["count"]))
-
-
-def _crosses(key, ids):
-    kind, a, b = key
-    if kind == "member":
-        return ids[0] == a and len(ids) > 3 and ids[1] == b
-    if kind == "grant":
-        return ids[-3] == a and ids[-2] == b
-    return ids[-2] == a and ids[-1] == b
+                keys.append(("member", ids[0], ids[1]))
+            keys += [("grant", ids[-3], ids[-2]), ("perm", ids[-2], ids[-1])]
+        fixes = []
+        for key in dict.fromkeys(keys):
+            if key not in tried:
+                tried[key] = whatif(conn, as_of, cuts=[key], probe=still, before=before)
+            run = tried[key]
+            kind, a, b = key
+            label = role["name"] if a == role["id"] else names.get(a, a)
+            if kind == "member":
+                lost = sorted(run["lost"].get(a, ([], []))[0], key=names.get)
+                fix = {"cut": [names[a], names[b]], "change": f"Take {names[a]} out of {names[b]}", "count": 1,
+                       "effect": f"Only {names[a]}, who loses every role that comes through {names[b]}: "
+                                 + ", ".join(names[r] for r in lost) if lost else
+                                 f"Only {names[a]}, and nothing is lost: every role also comes through another team"}
+            elif kind == "grant":
+                lose = [p for p, (roles, _) in run["lost"].items() if b in roles]
+                decision = next((r["decision"] for r in risk["routes"] if r["ids"][-3] == a and r["ids"][-2] == b and r["decision"]), None)
+                fix = {"cut": [names[a], names[b]], "change": f"Take {names[b]} away from {names[a]}"
+                       + (f" (granted by {decision})" if decision else ""), "count": len(lose),
+                       "effect": lose_text(lose, names[b], f"Nobody loses {names[b]}: everyone who has it this way also has it another way")}
+            else:
+                lose = [p for p, (_, perms) in run["lost"].items() if b in perms]
+                nobody = (f"Nobody holds {role['name']} today, so no one's access changes" if a == role["id"]
+                          else f"Nobody loses {b}: everyone who has it this way also has it another way")
+                fix = {"cut": [label, b], "change": f"Take {b} out of the {label} role", "count": len(lose),
+                       "effect": lose_text(lose, b, nobody)}
+            fixes.append(dict(fix, key=list(key), removes=risk["risk"] not in run["probe"],
+                              proof={"ms": run["ms"], "rolled_back": True}))
+        risk["fixes"] = sorted(fixes, key=lambda f: (not f["removes"], f["count"]))
 
 
 # shortcut: only supplier and payment records are loaded, so "used both halves" covers RISK-01 alone;
@@ -274,3 +290,51 @@ def profile(conn, query, params, runs=5):
     return {"steps": steps, "rows": len(rows), "nodes_list": nodes,
             "parse_ms": summary.parse_ms, "plan_ms": summary.plan_ms, "execute_ms": summary.execute_ms,
             "median_ms": sorted(times)[len(times) // 2], "runs": runs, "query": query.strip(), **store}
+
+
+def cover(conn, person_text, role_text, as_of, prove=True):
+    """Who else in the requester's division could take the role today with no forbidden pair.
+
+    Found by one Cypher query, then each candidate is proved: grant the role inside a rolled-back transaction
+    and scan that person for forbidden pairs."""
+    person, role = find(conn, "person", person_text), find(conn, "role", role_text)
+    found = db.rows(conn, queries.COVER, {"person": person["id"], "role": role["id"], "asOf": as_of})
+    if prove:
+        for c in found:
+            run = whatif(conn, as_of, grants=[(c["id"], role["id"])],
+                         probe=lambda k, i=c["id"]: db.rows(k, queries.SCAN_ONE, {"person": i, "asOf": as_of}))
+            new = [r for r in run["probe"] if role["id"] in r["route_ids"]]
+            c["proof"] = {"conflicts": len(new), "existing": sorted({r["risk"] for r in run["probe"]} - {r["risk"] for r in new}),
+                          "ms": run["ms"], "rolled_back": True}
+        found.sort(key=lambda c: (c["proof"]["conflicts"], len(c["proof"]["existing"]), c["self_paid"], not c["same_team"], c["name"]))
+    return {"person": person, "role": role, "as_of": as_of, "candidates": found}
+
+
+def rehearse(conn, ask, cuts=(), grants=()):
+    """A what-if on the whole company: who loses or gains what, the request's risks, and the company's conflicts."""
+    names = {p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)}
+    for kind, a, b in cuts:
+        if kind not in queries.CUT:
+            raise BadInput(f"Unknown change '{kind}'")
+    measure = lambda c: {"risks": sorted(db.rows(c, queries.RISK_IDS, ask)[0]["risks"]),
+                         "conflicts": len({(r["person"], r["risk"]) for r in db.rows(c, queries.SCAN, {"asOf": ask["asOf"]})})}
+    now = measure(conn)
+    run = whatif(conn, ask["asOf"], cuts=[tuple(c) for c in cuts], grants=[tuple(g) for g in grants], probe=measure)
+    who = lambda d: [{"id": p, "name": names.get(p, p), "roles": [names.get(r, r) for r in roles], "perms": perms}
+                     for p, (roles, perms) in sorted(d.items(), key=lambda kv: names.get(kv[0], kv[0]))]
+    return {"before": now, "after": run["probe"], "lost": who(run["lost"]), "gained": who(run["gained"]),
+            "ms": run["ms"], "rolled_back": True}
+
+
+def taint(conn, as_of):
+    """Approvals whose grantee then paid a supplier they set up, and every later decision that relied on them."""
+    return db.rows(conn, queries.TAINT, {"asOf": as_of})
+
+
+def search(conn, text):
+    return db.rows(conn, queries.SEARCH, {"q": text})
+
+
+def timeline(conn):
+    return {k: db.rows(conn, q) for k, q in (("grants", queries.TIMELINE_GRANTS), ("payments", queries.TIMELINE_PAYMENTS),
+                                              ("decisions", queries.TIMELINE_DECISIONS), ("vendors", queries.TIMELINE_VENDORS))}

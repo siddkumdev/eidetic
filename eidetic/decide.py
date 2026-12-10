@@ -53,7 +53,7 @@ def decide(conn, person_text, role_text, *, outcome, reason, approver_text, as_o
 
     conn.autocommit = False
     try:
-        found = check(conn, person_text, role_text, as_of)  # never trust the caller about risks
+        found = check(conn, person_text, role_text, as_of, fixes=False)  # never trust the caller about risks
         person, role = found["person"], found["role"]
         approver = find(conn, "person", approver_text)
         risks = [r["risk"] for r in found["risks"]]

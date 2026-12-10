@@ -2,7 +2,7 @@
 import csv
 import shutil
 
-from . import db
+from . import db, queries
 
 LABELS = ("Person", "Team", "Role", "Permission", "Risk", "Request", "Decision", "Vendor", "Payment")
 
@@ -77,6 +77,7 @@ def build(target=db.SEED, csv_dir=db.CSV_DIR, force=False):
     try:
         for label in LABELS:
             conn.execute(f"CREATE CONSTRAINT FOR (n:{label}) REQUIRE n.id IS UNIQUE")
+        conn.execute(queries.SEARCH_INDEX)
         conn.autocommit = False
         load(conn, tables)
         conn.commit()
@@ -95,6 +96,7 @@ def reset(work=db.WORK, seed=db.SEED, csv_dir=db.CSV_DIR):
     tables = read(csv_dir)
     conn = db.connect(work)
     try:
+        conn.execute(queries.SEARCH_INDEX)  # a working copy made before the index existed gets it now
         conn.autocommit = False
         try:
             conn.execute("MATCH (n) DETACH DELETE n")

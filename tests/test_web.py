@@ -18,7 +18,9 @@ def hashes(folder):
             for p in folder.rglob("*") if p.is_file()}
 
 
-class BrowserView(unittest.TestCase):
+class Served(unittest.TestCase):
+    """A real server on a temp copy of the store; no tests of its own."""
+
     @classmethod
     def setUpClass(cls):
         cls.seed_before = hashes(db.SEED)
@@ -49,6 +51,8 @@ class BrowserView(unittest.TestCase):
         conn.close()
         return res.status, data
 
+
+class BrowserView(Served):
     def test_page_check_and_graph(self):
         status, page = self.call("GET", "/")
         self.assertEqual(status, 200)
@@ -85,6 +89,31 @@ class BrowserView(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn(b"own request", data)
 
+    def test_engine_endpoints(self):
+        get = lambda path: (lambda s, d: (s, json.loads(d)))(*self.call("GET", path))
+        s, cover = get("/api/cover?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10")
+        self.assertEqual(s, 200)
+        self.assertTrue(cover["candidates"] and cover["candidates"][0]["proof"]["conflicts"] == 0)
+        self.assertEqual(get("/api/taint?as_of=2026-12-10")[1][0]["total"], 29375)
+        self.assertEqual(get("/api/search?q=leave")[1][0]["decision"], "DEC-0002")
+        self.assertEqual(len(get("/api/timeline")[1]["payments"]), 214)
+        self.assertEqual(get("/api/info")[1]["relate"], "relate-db 1.5.0")
+        before = self.call("GET", "/api/check?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10")[1]
+        s, data = self.call("POST", "/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10",
+                                                    "cuts": [["member", "P-0219", "T-004"]]})
+        self.assertEqual(s, 200, data)
+        run = json.loads(data)
+        self.assertEqual((run["before"]["risks"], run["after"]["risks"], run["rolled_back"]), (["RISK-01"], [], True))
+        after = self.call("GET", "/api/check?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10")[1]
+        same = lambda raw: [(r["routes"], [(f["change"], f["effect"]) for f in r["fixes"]]) for r in json.loads(raw)["risks"]]
+        self.assertEqual(same(after), same(before))  # the what-if left nothing behind
+        s, data = self.call("POST", "/api/cypher", {"query": "MATCH (p:Person) RETURN count(p) AS n"})
+        self.assertEqual((s, json.loads(data)["rows"]), (200, [{"n": 300}]))
+        s, data = self.call("POST", "/api/cypher", {"query": "MATCH (p:Person) DETACH DELETE p"})
+        self.assertEqual(s, 400, data)
+        self.assertEqual(json.loads(self.call("POST", "/api/cypher", {"query": "MATCH (p:Person) RETURN count(p) AS n"})[1])["rows"], [{"n": 300}])
+        self.assertEqual(self.call("GET", "/api.js")[0], 200)
+
     def test_other_sites_are_refused(self):
         self.assertEqual(self.call("GET", "/api/names", host="evil.example:80")[0], 403)
         self.assertEqual(self.call("POST", "/api/decide", {"x": 1}, kind="text/plain")[0], 415)
@@ -110,3 +139,61 @@ class Site(unittest.TestCase):
             self.assertIn("EIDETIC_API", (out / "index.html").read_text(encoding="utf-8"))
             for name in ("index.html", "api.js", "data.json"):
                 self.assertEqual((OUT / name).read_bytes(), (out / name).read_bytes(), f"run: python -m eidetic site ({name} is stale)")
+
+
+def canon(value):
+    """Answers as comparable text: timings dropped, and lists sorted, since row order may differ where a query sets none."""
+    if isinstance(value, dict):
+        return {k: canon(v) for k, v in sorted(value.items())
+                if not (k == "ms" or k.endswith("_ms") or k in ("plan", "steps", "query"))}
+    if isinstance(value, list):
+        return sorted((canon(v) for v in value), key=lambda v: json.dumps(v, sort_keys=True))
+    if isinstance(value, float):
+        return round(value, 6)
+    return value
+
+
+@unittest.skipUnless(shutil.which("node") and Path(db.ROOT, "node_modules", "@relate", "relate-wasm").exists(),
+                     "needs Node and `npm install` (relate-wasm 1.6.0)")
+class Parity(Served):
+    """The browser build (api.js on relate-wasm) gives the same answers as the Python server, endpoint by endpoint."""
+
+    def test_same_answers(self):
+        import subprocess
+        from eidetic.generate import INBOX
+        from eidetic.site import build_site
+        cases = json.loads(db.EVAL_FILE.read_text(encoding="utf-8"))
+        q = lambda **kw: "&".join(f"{k}={v.replace(' ', '+')}" for k, v in kw.items())
+        calls = [("/api/names", None), ("/api/inbox?as_of=2026-12-10", None), ("/api/timeline", None),
+                 ("/api/graph?as_of=2026-12-10", None), ("/api/graph?as_of=2026-03-20", None),
+                 ("/api/scan?as_of=2026-12-10", None), ("/api/scan?as_of=2026-03-24", None),
+                 ("/api/payment?id=PAY-0043", None), ("/api/payment?id=PAY-0001", None),
+                 ("/api/taint?as_of=2026-12-10", None), ("/api/taint?as_of=2026-04-01", None),
+                 ("/api/search?q=leave", None), ("/api/search?q=second+approver", None), ("/api/search?q=cove~1", None)]
+        calls += [("/api/check?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX]
+        calls += [("/api/check?" + q(person=c["person_id"], role=c["role_id"], as_of=c["as_of"]), None) for c in cases]
+        calls += [("/api/cover?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX[:4]]
+        calls += [("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "cuts": cut})
+                  for cut in ([["member", "P-0219", "T-004"]], [["perm", "ROLE-VENDOR-ADMIN", "FK01"]], [["grant", "T-003", "ROLE-VENDOR-ADMIN"]])]
+        calls += [("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "grants": [["P-0219", "ROLE-PAY-APPROVER"]]}),
+                  ("/api/check?person=Nobody&role=Payment+Approver&as_of=2026-12-10", None),
+                  ("/api/decide", {"person": "Priya Nair", "role": "Payment Approver", "outcome": "denied", "reason": "No second approver this week",
+                                   "approver": "Dana Whitfield", "as_of": "2026-12-10", "cites": ["DEC-0002"], "note": "AR-2051"}),
+                  ("/api/check?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10", None),
+                  ("/api/inbox?as_of=2026-12-10", None)]
+        with tempfile.TemporaryDirectory() as tmp:
+            site = build_site(Path(tmp, "demo"))
+            Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "parity.mjs")), str(site / "data.json"), str(Path(tmp, "calls.json"))],
+                                 capture_output=True, text=True, encoding="utf-8", timeout=600)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        browser = [json.loads(line) for line in run.stdout.splitlines()]
+        self.assertEqual(len(browser), len(calls))
+        for (path, body), got in zip(calls, browser):
+            status, data = self.call("POST" if body else "GET", path, body)
+            want = json.loads(data)
+            if status != 200:
+                self.assertIn("error", got, path)
+                continue
+            self.assertIn("ok", got, f"{path}: {got.get('error')}")
+            self.assertEqual(canon(got["ok"]), canon(want), path)

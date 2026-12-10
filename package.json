@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Only for the tests: tests/parity.mjs runs eidetic/static/api.js on this exact relate-wasm, as the live demo does from its CDN.",
+  "devDependencies": {
+    "@relate/relate-wasm": "1.6.0"
+  }
+}

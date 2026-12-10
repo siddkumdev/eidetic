@@ -117,3 +117,118 @@ MATCH (pay:Payment {id: $payment})-[:TO]->(v:Vendor)-[:CREATED_BY]->(maker:Perso
 RETURN pay.id AS id, pay.amount AS amount, toString(pay.paid_at) AS paid_at, v.name AS vendor,
   toString(v.created_at) AS vendor_created, maker.name AS created_by, payer.name AS run_by
 """
+
+# --- What-if: changes made inside a transaction that is always rolled back (check.whatif) ---
+
+# Every role and permission each person holds on $asOf, through any team: compared before and after a change.
+HOLDS = f"""
+MATCH (p:Person)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(r:Role)
+WHERE {active('h')}
+OPTIONAL MATCH (r)-[:GRANTS]->(perm:Permission)
+RETURN p.id AS person, collect(DISTINCT r.id) AS roles, collect(DISTINCT perm.id) AS perms
+"""
+CUT = {
+    # someone taken out of their only team stays in the company: they join its root and keep company-wide roles
+    "member": """
+MATCH (x:Person|Team {id: $a})-[m:MEMBER_OF]->(:Team {id: $b}) DELETE m
+WITH DISTINCT x
+OPTIONAL MATCH (root:Team) WHERE NOT EXISTS { (root)-[:MEMBER_OF]->() } AND NOT EXISTS { (x)-[:MEMBER_OF]->() }
+FOREACH (r IN CASE WHEN root IS NULL THEN [] ELSE [root] END | CREATE (x)-[:MEMBER_OF]->(r))
+RETURN count(*) AS n
+""",
+    "grant": "MATCH (:Person|Team {id: $a})-[h:HAS_ROLE]->(:Role {id: $b}) DELETE h RETURN count(*) AS n",
+    "perm": "MATCH (:Role {id: $a})-[g:GRANTS]->(:Permission {id: $b}) DELETE g RETURN count(*) AS n",
+}
+ADD_GRANT = ("MATCH (x:Person|Team {id: $a}), (r:Role {id: $b}) "
+             "CREATE (x)-[:HAS_ROLE {since: date($asOf), expires: date($asOf) + duration('P30D')}]->(r) RETURN count(*) AS n")
+# The risks one request would create: Q1 and Q2 together, as ids only.
+RISK_IDS = f"""
+CALL () {{
+  MATCH (p:Person {{id: $person}}), (asked:Role {{id: $role}})
+  MATCH (asked)-[:GRANTS]->(gain:Permission)-[:PART_OF]->(risk:Risk)<-[:PART_OF]-(held:Permission)
+  WHERE held <> gain
+  MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(via:Role)-[:GRANTS]->(held)
+  WHERE via <> asked AND {active('h')}
+  RETURN risk.id AS risk
+  UNION
+  MATCH (asked:Role {{id: $role}})-[:GRANTS]->(a:Permission)-[:PART_OF]->(risk:Risk)<-[:PART_OF]-(b:Permission)<-[:GRANTS]-(asked)
+  WHERE a <> b
+  RETURN risk.id AS risk
+}}
+RETURN collect(DISTINCT risk) AS risks
+"""
+
+# --- Safe cover: who else in the same division could take this role today and hold no forbidden pair.
+# The role's owner is left out: they decide these requests. ---
+COVER = f"""
+MATCH (asked:Role {{id: $role}}), (me:Person {{id: $person}})
+MATCH (me)-[:MEMBER_OF]->{{1,5}}(division:Team {{level: 1}})
+MATCH (p:Person)-[:MEMBER_OF]->{{1,5}}(division)
+WHERE p <> me AND NOT EXISTS {{ (asked)-[:OWNED_BY]->(p) }}
+  AND NOT EXISTS {{ MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(asked) WHERE {active('h')} }}
+  AND NOT EXISTS {{ MATCH (asked)-[:GRANTS]->(a:Permission)-[:PART_OF]->(:Risk)<-[:PART_OF]-(b:Permission)<-[:GRANTS]-(asked) WHERE a <> b }}
+  AND NOT EXISTS {{ MATCH (asked)-[:GRANTS]->(gain:Permission)-[:PART_OF]->(:Risk)<-[:PART_OF]-(held:Permission)
+                   WHERE held <> gain
+                   MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(via:Role)-[:GRANTS]->(held)
+                   WHERE via <> asked AND {active('h')} }}
+OPTIONAL MATCH (p)-[:MEMBER_OF]->(t:Team)
+WITH DISTINCT p, me, division, collect(DISTINCT t.name) AS teams
+RETURN p.id AS id, p.name AS name, p.title AS title, p.dept AS dept, teams, division.name AS division,
+  EXISTS {{ (me)-[:MEMBER_OF]->(:Team)<-[:MEMBER_OF]-(p) }} AS same_team,
+  COUNT {{ (p)<-[:RUN_BY]-(:Payment)-[:TO]->(:Vendor)-[:CREATED_BY]->(p) }} AS self_paid,
+  [(d:Decision)-[:ON]->(:Request)-[:BY]->(p) | d.id] AS decisions
+ORDER BY self_paid, same_team DESC, name
+"""
+# One person's forbidden pairs on $asOf: SCAN for a single person, used to prove a cover inside a what-if.
+SCAN_ONE = SCAN.replace("MATCH path = (p:Person)", "MATCH path = (p:Person {id: $person})", 1)
+
+# --- Tainted precedent: an approval whose grantee later paid a supplier they set up, and every decision citing it ---
+TAINT = f"""
+MATCH (d:Decision {{outcome: 'approved'}})-[:ON]->(:Request)-[:BY]->(p:Person)
+MATCH (p)<-[:RUN_BY]-(pay:Payment)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)
+WHERE d.decided_at <= pay.paid_at <= d.expires AND pay.paid_at <= date($asOf)
+WITH d, p, v, count(pay) AS payments, sum(pay.amount) AS total, max(pay.amount) AS largest
+OPTIONAL MATCH chain = (later:Decision)-[:CITES]->{{1,6}}(d)
+WHERE later.decided_at <= date($asOf)
+WITH d, p, v, payments, total, largest, chain ORDER BY length(chain)
+RETURN d.id AS source, p.id AS person, p.name AS name, v.name AS vendor, payments, total, largest,
+  [c IN collect(chain) | [n IN nodes(c) | n.id]] AS chains
+ORDER BY source
+"""
+
+# --- Memory search: Relate's full-text index over decision reasons and conditions ---
+SEARCH_INDEX = "CREATE FULLTEXT INDEX decision_text IF NOT EXISTS FOR (d:Decision) ON EACH [d.reason, d.conditions]"
+SEARCH = """
+MATCH (d:Decision) SEARCH d IN (FULLTEXT INDEX decision_text FOR $q LIMIT 8) SCORE AS score
+MATCH (d)-[:ON]->(q:Request)-[:BY]->(p:Person), (q)-[:FOR]->(r:Role)
+OPTIONAL MATCH (d)-[:CITES]->{1,6}(root:Decision)
+RETURN d.id AS decision, score, d.outcome AS outcome, d.reason AS reason, d.conditions AS conditions,
+  toString(d.decided_at) AS decided_at, p.name AS person, r.name AS role, collect(DISTINCT root.id) AS relies_on
+ORDER BY score DESC, decision
+"""
+
+# --- Timeline: everything dated, for the scrubber and the train graph ---
+TIMELINE_GRANTS = """
+MATCH (x:Person|Team)-[h:HAS_ROLE]->(r:Role) WHERE h.since IS NOT NULL OR h.expires IS NOT NULL
+RETURN x.id AS holder, coalesce(x.name, x.id) AS holder_name, r.id AS role, r.name AS role_name,
+  toString(h.since) AS since, toString(h.expires) AS expires, h.decision_id AS decision
+ORDER BY since, holder
+"""
+TIMELINE_PAYMENTS = """
+MATCH (pay:Payment)-[:TO]->(v:Vendor)-[:CREATED_BY]->(maker:Person), (pay)-[:RUN_BY]->(payer:Person)
+RETURN pay.id AS id, pay.amount AS amount, toString(pay.paid_at) AS paid_at, payer.id AS payer, payer.name AS payer_name,
+  v.id AS vendor, v.name AS vendor_name, maker = payer AS self_paid
+ORDER BY paid_at, id
+"""
+TIMELINE_DECISIONS = """
+MATCH (d:Decision)-[:ON]->(q:Request)-[:BY]->(p:Person), (q)-[:FOR]->(r:Role)
+OPTIONAL MATCH (d)-[:CITES]->(c:Decision)
+RETURN d.id AS id, d.outcome AS outcome, toString(d.decided_at) AS decided_at, toString(d.expires) AS expires,
+  p.name AS person, r.name AS role, collect(c.id) AS cites
+ORDER BY decided_at, id
+"""
+TIMELINE_VENDORS = """
+MATCH (v:Vendor)-[:CREATED_BY]->(p:Person)
+RETURN v.id AS id, v.name AS name, toString(v.created_at) AS created_at, p.name AS created_by
+ORDER BY created_at, id
+"""

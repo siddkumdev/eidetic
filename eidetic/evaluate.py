@@ -92,7 +92,7 @@ def graph_answers():
         try:
             for case in cases():
                 started = time.perf_counter()
-                found = check(conn, case["person_id"], case["role_id"], case["as_of"])
+                found = check(conn, case["person_id"], case["role_id"], case["as_of"], fixes=False)
                 seconds = time.perf_counter() - started
                 answers[case["case"]] = {"seconds": round(seconds, 4), "answer": {"risks": [
                     {"risk": r["risk"], "routes": [] if r["toxic_role"] else [x["route"] for x in r["routes"]],

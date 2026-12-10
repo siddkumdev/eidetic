@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import db
 from .build import build, reset
-from .check import BadInput, check, payment, render, scan
+from .check import BadInput, check, cover, find, payment, rehearse, render, scan, search, taint
 from .decide import decide
 from .evaluate import report, run_claude
 from .generate import AS_OF, generate
@@ -47,6 +47,25 @@ def main(argv=None):
     save.add_argument("--note")
     save.add_argument("--as-of", type=iso_date, default=AS_OF, help=f"YYYY-MM-DD (default {AS_OF}, the sample company's today)")
     save.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    safe = commands.add_parser("cover", help="who else in the division could take this role with no forbidden pair?")
+    safe.add_argument("person", help="the person asking, name or id")
+    safe.add_argument("role", help="name or id")
+    safe.add_argument("--as-of", type=iso_date, default=AS_OF)
+    safe.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    rehearse_ = commands.add_parser("whatif", help="try a change in a rolled-back transaction: who loses what, what risks remain")
+    rehearse_.add_argument("person", help="the request's person, name or id")
+    rehearse_.add_argument("role", help="the requested role, name or id")
+    rehearse_.add_argument("--cut", action="append", default=[], metavar="KIND:A:B",
+                           help="member:PERSON-OR-TEAM:TEAM, grant:HOLDER:ROLE or perm:ROLE:PERMISSION (ids); repeatable")
+    rehearse_.add_argument("--grant", action="append", default=[], metavar="HOLDER:ROLE", help="give a role for 30 days; repeatable")
+    rehearse_.add_argument("--as-of", type=iso_date, default=AS_OF)
+    rehearse_.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    tainted = commands.add_parser("taint", help="approvals that ended in self-paid suppliers, and every decision citing them")
+    tainted.add_argument("--as-of", type=iso_date, default=AS_OF)
+    tainted.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    find_ = commands.add_parser("search", help="search past decisions' reasons and conditions (Relate full-text index)")
+    find_.add_argument("text")
+    find_.add_argument("--store", type=Path, help="graph folder (default data/work)")
     commands.add_parser("ui", help="open the one-screen view in your browser").add_argument(
         "--port", type=int, default=8457)
     commands.add_parser("site", help="write docs/demo: the browser view with Relate running in the tab")
@@ -115,6 +134,42 @@ def main(argv=None):
                         by = f"  (granted by {route['decision']})" if route["decision"] else ""
                         print("         " + " -> ".join(route["route"]) + by)
                 print(f"{len(found)} people hold both halves of a forbidden pair on {args.as_of}.")
+                return 0
+            if args.command == "cover":
+                found = cover(conn, args.person, args.role, args.as_of)
+                print(f"Who could take {found['role']['name']} instead of {found['person']['name']} on {args.as_of}, "
+                      f"with no forbidden pair (each proved by granting it in a rolled-back transaction):")
+                for c in found["candidates"][:15]:
+                    flag = f"  already holds {', '.join(c['proof']['existing'])}" if c["proof"]["existing"] else ""
+                    print(f"  {c['name']:<20} {c['title']}, {', '.join(c['teams'])}{'  (same team)' if c['same_team'] else ''}{flag}")
+                print(f"{len(found['candidates'])} in all.")
+                return 0
+            if args.command == "whatif":
+                person, role = find(conn, "person", args.person), find(conn, "role", args.role)
+                cuts = [tuple(c.split(":", 2)) for c in args.cut]
+                grants = [tuple(g.split(":", 1)) for g in args.grant]
+                if not cuts and not grants or any(len(c) != 3 for c in cuts) or any(len(g) != 2 for g in grants):
+                    raise BadInput("Give at least one --cut KIND:A:B or --grant HOLDER:ROLE")
+                run = rehearse(conn, {"person": person["id"], "role": role["id"], "asOf": args.as_of}, cuts, grants)
+                print(f"Rolled back after {run['ms']} ms. Nothing was saved.")
+                print(f"{person['name']} asking for {role['name']}: risks {', '.join(run['before']['risks']) or 'none'} "
+                      f"-> {', '.join(run['after']['risks']) or 'none'}")
+                print(f"People holding a forbidden pair: {run['before']['conflicts']} -> {run['after']['conflicts']}")
+                for label, rows in (("loses", run["lost"]), ("gains", run["gained"])):
+                    for r in rows:
+                        print(f"  {r['name']} {label} {', '.join(r['roles'] + r['perms'])}")
+                return 0
+            if args.command == "taint":
+                for t in taint(conn, args.as_of):
+                    print(f"{t['source']}: {t['name']} then paid {t['vendor']}, a supplier {t['name']} created, "
+                          f"{t['payments']} times, {t['total']:,} in all (largest {t['largest']:,})")
+                    for chain in t["chains"]:
+                        print("  relied on it: " + " -> ".join(chain))
+                return 0
+            if args.command == "search":
+                for r in search(conn, args.text):
+                    print(f"{r['decision']} {r['outcome']:<8} {r['decided_at']}  {r['person']}, {r['role']}: \"{r['reason']}\""
+                          + (f"  (relies on {', '.join(r['relies_on'])})" if r["relies_on"] else ""))
                 return 0
             if args.command == "check":
                 result = check(conn, args.person, args.role, args.as_of)

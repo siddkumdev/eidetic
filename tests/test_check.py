@@ -179,3 +179,65 @@ class Profile(unittest.TestCase):
         self.assertEqual((found["nodes"], found["rels"], len(found["nodes_list"])), (645, 987, 645))
         self.assertEqual(company["rows"], 4)
         self.assertGreater(company["median_ms"], 0)
+
+
+class WhatIf(unittest.TestCase):
+    """The Relate what-if engine against the plain-Python answer key, on every request in the inbox and the eval."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.conn = db.connect(db.SEED, read_only=True)  # what-ifs roll back; a read-only store refuses any commit
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def cases(self):
+        from eidetic.generate import INBOX
+        out = [(person, f"ROLE-{role}", AS_OF) for _, person, role, *_ in INBOX]
+        out += [(c["person_id"], c["role_id"], c["as_of"]) for c in json.loads(db.EVAL_FILE.read_text(encoding="utf-8"))]
+        return out
+
+    def test_fixes_match_reference(self):
+        from eidetic.check import check
+        from tests.reference import reference_fixes
+        seen = 0
+        for person, role, day in self.cases():
+            found = check(self.conn, person, role, day)
+            plain = check(self.conn, person, role, day, fixes=False)
+            if not plain["risks"]:
+                continue
+            reference_fixes(self.conn, plain["risks"], plain["role"], day)
+            for got, want in zip(found["risks"], plain["risks"]):
+                strip = lambda fs: sorted((f["change"], f["effect"], f["count"], f["removes"]) for f in fs)
+                self.assertEqual(strip(got["fixes"]), strip(want["fixes"]), f"{person} {role} {day} {got['risk']}")
+                self.assertTrue(all(f["proof"]["rolled_back"] for f in got["fixes"]))
+                seen += 1
+        self.assertGreater(seen, 10)
+
+    def test_nothing_is_saved(self):
+        from eidetic.check import holdings, whatif
+        before = holdings(self.conn, AS_OF)
+        run = whatif(self.conn, AS_OF, cuts=[("member", "T-020", "T-002")] if False else [("grant", "T-011", "ROLE-TREASURY")])
+        self.assertTrue(run["lost"])
+        self.assertEqual(holdings(self.conn, AS_OF), before)
+
+    def test_cover_is_proved(self):
+        from eidetic.check import cover
+        found = cover(self.conn, "Priya Nair", "Payment Approver", AS_OF)
+        self.assertGreater(len(found["candidates"]), 10)
+        self.assertTrue(all(c["proof"]["conflicts"] == 0 for c in found["candidates"]))
+        names = {c["name"] for c in found["candidates"]}
+        self.assertNotIn("Dana Whitfield", names)  # owns the role, so decides these requests
+
+    def test_taint_chain(self):
+        from eidetic.check import taint
+        (row,) = taint(self.conn, AS_OF)
+        self.assertEqual((row["source"], row["total"], row["payments"], row["largest"]), ("DEC-0001", 29375, 6, 4990))
+        self.assertEqual(sorted(row["chains"]), [["DEC-0002", "DEC-0001"], ["DEC-0003", "DEC-0002", "DEC-0001"]])
+        self.assertEqual(taint(self.conn, "2026-03-16"), [])  # the first payment went out on 17 March
+
+    def test_search(self):
+        from eidetic.check import search
+        top = search(self.conn, "cover during leave")[0]
+        self.assertEqual((top["decision"], top["relies_on"]), ("DEC-0002", ["DEC-0001"]))
