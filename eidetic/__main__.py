@@ -49,6 +49,7 @@ def main(argv=None):
     save.add_argument("--store", type=Path, help="graph folder (default data/work)")
     commands.add_parser("ui", help="open the one-screen view in your browser").add_argument(
         "--port", type=int, default=8457)
+    commands.add_parser("site", help="write docs/demo: the browser view with Relate running in the tab")
     measure = commands.add_parser("eval", help="score the 24 test requests and write eval/RESULTS.md")
     measure.add_argument("--claude", choices=["files", "code"],
                          help="first ask Claude the requests not yet saved (needs Claude Code; uses your allowance)")
@@ -68,6 +69,9 @@ def main(argv=None):
     elif args.command == "ui":
         from .web import serve
         serve(args.port)
+    elif args.command == "site":
+        from .site import build_site
+        print(f"Wrote {build_site()}")
     elif args.command == "eval":
         if args.claude:
             run_claude(args.claude, args.only and args.only.split(","))

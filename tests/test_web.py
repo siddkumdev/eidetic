@@ -93,3 +93,20 @@ class BrowserView(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Site(unittest.TestCase):
+    """The GitHub Pages build: every query api.js asks for is shipped, and docs/demo is current."""
+
+    def test_site(self):
+        import re
+        from eidetic.site import OUT, build_site
+        with tempfile.TemporaryDirectory() as tmp:
+            out = build_site(Path(tmp) / "demo")
+            data = json.loads((out / "data.json").read_text(encoding="utf-8"))
+            used = set(re.findall(r"\bQ\.([A-Z0-9_]+)", (out / "api.js").read_text(encoding="utf-8")))
+            self.assertEqual(used - set(data["queries"]), set())
+            self.assertEqual((len(data["graph"]["nodes"]), len(data["graph"]["rels"])), (645, 987))
+            self.assertIn("EIDETIC_API", (out / "index.html").read_text(encoding="utf-8"))
+            for name in ("index.html", "api.js", "data.json"):
+                self.assertEqual((OUT / name).read_bytes(), (out / name).read_bytes(), f"run: python -m eidetic site ({name} is stale)")

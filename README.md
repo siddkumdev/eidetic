@@ -3,6 +3,9 @@
 Before you grant access, see what it combines with and what you decided last time. After you grant
 it, see whether anyone used both halves.
 
+**[Try it in your browser](https://siddkumdev.github.io/eidetic/demo/)**: no install. Relate runs in the
+tab, compiled to WebAssembly (`@relate/relate-wasm`), with the same Cypher as the Python version below.
+
 ## Use case
 
 **Who it is for:** the finance controller or IT lead who approves access at a company of a few
@@ -26,7 +29,8 @@ Hackathon (December 2026).
 
 ## How it uses Relate
 
-**Mode: directory, saved as JSON.**
+**Mode: directory, saved as JSON** (Python, `relate-db`). The live demo also runs in-memory in the
+browser on `@relate/relate-wasm`, loaded from the same seed.
 
 **Why this mode:**
 - **It can be read while it is written.** A directory store lets Relate's own MCP server keep
@@ -139,6 +143,11 @@ reference, which never touches the graph, finds the same people holding both hal
 all 300 people on all 46 payment dates, and the same six payments.
 
 ## See it in your browser
+
+The [live demo](https://siddkumdev.github.io/eidetic/demo/) is this same page built as static files by
+`python -m eidetic site` into `docs/demo`: the seed graph as JSON, the queries from `eidetic/queries.py`,
+and `eidetic/static/api.js`, which answers the page's calls on relate-wasm instead of the Python server.
+Decisions recorded there last until you reload. Locally:
 
 ```
 python -m eidetic ui
