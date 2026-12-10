@@ -106,7 +106,7 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #tracks .tr-edge, #tracks .tr-edge-label, #tracks .tr-step { animation: none; stroke-dashoffset: 0; } }
-#legend { position: absolute; left: 18px; top: 12px; display: flex; gap: 16px; font: 10px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; pointer-events: none; flex-wrap: wrap; }
+#legend { position: absolute; left: 18px; right: 340px; top: 12px;  /* stops short of the Solve column (#actions), wrapping instead of running under it */ display: flex; gap: 16px; font: 10px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; pointer-events: none; flex-wrap: wrap; }
 #legend span { display: flex; gap: 6px; align-items: center; }
 #legend i { display: inline-block; width: 18px; height: 4px; }
 #legend i.d { width: 9px; height: 9px; transform: rotate(45deg); background: var(--red); }
