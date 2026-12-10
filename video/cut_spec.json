@@ -64,8 +64,8 @@
    "len": 5.4,
    "head": "Under the hood",
    "phrase": {
-    "text": "Relate's own plan: answered in half a millisecond, inside the app.",
-    "accent": "half a millisecond",
+    "text": "Relate's own plan: every hop up the team tree, profiled.",
+    "accent": "every hop",
     "tone": "ask"
    },
    "focus": [
@@ -75,24 +75,6 @@
    "zoom": [
     1.04,
     1.18
-   ]
-  },
-  {
-   "at": "enginescan",
-   "off": 0.8,
-   "len": 5.0,
-   "phrase": {
-    "text": "The whole company, every rule: about a tenth of a second.",
-    "accent": "a tenth of a second",
-    "tone": "risk"
-   },
-   "focus": [
-    58,
-    45
-   ],
-   "zoom": [
-    1.04,
-    1.16
    ]
   },
   {

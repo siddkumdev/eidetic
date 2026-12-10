@@ -2,7 +2,7 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile } from 'remotion';
 import { OUTRO_DURATION, Outro } from './shots';
-import { Backdrop, CardClip, CardFrame, COLD_CARD, Cold1, Cold2, Cold3, Head, Phrase, PROOF2, Scoreboard, TITLE2, TitleCard, Tone } from './scenes';
+import { Agent, AGENT, Backdrop, CardClip, CardFrame, COLD_CARD, Cold1, Cold2, Cold3, Head, Phrase, PROOF2, Scoreboard, TITLE2, TitleCard, Tone } from './scenes';
 import { loadFonts } from './theme';
 import cutsJson from './cuts.json';
 
@@ -68,7 +68,8 @@ export const Demo: React.FC<{ music: boolean }> = ({ music }) => {
       ))}
       <Sequence from={t.title} durationInFrames={TITLE2}><TitleCard /></Sequence>
       <Sequence from={t.main} durationInFrames={t.proof - t.main}><Main /></Sequence>
-      <Sequence from={t.proof} durationInFrames={PROOF2}><Scoreboard /></Sequence>
+      <Sequence from={t.proof} durationInFrames={AGENT}><Agent /></Sequence>
+      <Sequence from={t.proof + AGENT} durationInFrames={PROOF2 - AGENT}><Scoreboard /></Sequence>
       <Sequence from={t.outro} durationInFrames={OUTRO_DURATION}><Outro dark /></Sequence>
       {music && <Audio src={staticFile('music/bed.wav')} volume={0.55} />}
     </AbsoluteFill>

@@ -3,6 +3,8 @@
 Before you grant access, see what it combines with and what you decided last time. After you grant
 it, see whether anyone used both halves.
 
+## Use case
+
 **Who it is for:** the finance controller or IT lead who approves access at a company of a few
 hundred people, without a dedicated identity-governance product, working from tickets and chat
 messages. Two things go wrong there. A person already gets half of a forbidden pair through a team
@@ -22,7 +24,44 @@ inherited through nested teams, and keeps every decision, who made it and why, i
 The reviewer still decides; Eidetic never recommends an outcome. Built for the Relate by Neo4j
 Hackathon (December 2026).
 
-## Try it
+## How it uses Relate
+
+**Mode: directory, saved as JSON.**
+
+**Why this mode:**
+- **It can be read while it is written.** A directory store lets Relate's own MCP server keep
+  running read-only and live (`--read-only=live` in `.mcp.json`) while the page or `decide` writes
+  new decisions; Claude sees each one without a restart. A single `.rl` file is locked by its writer.
+- **You can inspect it without running anything.** With `RELATE_SNAPSHOT_FORMAT=json`, the
+  committed graph is `data/seed/graph.json`, plain JSON you can open on GitHub or with any JSON
+  tool.
+
+**What the graph models**
+
+```
+(Person)-[:MEMBER_OF]->(Team)-[:MEMBER_OF]->(Team)
+(Person or Team)-[:HAS_ROLE {since, expires}]->(Role)-[:GRANTS]->(Permission)-[:PART_OF]->(Risk)
+(Decision)-[:ON]->(Request)-[:TRIGGERS]->(Risk)
+(Request)-[:BY]->(Person)   (Request)-[:FOR]->(Role)
+(Decision)-[:CITES]->(Decision)   (Decision)-[:DECIDED_BY]->(Person)   (Role)-[:OWNED_BY]->(Person)
+(Vendor)-[:CREATED_BY]->(Person)   (Payment)-[:TO]->(Vendor)   (Payment)-[:RUN_BY]->(Person)
+```
+
+`check` walks team membership to find where a right really comes from, then reads past decisions
+on the same risk and the links between them. The queries are in `eidetic/queries.py`.
+
+**Explore it yourself:** [docs/explore.md](docs/explore.md) has ten copy-paste queries with their
+answers, from "where does Priya's access come from" to "who already holds both halves today".
+[docs/graph-model.md](docs/graph-model.md) has the diagram, counts, properties and why the graph is
+shaped this way.
+
+**Tests:** `python -m unittest`
+
+All people, the company and the data are invented. The systems (SAP S/4HANA, Workday, Okta,
+Salesforce, Kyriba) and SAP transaction codes are named only so the sample reads like a real
+company's access data; nothing here comes from those products. The risk pairs are examples of separation of duties.
+
+## Setup and run
 
 Needs Python 3.11 or newer. No API key.
 
@@ -182,6 +221,10 @@ new decisions without a restart. Run `reset` first: the server does not start wi
 Claude writes only through `decide`. "Never choose the outcome" is an instruction to Claude, not
 something the code can enforce.
 
+In the demo video, Claude Code answers "Does Ibrahim Nasser hold both halves of any forbidden pair
+today?" with one Cypher query through this MCP server, walking two nested team chains, and gets the
+same routes as `scan`. The query and answer are in [eval/agent_run.md](eval/agent_run.md).
+
 **Claude Desktop** can explore the graph (without the skill). Run `reset`, then add this to its
 configuration with your own absolute path (on Windows, use `/` in the path, or write each `\` as `\\`):
 
@@ -222,45 +265,11 @@ re-scores Eidetic offline and rewrites the table from the saved Claude answers. 
 delete `eval/out/files` or `eval/out/code` and add `--claude files` or `--claude code` (uses your
 Claude allowance).
 
-## How it uses Relate
-
-**Mode: directory, saved as JSON.** Two reasons:
-- **It can be read while it is written.** A directory store lets Relate's own MCP server keep
-  running read-only and live (`--read-only=live` in `.mcp.json`) while the page or `decide` writes
-  new decisions; Claude sees each one without a restart. A single `.rl` file is locked by its writer.
-- **You can inspect it without running anything.** With `RELATE_SNAPSHOT_FORMAT=json`, the
-  committed graph is `data/seed/graph.json`, plain JSON you can open on GitHub or with any JSON
-  tool.
-
-**Where the data lives**
+## Where the data lives
 - `data/seed/` is the committed store. `data/seed/graph.json` holds the graph.
 - `data/work/` is your working copy, made on first use. `python -m eidetic reset` restores it.
 - `data/csv/` is the source data. `python -m eidetic generate` and
   `python -m eidetic build --force` recreate the CSV files and the store.
-
-**What the graph holds**
-
-```
-(Person)-[:MEMBER_OF]->(Team)-[:MEMBER_OF]->(Team)
-(Person or Team)-[:HAS_ROLE {since, expires}]->(Role)-[:GRANTS]->(Permission)-[:PART_OF]->(Risk)
-(Decision)-[:ON]->(Request)-[:TRIGGERS]->(Risk)
-(Request)-[:BY]->(Person)   (Request)-[:FOR]->(Role)
-(Decision)-[:CITES]->(Decision)   (Decision)-[:DECIDED_BY]->(Person)   (Role)-[:OWNED_BY]->(Person)
-```
-
-`check` walks team membership to find where a right really comes from, then reads past decisions
-on the same risk and the links between them. The queries are in `eidetic/queries.py`.
-
-**Explore it yourself:** [docs/explore.md](docs/explore.md) has ten copy-paste queries with their
-answers, from "where does Priya's access come from" to "who already holds both halves today".
-[docs/graph-model.md](docs/graph-model.md) has the diagram, counts, properties and why the graph is
-shaped this way.
-
-**Tests:** `python -m unittest`
-
-All people, the company and the data are invented. The systems (SAP S/4HANA, Workday, Okta,
-Salesforce, Kyriba) and SAP transaction codes are named only so the sample reads like a real
-company's access data; nothing here comes from those products. The risk pairs are examples of separation of duties.
 
 ## Tools
 

@@ -1,7 +1,7 @@
 {
  "main": [
   {
-   "from": 0.68,
+   "from": 0.64,
    "len": 6.0,
    "focus": [
     45,
@@ -20,7 +20,7 @@
    "src": "footage/clips/main_0.mp4"
   },
   {
-   "from": 7.48,
+   "from": 7.45,
    "len": 4.6,
    "focus": [
     40,
@@ -38,7 +38,7 @@
    "src": "footage/clips/main_1.mp4"
   },
   {
-   "from": 16.62,
+   "from": 16.85,
    "len": 5.0,
    "focus": [
     62,
@@ -57,7 +57,7 @@
    "src": "footage/clips/main_2.mp4"
   },
   {
-   "from": 24.85,
+   "from": 25.07,
    "len": 5.4,
    "focus": [
     58,
@@ -69,32 +69,14 @@
    ],
    "head": "Under the hood",
    "phrase": {
-    "text": "Relate's own plan: answered in half a millisecond, inside the app.",
-    "accent": "half a millisecond",
+    "text": "Relate's own plan: every hop up the team tree, profiled.",
+    "accent": "every hop",
     "tone": "ask"
    },
    "src": "footage/clips/main_3.mp4"
   },
   {
-   "from": 32.95,
-   "len": 5.0,
-   "focus": [
-    58,
-    45
-   ],
-   "zoom": [
-    1.04,
-    1.16
-   ],
-   "phrase": {
-    "text": "The whole company, every rule: about a tenth of a second.",
-    "accent": "a tenth of a second",
-    "tone": "risk"
-   },
-   "src": "footage/clips/main_4.mp4"
-  },
-  {
-   "from": 38.86,
+   "from": 39.11,
    "len": 5.4,
    "focus": [
     52,
@@ -110,10 +92,10 @@
     "accent": "$29,375",
     "tone": "risk"
    },
-   "src": "footage/clips/main_5.mp4"
+   "src": "footage/clips/main_4.mp4"
   },
   {
-   "from": 44.1,
+   "from": 44.32,
    "len": 7.0,
    "focus": [
     55,
@@ -129,10 +111,10 @@
     "accent": "why",
     "tone": "ink"
    },
-   "src": "footage/clips/main_6.mp4"
+   "src": "footage/clips/main_5.mp4"
   },
   {
-   "from": 60.38,
+   "from": 60.84,
    "len": 4.0,
    "focus": [
     28,
@@ -148,10 +130,10 @@
     "accent": "money",
     "tone": "risk"
    },
-   "src": "footage/clips/main_7.mp4"
+   "src": "footage/clips/main_6.mp4"
   },
   {
-   "from": 65.45,
+   "from": 65.94,
    "len": 6.0,
    "focus": [
     50,
@@ -166,10 +148,10 @@
     "accent": "$5,000",
     "tone": "ink"
    },
-   "src": "footage/clips/main_8.mp4"
+   "src": "footage/clips/main_7.mp4"
   },
   {
-   "from": 72.86,
+   "from": 73.42,
    "len": 5.0,
    "focus": [
     50,
@@ -185,10 +167,10 @@
     "accent": "One person",
     "tone": "ask"
    },
-   "src": "footage/clips/main_9.mp4"
+   "src": "footage/clips/main_8.mp4"
   },
   {
-   "from": 80.65,
+   "from": 81.3,
    "len": 4.6,
    "focus": [
     50,
@@ -203,10 +185,10 @@
     "accent": "any date",
     "tone": "ask"
    },
-   "src": "footage/clips/main_10.mp4"
+   "src": "footage/clips/main_9.mp4"
   },
   {
-   "from": 89.05,
+   "from": 89.75,
    "len": 7.0,
    "focus": [
     62,
@@ -222,7 +204,7 @@
     "accent": "Relate",
     "tone": "ink"
    },
-   "src": "footage/clips/main_11.mp4"
+   "src": "footage/clips/main_10.mp4"
   }
  ]
 }

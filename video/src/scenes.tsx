@@ -150,35 +150,97 @@ export const TitleCard: React.FC = () => {
 };
 
 // ---- proof: the measured numbers as a scoreboard ---------------------------------------------------------------
-export const PROOF2 = 186;
-export const Scoreboard: React.FC = () => {
+// Claude Code using the graph through Relate's MCP server. Every line is from the real run recorded in eval/agent_run.md
+// (claude-sonnet-5-5, 2026-12-10): one read_cypher call, 12.6 s; the answer matches `python -m eidetic scan`.
+export const AGENT = 300;
+const ASK = 'Does Ibrahim Nasser hold both halves of any forbidden pair today?';
+const CYPHER = [
+  "MATCH (p:Person {name:'Ibrahim Nasser'})",
+  'MATCH path=(p)-[:MEMBER_OF*0..]->(h)-[hr:HAS_ROLE]->(r:Role)',
+  '      -[:GRANTS]->(pm:Permission)-[:PART_OF]->(k:Risk)',
+  "WHERE hr.since <= date('2026-12-10') AND (hr.expires IS NULL OR ...)",
+];
+const ANSWER: [string, string][] = [
+  ['Yes: ', 'Self-granted access (RISK-06)'],
+  ['Manage group membership: ', 'Ibrahim → Infrastructure → IT Admin'],
+  ['Release bank payments: ', 'Ibrahim → Cash Desk → Treasury → Treasury Operator'],
+];
+export const Agent: React.FC = () => {
   const f = useCurrentFrame();
-  const row = (label: string, score: number, color: string, at: number) => {
-    const k = ramp(f, at, 30, EASE.out), shown = Math.round(score * k);
-    return (
-      <div style={{ marginBottom: 46, opacity: ramp(f, at - 6, 10, EASE.out) }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: FONTS.body, fontSize: 44, color: C.white, marginBottom: 14 }}>
-          <span>{label}</span><span style={{ fontFamily: FONTS.mono, color }}>{shown} / 24</span>
-        </div>
-        <div style={{ height: 26, background: 'rgba(255,255,255,0.1)', borderRadius: 3 }}>
-          <div style={{ width: `${((score / 24) * 100 * k).toFixed(2)}%`, height: '100%', background: color, borderRadius: 3 }} />
-        </div>
-      </div>
-    );
-  };
-  const note = ramp(f, 64, 16, EASE.out), last = ramp(f, 96, 16, EASE.out);
+  const typed = ASK.slice(0, Math.round(ASK.length * ramp(f, 10, 50, EASE.smooth)));
+  const mono = { fontFamily: FONTS.mono } as const;
   return (
     <AbsoluteFill>
       <Backdrop />
-      <AbsoluteFill style={{ padding: '150px 240px', justifyContent: 'center' }}>
-        <div style={{ fontFamily: FONTS.mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 44, opacity: ramp(f, 0, 12, EASE.out) }}>MEASURED · 24 TEST REQUESTS</div>
-        {row('Claude, reading the same files', 22, '#9aa0a8', 8)}
-        {row('Eidetic, one Cypher query on Relate', 24, C.risk, 26)}
-        <div style={{ fontFamily: FONTS.body, fontSize: 40, color: 'rgba(255,255,255,0.86)', opacity: note, marginTop: 4 }}>
-          Both misses: access <span style={{ color: C.riskOnInk }}>inherited through nested teams</span>.
+      <AbsoluteFill style={{ padding: '90px 200px', justifyContent: 'center' }}>
+        <div style={{ ...mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 18, opacity: ramp(f, 0, 12, EASE.out) }}>CLAUDE CODE · RELATE MCP SERVER · LIVE, READ-ONLY</div>
+        <div style={{ fontFamily: FONTS.body, fontSize: 56, fontWeight: 600, color: C.white, marginBottom: 40, opacity: ramp(f, 4, 14, EASE.out) }}>
+          An agent asks the graph, <span style={{ color: C.riskOnInk }}>instead of guessing.</span>
         </div>
-        <div style={{ fontFamily: FONTS.mono, fontSize: 28, color: 'rgba(255,255,255,0.6)', opacity: last, marginTop: 40 }}>
-          Graph vs plain-Python reference: 300 people × 46 dates, 0 differences.
+        <div style={{ background: '#0b0c0f', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 10, padding: '34px 40px' }}>
+          <div style={{ ...mono, fontSize: 32, color: C.white, minHeight: 44 }}><span style={{ color: C.riskOnInk }}>&gt; </span>{typed}</div>
+          <div style={{ opacity: ramp(f, 70, 12, EASE.out), marginTop: 26 }}>
+            <div style={{ ...mono, fontSize: 22, color: 'rgba(255,255,255,0.5)', marginBottom: 10 }}>● relate · read_cypher</div>
+            {CYPHER.map((l, i) => (
+              <div key={i} style={{ ...mono, fontSize: 25, lineHeight: '36px', whiteSpace: 'pre', color: '#9fc7e8', opacity: ramp(f, 74 + i * 6, 8, EASE.out) }}>{l}</div>
+            ))}
+          </div>
+          <div style={{ marginTop: 28 }}>
+            {ANSWER.map(([k, v], i) => (
+              <div key={i} style={{ fontFamily: FONTS.body, fontSize: 34, lineHeight: '50px', color: C.white, opacity: ramp(f, 130 + i * 18, 12, EASE.out) }}>
+                <span style={{ color: i ? 'rgba(255,255,255,0.7)' : C.riskOnInk, fontWeight: 600 }}>{k}</span>{v}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ ...mono, fontSize: 26, color: 'rgba(255,255,255,0.65)', marginTop: 28, opacity: ramp(f, 200, 16, EASE.out) }}>
+          One query, two team chains, 12.6 s. Same answer as Eidetic's own scan.
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+export const SCORE = 240;
+export const PROOF2 = AGENT + SCORE;
+// every number from eval/RESULTS.md, all three setups
+const SETUPS = [
+  { name: 'Eidetic', sub: 'one Cypher query on Relate', right: 24, secs: '0.012 s', tokens: '0', hi: true },
+  { name: 'Claude', sub: 'reading the same files', right: 22, secs: '8 s', tokens: '20,986', hi: false },
+  { name: 'Claude', sub: 'with the files and code', right: 24, secs: '18 s', tokens: '69,200', hi: false },
+];
+export const Scoreboard: React.FC = () => {
+  const f = useCurrentFrame();
+  const cell = (v: string, hi: boolean, at: number) => (
+    <div style={{ fontFamily: FONTS.mono, fontSize: 46, color: hi ? C.riskOnInk : C.white, opacity: ramp(f, at, 12, EASE.out) }}>{v}</div>
+  );
+  const head = (v: string) => <div style={{ fontFamily: FONTS.mono, fontSize: 22, letterSpacing: '0.14em', color: 'rgba(255,255,255,0.55)' }}>{v}</div>;
+  const grid = { display: 'grid', gridTemplateColumns: '1.6fr 1fr 1fr 1fr', alignItems: 'baseline', columnGap: 30 } as const;
+  return (
+    <AbsoluteFill>
+      <Backdrop />
+      <AbsoluteFill style={{ padding: '120px 200px', justifyContent: 'center' }}>
+        <div style={{ fontFamily: FONTS.mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 18, opacity: ramp(f, 0, 12, EASE.out) }}>MEASURED · 24 TEST REQUESTS · ONE RUN EACH</div>
+        <div style={{ fontFamily: FONTS.body, fontSize: 64, fontWeight: 600, color: C.white, marginBottom: 54, opacity: ramp(f, 4, 14, EASE.out) }}>
+          24 of 24 right. <span style={{ color: C.riskOnInk }}>No model, no tokens.</span>
+        </div>
+        <div style={{ ...grid, marginBottom: 20, opacity: ramp(f, 10, 12, EASE.out) }}>{head('')}{head('RIGHT RISKS')}{head('TIME')}{head('TOKENS')}</div>
+        {SETUPS.map((s, i) => {
+          const at = 18 + i * 16;
+          return (
+            <div key={i} style={{ ...grid, padding: '22px 0', borderTop: '1px solid rgba(255,255,255,0.14)', opacity: ramp(f, at - 4, 10, EASE.out) }}>
+              <div style={{ fontFamily: FONTS.body, fontSize: 40, color: C.white, fontWeight: s.hi ? 600 : 400 }}>
+                {s.name} <span style={{ fontSize: 30, color: 'rgba(255,255,255,0.6)', fontWeight: 400 }}>{s.sub}</span>
+              </div>
+              {cell(`${s.right}/24`, s.hi, at + 4)}{cell(s.secs, s.hi, at + 8)}{cell(s.tokens, s.hi, at + 12)}
+            </div>
+          );
+        })}
+        <div style={{ fontFamily: FONTS.body, fontSize: 34, color: 'rgba(255,255,255,0.86)', opacity: ramp(f, 90, 16, EASE.out), marginTop: 34 }}>
+          Reading files alone, Claude missed access <span style={{ color: C.riskOnInk }}>inherited through nested teams</span>.
+        </div>
+        <div style={{ fontFamily: FONTS.mono, fontSize: 24, color: 'rgba(255,255,255,0.6)', opacity: ramp(f, 120, 16, EASE.out), marginTop: 26 }}>
+          Invented company and answer key, written by the same author. Details: eval/RESULTS.md
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
