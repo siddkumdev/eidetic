@@ -418,6 +418,16 @@ def rewrite(conn, decision, as_of):
             "ms": run["ms"], "rolled_back": True}
 
 
+def limit(conn, amount, as_of):
+    """A second-approver line at `amount`: how many payments it would send to a second approver, how many of the
+    payments people made to suppliers they set up it would have stopped for a second look, and any payer who sent three
+    or more payments to one supplier in the 10% just under it. A pattern to look at, not proof of anything."""
+    params = {"limit": int(amount), "asOf": as_of}
+    for row in (out := db.rows(conn, queries.LIMIT_BUNCHED, params)):
+        row["ids"].sort()
+    return dict(db.rows(conn, queries.LIMIT_TOTALS, params)[0], limit=int(amount), as_of=as_of, bunched=out)
+
+
 def taint(conn, as_of):
     """Approvals whose grantee then paid a supplier they set up, and every later decision that relied on them."""
     return db.rows(conn, queries.TAINT, {"asOf": as_of})

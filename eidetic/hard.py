@@ -164,6 +164,10 @@ CHECKS = [
     {"id": "S4", "kind": "solve", "person": "P-0064", "role": "ROLE-AP-SUPERUSER", "as_of": TODAY},
     {"id": "S5", "kind": "solve", "person": None, "as_of": TODAY},
     {"id": "S6", "kind": "solve", "person": None, "as_of": "2026-03-24"},
+    {"id": "L1", "kind": "limit", "amount": 5000, "as_of": TODAY},
+    {"id": "L2", "kind": "limit", "amount": 4700, "as_of": TODAY},
+    {"id": "L3", "kind": "limit", "amount": 4500, "as_of": TODAY},
+    {"id": "L4", "kind": "limit", "amount": 4400, "as_of": "2026-06-30"},
     {"id": "R1", "kind": "rewrite", "decision": "DEC-0001", "as_of": TODAY},
     {"id": "R2", "kind": "rewrite", "decision": "DEC-0002", "as_of": TODAY},
     {"id": "R3", "kind": "rewrite", "decision": "DEC-0001", "as_of": "2026-04-01"},
@@ -171,6 +175,18 @@ CHECKS = [
 
 
 def check_truth(data, q):
+    if q["kind"] == "limit":
+        made = {v["id"]: v["created_by"] for v in data["vendors"]}
+        pays = [p for p in data["payments"] if p["paid_at"] <= q["as_of"]]
+        own = [p for p in pays if made[p["vendor_id"]] == p["run_by"]]
+        near = [p for p in pays if q["amount"] * 0.9 <= p["amount"] < q["amount"]]
+        groups = {}
+        for p in near:
+            groups.setdefault((p["run_by"], p["vendor_id"]), []).append(p["id"])
+        return {"second_approvals": sum(p["amount"] >= q["amount"] for p in pays), "near": len(near),
+                "own_caught": sum(p["amount"] >= q["amount"] for p in own),
+                "own_caught_total": sum(p["amount"] for p in own if p["amount"] >= q["amount"]),
+                "bunched": sorted(sorted(ids) for ids in groups.values() if len(ids) >= 3)}
     if q["kind"] == "rewrite":
         after = dict(data, history=[dict(h, outcome="denied") if h["decision_id"] == q["decision"] else h for h in data["history"]])
         made = {v["id"]: v["created_by"] for v in data["vendors"]}
@@ -218,6 +234,9 @@ def check_truth(data, q):
 
 
 def check_graph(conn, q):
+    if q["kind"] == "limit":
+        r = engine.limit(conn, q["amount"], q["as_of"])
+        return {k: r[k] for k in ("second_approvals", "near", "own_caught", "own_caught_total")} | {"bunched": sorted(b["ids"] for b in r["bunched"])}
     if q["kind"] == "rewrite":
         r = engine.rewrite(conn, q["decision"], q["as_of"])
         return {"stopped": sorted(p["id"] for p in r["stopped"]), "untainted": r["untainted"],

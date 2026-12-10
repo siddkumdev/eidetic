@@ -242,3 +242,25 @@ ORDER BY created_at, id
 # --- The sandbox: a membership added inside a rolled-back transaction (moving someone, or an agent's proposal) ---
 ADD_MEMBER = "MATCH (x:Person|Team {id: $a}), (t:Team {id: $b}) CREATE (x)-[:MEMBER_OF]->(t) RETURN count(*) AS n"
 TEAMS = "MATCH (t:Team) RETURN t.id AS id, t.name AS name ORDER BY name, id"
+
+# --- The second-approver line: what a limit of $limit would have caught, and payments bunched just under it ---
+LIMIT_TOTALS = """
+MATCH (pay:Payment)-[:RUN_BY]->(payer:Person), (pay)-[:TO]->(:Vendor)-[:CREATED_BY]->(maker:Person)
+WHERE pay.paid_at <= date($asOf)
+WITH pay, maker = payer AS own
+RETURN count(pay) AS payments, count(CASE WHEN pay.amount >= $limit THEN 1 END) AS second_approvals,
+  count(CASE WHEN pay.amount >= $limit * 0.9 AND pay.amount < $limit THEN 1 END) AS near,
+  count(CASE WHEN own THEN 1 END) AS own_payments, sum(CASE WHEN own THEN pay.amount ELSE 0 END) AS own_total,
+  count(CASE WHEN own AND pay.amount >= $limit THEN 1 END) AS own_caught,
+  sum(CASE WHEN own AND pay.amount >= $limit THEN pay.amount ELSE 0 END) AS own_caught_total
+"""
+# one payer, one supplier, three or more payments in the 10% just under the line
+LIMIT_BUNCHED = """
+MATCH (pay:Payment)-[:RUN_BY]->(payer:Person), (pay)-[:TO]->(v:Vendor)-[:CREATED_BY]->(maker:Person)
+WHERE pay.paid_at <= date($asOf) AND $limit * 0.9 <= pay.amount < $limit
+WITH payer, v, maker, collect(pay) AS ps WHERE size(ps) >= 3
+RETURN payer.name AS payer, v.name AS vendor, size(ps) AS payments, reduce(s = 0, p IN ps | s + p.amount) AS total,
+  reduce(m = 0, p IN ps | CASE WHEN p.amount > m THEN p.amount ELSE m END) AS largest, maker = payer AS own,
+  [p IN ps | p.id] AS ids
+ORDER BY total DESC, payer
+"""

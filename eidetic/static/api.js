@@ -420,6 +420,11 @@ export async function open(source) {
       case "/api/whatif": return rehearse({ person: needB("person"), role: needB("role"), asOf: needB("as_of") }, body.cuts ?? [], body.grants ?? [], body.joins ?? []);
       case "/api/solve": return solve(need("as_of"), ask.person ? { person: ask.person, role: need("role"), asOf: ask.as_of } : null);
       case "/api/teams": return rows(Q.TEAMS);
+      case "/api/limit": {
+        const params = { limit: Math.trunc(+need("amount")), asOf: need("as_of") }, bunched = rows(Q.LIMIT_BUNCHED, params);
+        for (const b of bunched) b.ids.sort(cmp);
+        return { ...rows(Q.LIMIT_TOTALS, params)[0], limit: params.limit, as_of: params.asOf, bunched };
+      }
       case "/api/rewrite": return rewrite(need("decision"), need("as_of"));
       case "/api/cypher": return cypher(needB("query"), body.params ?? {});
       case "/api/decide": return decide(body);

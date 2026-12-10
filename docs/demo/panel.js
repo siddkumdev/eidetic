@@ -707,7 +707,7 @@ function drawGraph() {
   const kids = [sv("line", { class: "axis", x1: L, x2: R, y1: bot, y2: bot })];
   for (let d = lo; d <= hi; d = addDays(d.slice(0, 8) + "28", 7).slice(0, 8) + "01") kids.push(sv("line", { class: "axis", x1: x(d), x2: x(d), y1: bot, y2: bot + 4 }), sv("text", { x: x(d) + 3, y: bot + 14, text: MONTHS[+d.slice(5, 7) - 1].toUpperCase() }));
   kids.push(sv("text", { x: 16, y: top + 4, text: "PAYMENTS" }), sv("text", { x: 16, y: top + 17, text: t.payments.length ? `${t.payments.length}, BY SIZE` : "NONE IN THIS WORLD" }),
-    sv("text", { x: 16, y: top + 36, style: "fill:var(--amber)", text: "DRAG TO SET" }), sv("text", { x: 16, y: top + 48, style: "fill:var(--amber)", text: "THE DATE" }));
+    sv("text", { x: 16, y: bot + 14, style: "fill:var(--amber)", text: "◀ DRAG: DATE ▶" }));
   // the decisions relevant to this request, as the windows they were in force
   const relevant = new Set(S.check ? decisionsFor(S.check).map((d) => d.decision) : []), m = taintMap();
   let row = 0;
@@ -719,7 +719,21 @@ function drawGraph() {
   // the second-approver line written into the tainted decision's conditions
   const cond = S.taint.map((s) => (S.check?.risks ?? []).flatMap((k) => k.precedents).find((p) => p.decision === s.source)?.conditions ?? "").join(" ");
   const limit = +(cond.match(/over \$?([\d,]+)/)?.[1] ?? "").replace(/,/g, "");
-  if (limit && t.payments.length) kids.push(sv("line", { class: "limit", x1: L, x2: R, y1: y(limit), y2: y(limit) }), sv("text", { x: R - 4, y: y(limit) - 4, "text-anchor": "end", style: "fill:var(--amber)", text: `SECOND APPROVER ABOVE ${money(limit)}: THE CONDITION ON ${S.taint.map((s) => s.source).join(", ")}` }));
+  S.limitScale = { y, inv: (yy) => 10 ** ((bot - yy) / (bot - top - 8) * (Math.log10(max) - 3) + 3), top, bot };
+  if (limit && t.payments.length) {
+    const at = S.limit ?? limit, info = S.limitInfo, base = S.limitBase, yl = y(at);
+    const said = at === limit ? `SECOND APPROVER ABOVE ${money(limit)}: THE CONDITION ON ${S.taint.map((s) => s.source).join(", ")}` : `IF THE LINE HAD BEEN ${money(at)} (IT WAS ${money(limit)})`;
+    const counts = info && base && at !== limit ? `SECOND APPROVALS ${base.second_approvals} → ${info.second_approvals} · ${info.own_caught} OF ${info.own_payments} PAYMENTS TO A SUPPLIER THE PAYER SET UP WOULD NEED ONE${info.own_caught ? ` (${money(info.own_caught_total)})` : ""}` : "";
+    const bunch = info?.bunched.length ? `BUNCHED JUST UNDER IT: ${info.bunched.map((b) => `${b.payer.toUpperCase()}, ${b.payments}×`).join("; ")}` : "";
+    const second = [counts, bunch].filter(Boolean).join(" · ");
+    kids.push(sv("line", { class: "limit", x1: L, x2: R, y1: yl, y2: yl }),
+      sv("text", { x: R - 4, y: yl - (second ? 15 : 4), "text-anchor": "end", style: "fill:var(--amber)", text: said }),
+      ...(second ? [sv("text", { x: R - 4, y: yl - 4, "text-anchor": "end", style: "fill:var(--amber)", text: second })] : []),
+      sv("g", { class: "limitHandle", tabindex: 0, role: "slider", "aria-label": `Second-approver line: ${money(at)}. Drag up or down, or use the arrow keys.`, "aria-valuenow": at },
+        sv("line", { x1: L, x2: R, y1: yl, y2: yl, stroke: "transparent", "stroke-width": 12 }),
+        sv("rect", { x: L - 58, y: yl - 8, width: 56, height: 16, fill: "var(--panel)", stroke: "var(--amber)" }),
+        sv("text", { x: L - 30, y: yl + 4, "text-anchor": "middle", style: "fill:var(--amber)", text: `⇕ ${money(at)}` })));
+  }
   for (const v of t.vendors) {
     const self = t.payments.filter((p) => p.vendor === v.id && p.self_paid);
     if (!self.length) continue;
@@ -735,16 +749,35 @@ function drawGraph() {
     sv("title", { text: `${p.id} ${day(p.paid_at)} ${money(p.amount)} to ${p.vendor_name}, run by ${p.payer_name}${p.self_paid ? " — a supplier they set up" : ""}` })));
   const cx = x(S.asOf);
   kids.push(sv("line", { class: "cursor", x1: cx, x2: cx, y1: 4, y2: bot }), sv("text", { class: "cursorLabel", x: cx + 4, y: top - 4, text: day(S.asOf).toUpperCase() }));
-  kids.sort((a, b) => (a.tagName === "text") - (b.tagName === "text"));  // labels last, so their halo sits over the ticks
+  kids.sort((a, b) => (a.tagName === "text") - (b.tagName === "text") || (a.classList?.contains("limitHandle") ?? false) - (b.classList?.contains("limitHandle") ?? false));  // labels, then the handle, last
   fill(svg, ...kids);
 }
 addEventListener("resize", drawGraph);
+
+// ---- the second-approver line: drag it and Relate re-counts what a different line would have caught
+let limitBusy = false, limitNext = null;
+async function setLimit(amount) {
+  const cond = S.taint.map((s) => (S.check?.risks ?? []).flatMap((k) => k.precedents).find((p) => p.decision === s.source)?.conditions ?? "").join(" ");
+  const original = +(cond.match(/over \$?([\d,]+)/)?.[1] ?? "").replace(/,/g, "");
+  if (!original) return;
+  S.limit = Math.max(1000, Math.min(20000, amount));
+  const keep = !!document.activeElement?.closest?.(".limitHandle");
+  const redraw = () => { drawGraph(); if (keep) document.querySelector("#graph .limitHandle")?.focus(); };  // the strip is rebuilt; keep the keyboard on the handle
+  redraw();
+  if (limitBusy) { limitNext = S.limit; return; }
+  limitBusy = true;
+  try {
+    S.limitBase ??= await api(`/api/limit?${q({ amount: original, as_of: S.asOf })}`);
+    for (let a = S.limit; a != null; a = limitNext, limitNext = null) S.limitInfo = await api(`/api/limit?${q({ amount: a, as_of: S.asOf })}`);
+  } finally { limitBusy = false; }
+  redraw();
+}
 
 let scrubTimer;
 function setDate(iso, { now = false } = {}) {
   if (!iso || iso === S.asOf) return;
   S.asOf = iso; remember(); $("today").hidden = iso === S.today;
-  clearSandbox(); S.cover = null;
+  clearSandbox(); S.cover = null; S.limitBase = null; if (S.limit != null) setLimit(S.limit);
   drawGraph();
   clearTimeout(scrubTimer);
   scrubTimer = setTimeout(async () => { await Promise.all([loadInbox(), api(`/api/taint?${q({ as_of: S.asOf })}`).then((x) => (S.taint = x))]); refresh(); loadAudit(); }, now ? 0 : 180);
@@ -756,9 +789,20 @@ function setDate(iso, { now = false } = {}) {
     const f = Math.min(1, Math.max(0, (px - g.L) / (g.R - g.L)));
     return addDays(g.lo, Math.round(f * (dnum(g.hi) - dnum(g.lo))));
   };
-  svg.addEventListener("pointerdown", (e) => { svg.setPointerCapture(e.pointerId); setDate(at(e)); });
-  svg.addEventListener("pointermove", (e) => svg.hasPointerCapture(e.pointerId) && setDate(at(e)));
+  let dragLimit = false;
+  const amountAt = (e) => { const b = svg.getBoundingClientRect(), s = S.limitScale; return Math.round(s.inv(Math.min(s.bot, Math.max(s.top, (e.clientY - b.top) * (svg.viewBox.baseVal.height / b.height)))) / 10) * 10; };
+  svg.addEventListener("pointerdown", (e) => {
+    svg.setPointerCapture(e.pointerId);
+    dragLimit = !!e.target.closest(".limitHandle");
+    if (!dragLimit) setDate(at(e));  // grabbing the handle does not move it; dragging does
+  });
+  svg.addEventListener("pointermove", (e) => svg.hasPointerCapture(e.pointerId) && (dragLimit ? setLimit(amountAt(e)) : setDate(at(e))));
   svg.addEventListener("keydown", (e) => {
+    if (e.target.closest(".limitHandle")) {
+      const step = { ArrowUp: 50, ArrowDown: -50 }[e.key];
+      if (step) { e.preventDefault(); setLimit((S.limit ?? S.limitBase?.limit ?? 5000) + step); }
+      return;
+    }
     const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (d) { e.preventDefault(); setDate(addDays(S.asOf, d * (e.shiftKey ? 7 : 1))); }
   });
