@@ -169,37 +169,32 @@ svg.cutting .node, svg.cutting .e:not(.cut) { opacity: .35; }
 .after { display: block; margin-top: 4px; color: var(--risk-ink); font-size: 13px; font-weight: 600; }
 .after.weak { font-weight: 400; }
 
-/* under the hood: how Relate answered, on an ink ground */
-.engine { background: #15171c; color: #e9e6df; border-top: 0; background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.2px); background-size: 22px 22px; }
-.engine .phead h2 { color: #fff; }
-.engine .muted, .engine .small { color: #a5a9b0; }
-.engine .switch { display: inline-flex; border: 1px solid #3a3e46; border-radius: 4px; overflow: hidden; }
-.engine .switch button { background: none; border: 0; color: #c9ccd2; padding: 5px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.engine .switch button + button { border-left: 1px solid #3a3e46; }
-.engine .switch button[aria-pressed="true"] { background: #e9e6df; color: #14161a; }
-.pipe { list-style: none; margin: 4px 0 18px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: relative; }
-.pipe li { position: relative; padding: 10px 14px 10px 0; }
+/* under the hood: how Relate answered, drawn like the rest of the dossier */
+.engine .switch { display: inline-flex; border: 1px solid var(--rule2); border-radius: 4px; overflow: hidden; }
+.engine .switch button { background: var(--sheet); border: 0; color: var(--grey); padding: 4px 12px; font: 600 13px var(--sans); cursor: pointer; }
+.engine .switch button + button { border-left: 1px solid var(--rule2); }
+.engine .switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.pipe { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pipe li { position: relative; padding: 0 14px 0 0; }
 .pipe li + li { padding-left: 22px; }
-.pipe li + li::before { content: ""; position: absolute; left: 0; top: 22px; width: 14px; height: 1px; background: #5a5f68; }
-.pipe li + li::after { content: ""; position: absolute; left: 10px; top: 19px; border: 4px solid transparent; border-left-color: #5a5f68; }
-.pipe b { display: block; font-size: 14px; color: #fff; }
-.pipe span { display: block; font: 12px/17px var(--mono); color: #a5a9b0; }
-.pipe li.lit b { color: #ff9152; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
-.stats div { border-top: 2px solid #3a3e46; padding-top: 8px; }
-.stats div:first-child { border-top-color: #d55e00; }
-.stats b { display: block; font: 600 30px/36px var(--mono); color: #fff; letter-spacing: -.02em; }
-.stats span { font-size: 12px; color: #a5a9b0; }
-#stars { width: 100%; height: 300px; display: block; }
-.ops { list-style: none; margin: 14px 0 0; padding: 0; counter-reset: op; }
-.ops li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 200px; gap: 2px 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid #2c3038; counter-increment: op; opacity: 0; transform: translateY(6px); transition: opacity .4s, transform .4s; }
+.pipe li + li::before { content: "→"; position: absolute; left: 2px; top: 0; color: var(--faint); }
+.pipe b { display: block; font-size: 13px; }
+.pipe span { display: block; font: 12px/17px var(--mono); color: var(--grey); }
+.pipe li.lit b { color: var(--risk-ink); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+.stats div { border-top: 1px solid var(--ink); padding-top: 6px; }
+.stats b { display: block; font: 600 26px/32px var(--mono); letter-spacing: -.02em; }
+.stats span { font-size: 12px; line-height: 16px; color: var(--grey); }
+#stars { width: 100%; height: 260px; display: block; background: var(--tint); border: 1px solid var(--rule); border-radius: 4px; margin-top: 12px; }
+.ops { list-style: none; margin: 12px 0 0; padding: 0; counter-reset: op; }
+.ops li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 180px; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--rule); counter-increment: op; opacity: 0; transform: translateY(6px); transition: opacity .4s, transform .4s; }
 .ops li.in { opacity: 1; transform: none; }
-.ops li::before { content: counter(op, decimal-leading-zero); font: 12px var(--mono); color: #ff9152; }
-.ops .what { font-size: 14px; color: #fff; }
-.ops .how { grid-column: 2; font: 12px/17px var(--mono); color: #8e939b; overflow-wrap: anywhere; }
-.ops .num { grid-column: 3; grid-row: 1 / span 2; font: 12px/18px var(--mono); color: #c9ccd2; text-align: right; }
-.ops .bar { display: block; height: 3px; background: #d55e00; margin-top: 6px; margin-left: auto; transition: width .8s ease-out; width: 0; }
-.timebar { display: flex; height: 8px; margin-top: 16px; border-radius: 2px; overflow: hidden; background: #2c3038; }
+.ops li::before { content: counter(op, decimal-leading-zero); font: 12px var(--mono); color: var(--faint); }
+.ops .what { font-size: 14px; }
+.ops .how { grid-column: 2; font: 12px/17px var(--mono); color: var(--faint); overflow-wrap: anywhere; }
+.ops .num { grid-column: 3; grid-row: 1 / span 2; font: 12px/18px var(--mono); color: var(--grey); text-align: right; }
+.ops .bar { display: block; height: 3px; background: var(--ink); margin-top: 6px; margin-left: auto; transition: width .8s ease-out; width: 0; }
+.timebar { display: flex; height: 6px; margin-top: 14px; border-radius: 2px; overflow: hidden; background: var(--rule); }
 .timebar i { display: block; height: 100%; }
 
 /* the ledger of past decisions */
@@ -931,7 +926,7 @@ async function loadEngine() {
   [...$("ops").children].forEach((li, i) => setTimeout(() => {
     li.classList.add("in"); const bar = li.querySelector(".bar"); bar.style.width = bar.dataset.w + "%";
   }, (MOTION ? 900 : 0) + i * (MOTION ? 260 : 0)));
-  const parts = [["parse", p.parse_ms, "#5a5f68"], ["plan", p.plan_ms, "#0072b2"], ["execute", p.execute_ms, "#d55e00"]];
+  const parts = [["parse", p.parse_ms, "var(--rule2)"], ["plan", p.plan_ms, "var(--faint)"], ["execute", p.execute_ms, "var(--ink)"]];
   const sum = parts.reduce((a, x) => a + x[1], 0);
   $("timebar").replaceChildren(...parts.map(([, ms, c]) => el("i", { style: `width:${(100 * ms / sum).toFixed(2)}%;background:${c}` })));
   $("timeNote").textContent = `Profiled run: parse ${fmt(p.parse_ms)}, plan ${fmt(p.plan_ms)}, execute ${fmt(p.execute_ms)}. No server, no network: Relate runs inside the Python process and reads the store from disk.`;
@@ -957,7 +952,7 @@ function drawStars(nodes, paths, run) {
     x += 2 * r + gap * k;
   }
   const segs = [];  // each hop of each route, in order, so they draw like the query walking
-  for (const [ids, kind] of paths) ids.forEach((id, i) => i && at.has(ids[i - 1]) && at.has(id) && segs.push({ a: at.get(ids[i - 1]), b: at.get(id), kind, step: i }));
+  for (const [ids, kind] of paths) ids.forEach((id, i) => i && at.has(ids[i - 1]) && at.has(id) && segs.push({ a: at.get(ids[i - 1]), b: at.get(id), kind, step: i, pair: i === ids.length - 1 }));
   const t0 = performance.now(), T = MOTION ? 2600 : 0;
   const frame = (now) => {
     if (run !== engineRun) return;
@@ -965,9 +960,9 @@ function drawStars(nodes, paths, run) {
     g.clearRect(0, 0, W, H);
     const fade = Math.min(1, t * 3);
     for (const grp of groups) {
-      g.fillStyle = `rgba(233,230,223,${0.32 * fade})`;
+      g.fillStyle = `rgba(20,22,26,${0.28 * fade})`;
       for (const id of grp.ids) { const [px, py] = at.get(id); g.fillRect(px - 1.1, py - 1.1, 2.2, 2.2); }
-      g.fillStyle = `rgba(165,169,176,${fade})`; g.font = "11px IBM Plex Mono, monospace"; g.textAlign = "center";
+      g.fillStyle = `rgba(93,97,104,${fade})`; g.font = "11px IBM Plex Mono, monospace"; g.textAlign = "center";
       const up = grp.r < 30 && groups.indexOf(grp) % 2;  // small neighbours take turns above and below
       g.fillText(`${grp.k} ${grp.ids.length}`, grp.cx, up ? grp.cy - grp.r - 10 : grp.cy + grp.r + 16);
     }
@@ -977,7 +972,7 @@ function drawStars(nodes, paths, run) {
       const p = Math.min(1, Math.max(0, walk * steps - (sg.step - 1)));
       if (!p) continue;
       const [ax, ay] = sg.a, [bx, by] = sg.b, mx = (ax + bx) / 2, my = Math.min(ay, by) - 40 - Math.abs(bx - ax) * 0.12;
-      g.strokeStyle = sg.kind === "asked" ? "rgba(79,179,255,.9)" : "rgba(255,145,82,.95)";
+      g.strokeStyle = sg.pair ? "#d55e00" : sg.kind === "asked" ? "#0072b2" : "#14161a";
       g.setLineDash(sg.kind === "asked" ? [5, 4] : []);
       g.beginPath(); g.moveTo(ax, ay);
       const n = 24; for (let i = 1; i <= Math.round(n * p); i++) { const u = i / n, v = 1 - u; g.lineTo(v * v * ax + 2 * v * u * mx + u * u * bx, v * v * ay + 2 * v * u * my + u * u * by); }
@@ -986,8 +981,8 @@ function drawStars(nodes, paths, run) {
     g.setLineDash([]);
     for (const sg of segs) for (const [pt, need] of [[sg.a, sg.step - 1], [sg.b, sg.step]]) {
       if (walk * steps < need) continue;
-      g.fillStyle = "#fff"; g.shadowColor = sg.kind === "asked" ? "#4fb3ff" : "#ff9152"; g.shadowBlur = 12;
-      g.beginPath(); g.arc(pt[0], pt[1], 3.4, 0, 7); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = "#fff"; g.strokeStyle = sg.pair && pt === sg.b ? "#d55e00" : sg.kind === "asked" ? "#0072b2" : "#14161a"; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(pt[0], pt[1], 3.6, 0, 7); g.fill(); g.stroke();
     }
     if (t < 1) requestAnimationFrame(frame);
   };

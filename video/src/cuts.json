@@ -1,7 +1,7 @@
 {
  "main": [
   {
-   "from": 0.7,
+   "from": 0.68,
    "len": 6.0,
    "focus": [
     45,
@@ -20,7 +20,7 @@
    "src": "footage/clips/main_0.mp4"
   },
   {
-   "from": 7.51,
+   "from": 7.48,
    "len": 4.6,
    "focus": [
     40,
@@ -38,7 +38,7 @@
    "src": "footage/clips/main_1.mp4"
   },
   {
-   "from": 16.78,
+   "from": 16.62,
    "len": 5.0,
    "focus": [
     62,
@@ -57,7 +57,7 @@
    "src": "footage/clips/main_2.mp4"
   },
   {
-   "from": 25.01,
+   "from": 24.85,
    "len": 5.4,
    "focus": [
     58,
@@ -76,7 +76,7 @@
    "src": "footage/clips/main_3.mp4"
   },
   {
-   "from": 33.14,
+   "from": 32.95,
    "len": 5.0,
    "focus": [
     58,
@@ -94,7 +94,7 @@
    "src": "footage/clips/main_4.mp4"
   },
   {
-   "from": 39.05,
+   "from": 38.86,
    "len": 5.4,
    "focus": [
     52,
@@ -113,7 +113,7 @@
    "src": "footage/clips/main_5.mp4"
   },
   {
-   "from": 44.24,
+   "from": 44.1,
    "len": 7.0,
    "focus": [
     55,
@@ -132,7 +132,7 @@
    "src": "footage/clips/main_6.mp4"
   },
   {
-   "from": 60.74,
+   "from": 60.38,
    "len": 4.0,
    "focus": [
     28,
@@ -151,7 +151,7 @@
    "src": "footage/clips/main_7.mp4"
   },
   {
-   "from": 65.83,
+   "from": 65.45,
    "len": 6.0,
    "focus": [
     50,
@@ -169,7 +169,7 @@
    "src": "footage/clips/main_8.mp4"
   },
   {
-   "from": 73.28,
+   "from": 72.86,
    "len": 5.0,
    "focus": [
     50,
@@ -188,7 +188,7 @@
    "src": "footage/clips/main_9.mp4"
   },
   {
-   "from": 81.11,
+   "from": 80.65,
    "len": 4.6,
    "focus": [
     50,
@@ -206,7 +206,7 @@
    "src": "footage/clips/main_10.mp4"
   },
   {
-   "from": 89.63,
+   "from": 89.05,
    "len": 7.0,
    "focus": [
     62,
