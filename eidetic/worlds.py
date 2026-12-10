@@ -141,7 +141,7 @@ def import_world(csv_dir, name, meta):
     for table, rows in tables.items():
         if table in COLUMNS:
             write_csv(home / "csv", table, rows)
-    (home / "world.json").write_text(json.dumps(dict(meta, name=name), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (home / "world.json").write_text(json.dumps(dict(meta, name=name), indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     build(home / "seed", home / "csv", force=True)
     return home
 

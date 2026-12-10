@@ -120,7 +120,7 @@ def main(argv=None):
         conn = db.connect(home / "seed", read_only=True)
         meta["inbox"] = aws.inbox(conn, meta["as_of"])
         conn.close()
-        (home / "world.json").write_text(json.dumps(dict(meta, name="iam-vulnerable"), indent=1) + "\n", encoding="utf-8")
+        (home / "world.json").write_text(json.dumps(dict(meta, name="iam-vulnerable"), indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"Built {home}: {meta['counts']}, {len(meta['inbox'])} hypothetical requests")
     elif args.command == "ui":
         from .web import serve
