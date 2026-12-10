@@ -100,60 +100,69 @@ await wait(0.5);
 await page.goto(`${URL}?ticket=AR-2051`);
 await ready();
 mark('route', 'Priya route draws');
-await wait(5.0);
-
-// 2 the lock
+await wait(4.5);
 const [lx, ly] = await svgPoint('#tracks .lock');
 await moveTo(lx, ly, 900);
 mark('lock');
 await wait(3.0);
 
-// 3 the register and its red thread
-await click(page.locator('.tabs [data-tab="register"]'));
-mark('register');
-await wait(2.5);
-await hover(page.locator('#drawerBody .entry').last(), 900);
-await wait(3.5);
+// 2 trace: one query walks from the approval that went wrong to today's request
+const button = (text) => page.locator('button', { hasText: text }).first();
+await click(button('See what happened'));
+mark('trace');
+await wait(7.5);
+await click(button('Back to the request'));
+await wait(1.0);
 
-// 4 back to April on the payment strip: the whole panel rechecks as of that day
-const strip = await page.locator('#graph').boundingBox();
-const xOf = (iso) => page.evaluate((d) => { const g = window.eideticState.graphX, svg = document.getElementById('graph'), b = svg.getBoundingClientRect();
-  const f = (Date.parse(d) - Date.parse(g.lo)) / (Date.parse(g.hi) - Date.parse(g.lo)); return b.left + (g.L + f * (g.R - g.L)) * b.width / svg.viewBox.baseVal.width; }, iso);
-const yStrip = strip.y + strip.height * 0.45;
-await moveTo(await xOf('2026-12-10'), yStrip, 800);
+// 3 the $5,000 line: drag it down until it would have caught Lena's payments
+const [hx, hy] = await svgPoint('#graph .limitHandle');
+await moveTo(hx, hy, 900);
 await page.mouse.down();
-mark('scrub');
-await moveTo(await xOf('2026-04-08'), yStrip, 2200);
+mark('line');
+for (let y = hy; y < hy + 80; y += 1) {
+  await page.mouse.move(hx, y); mx = hx; my = y;
+  await page.waitForTimeout(30);
+  if ((await page.evaluate(() => window.eideticState.limit)) <= 4700) break;
+}
 await page.mouse.up();
-await wait(0.6);
-await click(page.locator('.tabs [data-tab="survey"]'));
-mark('april');
-await wait(5.0);
+await wait(4.5);
 
-// 5 a lever: Relate cuts the link in a transaction, re-checks, rolls back
-await click(page.locator('#today'));
+// 4 rewrite history: what if DEC-0001 had been denied?
+await click(page.locator('.tabs [data-tab="register"]'));
 await wait(1.2);
-await click(page.locator('.tabs [data-tab="survey"]'));  // closes the drawer
+await click(page.locator('#drawerBody button', { hasText: 'What if this had been denied?' }).last());
+mark('rewrite');
+await wait(6.0);
+await click(button('Back to what happened'));
 await wait(0.8);
-const [vx, vy] = await svgPoint('#tracks .lever');
-await moveTo(vx, vy, 900);
-await wait(0.3);
+await click(page.locator('.tabs [data-tab="register"]'));  // closes the drawer
+await wait(0.8);
+
+// 5 a CUT switch, then Solve: each change runs in a transaction that is rolled back
+const lever = page.locator('#tracks .lever[aria-label*="Clears"]').first();
+await hover(lever, 900);
+await wait(1.0);
 await page.mouse.down(); await page.mouse.up();
-mark('lever');
+mark('cut');
+await wait(3.5);
+await click(page.locator('[data-act="solve"]'));
+mark('solve');
 await wait(4.5);
 
-// 6 safe cover
-await click(page.locator('.tabs [data-tab="cover"]'));
-mark('cover');
-await wait(4.5);
+// 6 the agent firewall
+await click(page.locator('.tabs [data-tab="agent"]'));
+await wait(1.0);
+await click(page.locator('#drawerBody button', { hasText: 'Run the agent' }));
+mark('agent');
+await wait(9.0);
 
-// 7 sign the register: deny, with a reason, citing the decision that went wrong
+// 7 decide: deny, with a reason, citing the decision that went wrong
 await click(page.locator('.tabs [data-tab="sign"]'));
 mark('sign');
 await wait(0.8);
 await click(page.locator('.outcome [data-v="denied"]'), 600);
 await click(page.locator('#reason'), 500);
-await page.keyboard.type('DEC-0001 ended in $29,375 to a self-made supplier. Offer a safe cover instead.', { delay: 22 });
+await page.keyboard.type('DEC-0001 ended in $29,375 to a supplier Lena set up. Aisha Patel covers instead.', { delay: 22 });
 const cite = page.locator('input[name="cite"][value="DEC-0001"]');
 if (await cite.count()) await click(cite, 500);
 await click(page.locator('form.sign button[type="submit"]'), 600);
@@ -163,7 +172,7 @@ await wait(3.5);
 // 8 the terminal: any read-only Cypher, with Relate's plan
 await page.keyboard.press('Backquote');
 mark('terminal');
-await wait(3.0);
+await wait(2.5);
 await click(page.locator('#presets button').nth(2), 700);
 await wait(3.0);
 

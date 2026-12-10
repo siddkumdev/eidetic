@@ -1,8 +1,8 @@
 {
  "main": [
   {
-   "from": 1.86,
-   "len": 6.0,
+   "from": 1.63,
+   "len": 5.0,
    "focus": [
     50,
     50
@@ -20,8 +20,8 @@
    "src": "footage/clips/main_0.mp4"
   },
   {
-   "from": 8.49,
-   "len": 4.2,
+   "from": 7.81,
+   "len": 3.6,
    "focus": [
     50,
     50
@@ -38,7 +38,7 @@
    "src": "footage/clips/main_1.mp4"
   },
   {
-   "from": 13.09,
+   "from": 12.38,
    "len": 7.0,
    "focus": [
     50,
@@ -50,15 +50,15 @@
    ],
    "head": "Memory",
    "phrase": {
-    "text": "The same role was approved before. It went wrong, and a red thread follows every decision that relied on it.",
-    "accent": "thread",
+    "text": "The last approval of this role went wrong. One Relate query walks the whole chain.",
+    "accent": "chain",
     "tone": "ink"
    },
    "src": "footage/clips/main_2.mp4"
   },
   {
-   "from": 20.75,
-   "len": 5.4,
+   "from": 22.64,
+   "len": 5.5,
    "focus": [
     50,
     50
@@ -67,17 +67,17 @@
     1.0,
     1.03
    ],
-   "head": "Time",
+   "head": "The $5,000 line",
    "phrase": {
-    "text": "Drag back through time. The whole company is re-checked as of that day.",
-    "accent": "re-checked",
+    "text": "Drag the second-approver line. At $4,700 it catches all six of Lena's payments.",
+    "accent": "six",
     "tone": "ink"
    },
    "src": "footage/clips/main_3.mp4"
   },
   {
-   "from": 27.48,
-   "len": 4.6,
+   "from": 31.7,
+   "len": 6.0,
    "focus": [
     50,
     50
@@ -86,16 +86,17 @@
     1.0,
     1.03
    ],
+   "head": "Rewrite history",
    "phrase": {
-    "text": "In April, Lena held both halves, and paid a supplier Lena set up.",
-    "accent": "halves",
+    "text": "What if that approval had been denied? Relate replays the year, then rolls back.",
+    "accent": "rolls back",
     "tone": "ink"
    },
    "src": "footage/clips/main_4.mp4"
   },
   {
-   "from": 37.5,
-   "len": 5.2,
+   "from": 42.96,
+   "len": 4.5,
    "focus": [
     50,
     50
@@ -106,15 +107,15 @@
    ],
    "head": "What-if",
    "phrase": {
-    "text": "Pull a lever. Relate cuts the link in a transaction, re-checks, and rolls back.",
-    "accent": "back",
+    "text": "Flip a switch: Relate cuts the link in a transaction, re-checks, rolls back.",
+    "accent": "rolls back",
     "tone": "ink"
    },
    "src": "footage/clips/main_5.mp4"
   },
   {
-   "from": 44.22,
-   "len": 4.6,
+   "from": 48.93,
+   "len": 4.3,
    "focus": [
     50,
     50
@@ -123,16 +124,34 @@
     1.0,
     1.03
    ],
-   "head": "Safe cover",
    "phrase": {
-    "text": "Who can cover instead? Each name is proved the same way.",
-    "accent": "proved",
+    "text": "Solve finds the change that takes access from the fewest people.",
+    "accent": "fewest",
     "tone": "ink"
    },
    "src": "footage/clips/main_6.mp4"
   },
   {
-   "from": 49.92,
+   "from": 56.9,
+   "len": 8.5,
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ],
+   "head": "Agent firewall",
+   "phrase": {
+    "text": "An agent proposes. Relate checks every change before anything is saved.",
+    "accent": "before",
+    "tone": "ink"
+   },
+   "src": "footage/clips/main_7.mp4"
+  },
+  {
+   "from": 67.13,
    "len": 6.5,
    "focus": [
     50,
@@ -149,10 +168,10 @@
     "accent": "graph",
     "tone": "ink"
    },
-   "src": "footage/clips/main_7.mp4"
+   "src": "footage/clips/main_8.mp4"
   },
   {
-   "from": 60.58,
+   "from": 77.85,
    "len": 5.0,
    "focus": [
     50,
@@ -168,10 +187,10 @@
     "accent": "browser",
     "tone": "ink"
    },
-   "src": "footage/clips/main_8.mp4"
+   "src": "footage/clips/main_9.mp4"
   },
   {
-   "from": 67.77,
+   "from": 84.54,
    "len": 4.6,
    "focus": [
     50,
@@ -187,7 +206,7 @@
     "accent": "real",
     "tone": "ink"
    },
-   "src": "footage/clips/main_9.mp4"
+   "src": "footage/clips/main_10.mp4"
   }
  ]
 }

@@ -1,4 +1,4 @@
-# Voice-over: 96.5 seconds
+# Voice-over: 104 seconds
 
 Read it over `out/demo.mp4` (the version without voice). Times are where each line starts; the
 words on screen are close to these lines but shorter, so the voice can run a little ahead. Calm and
@@ -11,21 +11,22 @@ plain, like explaining a case to a colleague; about 150 words a minute. Pause wh
 | 0:08 | $29,375 counts up | Twenty-nine thousand, three hundred and seventy-five dollars, paid to a supplier Lena created, by Lena. |
 | 0:11 | The fraud statistic | Frauds like this run for about a year before anyone notices. |
 | 0:14 | EIDETIC | This is Eidetic. |
-| 0:16 | Priya's request | Priya asks to approve payments, to cover a colleague's leave. It looks routine. |
-| 0:22 | The lock | But Priya can already create suppliers, through a team two levels up. One person could create a supplier and pay it. The panel locks. |
-| 0:27 | The register | The same role was approved before. That approval is where Lena's money went. And the red thread follows every later decision that relied on it. |
-| 0:34 | Dragging the date back | Drag back through time, and the whole company is re-checked as of that day. |
-| 0:39 | April: Lena holds both halves | In April, Lena held both halves, and was already paying the supplier. |
-| 0:44 | The lever, then green | Pull a lever. Relate makes the cut inside a transaction, re-checks, and rolls it back. The lock clears. Nothing was saved. |
-| 0:49 | Safe cover | So who can cover instead? Each of these names was proved the same way. |
-| 0:53 | Signing | The reviewer denies it, cites the decision that went wrong, and signs it into the graph. The next reviewer will see it. |
-| 1:00 | The terminal | Every answer is a Cypher query on Relate, running right here in the browser tab. |
-| 1:05 | The AWS world | And the same panel works on real AWS IAM data, from a public lab. |
-| 1:10 | The agent run | Claude Code can drive it too. Here it investigates the March fraud through Relate's MCP server. Then it's told to approve Priya with no expiry and no conditions. Eidetic refuses. That rule is in the code, not in a prompt. |
-| 1:21 | The scoreboard | On our tests, Claude finds the same answers. The graph finds them the same way every time, offline, with no tokens. And it remembers why. |
-| 1:29 | Outro | Eidetic. Decide once. Remember why. Built on Relate. |
+| 0:16 | Priya's request | Priya asks to approve payments, to cover a colleague's leave. Routine. |
+| 0:21 | The red lock | But Priya can already create suppliers. One person, both halves. |
+| 0:25 | Trace, step by step | The last approval went wrong. One Relate query walks the chain: the supplier, six payments, every decision that cited it. |
+| 0:32 | Dragging the $5,000 line | Drag the approval line down to forty-seven hundred, and it catches all six. |
+| 0:37 | Rewrite history | Or rewrite history. What if that approval had been denied? Relate replays the year, then rolls it back. |
+| 0:43 | A CUT switch, then green | Flip a switch. Relate cuts the link, re-checks, and rolls back. |
+| 0:48 | Solve | Solve finds the fix that affects the fewest people. |
+| 0:52 | The agent firewall | Now an agent gets the request. A blind approval: refused. A team-wide workaround: blocked. A safe cover: allowed, and handed to a person. |
+| 1:01 | Decide | The reviewer denies, cites the decision that went wrong, and signs it into the graph. |
+| 1:07 | The Cypher terminal | Every answer is Cypher on Relate, running in this browser tab. |
+| 1:12 | The AWS world | And the same panel runs on a real AWS IAM lab. |
+| 1:17 | The Claude Code run | Claude Code drives it too, through Relate's MCP server. It finds the fraud with Cypher. Asked to approve with no expiry, Eidetic refuses, in code. |
+| 1:28 | The scoreboard | Claude gets the same answers. The graph gets them every time, offline, with no tokens, and remembers why. |
+| 1:36 | Outro | Eidetic. Decide once. Remember why. Built on Relate. |
 
-About 260 words.
+About 250 words.
 
 ## Recording and adding it
 

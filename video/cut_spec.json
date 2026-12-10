@@ -5,7 +5,7 @@
   {
    "at": "route",
    "off": -0.3,
-   "len": 6.0,
+   "len": 5.0,
    "head": "The request",
    "phrase": {
     "text": "Priya asks to approve payments, to cover a colleague's leave.",
@@ -24,7 +24,7 @@
   {
    "at": "lock",
    "off": 0.0,
-   "len": 4.2,
+   "len": 3.6,
    "phrase": {
     "text": "But Priya can already create suppliers, through a team two levels up.",
     "accent": "suppliers",
@@ -40,13 +40,13 @@
    ]
   },
   {
-   "at": "register",
+   "at": "trace",
    "off": 0.3,
    "len": 7.0,
    "head": "Memory",
    "phrase": {
-    "text": "The same role was approved before. It went wrong, and a red thread follows every decision that relied on it.",
-    "accent": "thread",
+    "text": "The last approval of this role went wrong. One Relate query walks the whole chain.",
+    "accent": "chain",
     "tone": "ink"
    },
    "focus": [
@@ -59,13 +59,13 @@
    ]
   },
   {
-   "at": "scrub",
-   "off": -0.6,
-   "len": 5.4,
-   "head": "Time",
+   "at": "line",
+   "off": -0.5,
+   "len": 5.5,
+   "head": "The $5,000 line",
    "phrase": {
-    "text": "Drag back through time. The whole company is re-checked as of that day.",
-    "accent": "re-checked",
+    "text": "Drag the second-approver line. At $4,700 it catches all six of Lena's payments.",
+    "accent": "six",
     "tone": "ink"
    },
    "focus": [
@@ -78,12 +78,13 @@
    ]
   },
   {
-   "at": "april",
-   "off": 0.3,
-   "len": 4.6,
+   "at": "rewrite",
+   "off": 0.2,
+   "len": 6.0,
+   "head": "Rewrite history",
    "phrase": {
-    "text": "In April, Lena held both halves, and paid a supplier Lena set up.",
-    "accent": "halves",
+    "text": "What if that approval had been denied? Relate replays the year, then rolls back.",
+    "accent": "rolls back",
     "tone": "ink"
    },
    "focus": [
@@ -96,13 +97,13 @@
    ]
   },
   {
-   "at": "lever",
-   "off": -0.8,
-   "len": 5.2,
+   "at": "cut",
+   "off": -1.0,
+   "len": 4.5,
    "head": "What-if",
    "phrase": {
-    "text": "Pull a lever. Relate cuts the link in a transaction, re-checks, and rolls back.",
-    "accent": "back",
+    "text": "Flip a switch: Relate cuts the link in a transaction, re-checks, rolls back.",
+    "accent": "rolls back",
     "tone": "ink"
    },
    "focus": [
@@ -115,13 +116,31 @@
    ]
   },
   {
-   "at": "cover",
+   "at": "solve",
    "off": 0.2,
-   "len": 4.6,
-   "head": "Safe cover",
+   "len": 4.3,
    "phrase": {
-    "text": "Who can cover instead? Each name is proved the same way.",
-    "accent": "proved",
+    "text": "Solve finds the change that takes access from the fewest people.",
+    "accent": "fewest",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "agent",
+   "off": 0.2,
+   "len": 8.5,
+   "head": "Agent firewall",
+   "phrase": {
+    "text": "An agent proposes. Relate checks every change before anything is saved.",
+    "accent": "before",
     "tone": "ink"
    },
    "focus": [
