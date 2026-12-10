@@ -21,6 +21,7 @@ const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dnum = (iso) => Date.parse(iso + "T00:00:00Z") / 864e5;
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const clipMid = (s, n) => (s.length > n ? s.slice(0, Math.ceil(n * 0.4)) + "…" + s.slice(s.length - Math.floor(n * 0.6) + 1) : s);  // long IAM names differ at the end
 const fmtMs = (ms) => (ms == null ? "–" : ms < 10 ? `${ms.toFixed(2)} ms` : `${Math.round(ms)} ms`);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -213,7 +214,7 @@ function layout(check, size = $("stage").getBoundingClientRect()) {
     const k = check.risks.find((x) => x.risk === l.risk);
     Object.assign(l, { name: k.name, why: k.why, severity: k.severity, toxic: k.toxic_role, exists: k.already_exists });
   }
-  return { W, H, check, tracks, nodes: [...nodes.values()], segs: [...segs.values()], locks: [...locks.values()], step };
+  return { W, H, lane, check, tracks, nodes: [...nodes.values()], segs: [...segs.values()], locks: [...locks.values()], step };
 }
 
 // 45° and 90° only, like a signal-box diagram: run level, cross over at 45°, run level into the next node
@@ -245,11 +246,11 @@ function drawTracks(L, { animate = false } = {}) {
   }
   // nodes and labels
   for (const n of L.nodes) {
-    const label = clip(n.name, n.kind === "permission" ? 26 : 24);
+    const label = clipMid(n.name, n.kind === "permission" ? 26 : 24);
     if (n.kind === "person") {
       g.push(sv("circle", { class: "btn", cx: n.x, cy: n.y, r: 11, stroke: "var(--engrave)" }), sv("circle", { cx: n.x, cy: n.y, r: 4, fill: "var(--engrave)" }),
-        sv("text", { x: n.x, y: n.y - 20, "text-anchor": "middle", "font-size": 13, "font-weight": 700, text: label }, sv("title", { text: n.name })),
-        sv("text", { class: "kind", x: n.x, y: n.y + 26, "text-anchor": "middle", text: "ENTRANCE" }));
+        sv("text", { x: Math.max(8, n.x - 12), y: n.y - 20, "font-size": 13, "font-weight": 700, text: label }, sv("title", { text: n.name })),
+        sv("text", { class: "kind", x: Math.max(8, n.x - 12), y: n.y + 26, text: "ENTRANCE" }));
     } else if (n.asked) {
       g.push(sv("circle", { class: "btn", cx: n.x, cy: n.y, r: 11, stroke: "var(--amber)" }), sv("circle", { cx: n.x, cy: n.y, r: 4, fill: "var(--amber)" }),
         sv("text", { x: n.x, y: n.y - 19, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--amber)", style: "fill:var(--amber)", text: label }, sv("title", { text: n.name })),
@@ -291,7 +292,7 @@ function drawTracks(L, { animate = false } = {}) {
     placed.add(id);
     const dy = Math.abs(s.b.y - s.a.y), dx = s.b.x - s.a.x, run = Math.min(dy, dx * 0.8);
     const start = dy < 0.5 ? s.a.x : s.a.x + (dx - run) / 2 + run;  // where the track runs level into b
-    const mx = (start + s.b.x) / 2, my = s.b.y + 56;  // below the track, midway between the two nodes
+    const mx = (start + s.b.x) / 2, my = s.b.y + 10 + Math.min(20, L.lane * 0.3);  // below the track, midway between nodes, clear of the next lane
     const pulled = S.pulled && S.pulled.key.join("|") === id;
     const lever = sv("g", { class: "lever" + (pulled ? " pulled" : ""), tabindex: 0, role: "button", "data-lever": id,
       "aria-label": `Pull lever: ${f.change}. ${f.effect}`, transform: `translate(${mx},${my - 30})`,
@@ -665,7 +666,7 @@ async function presets() {
     ["This request's routes", `MATCH path = (p:Person {id: '${S.check?.person.id ?? ""}'})-[:MEMBER_OF]->{0,5}(:Person|Team)-[:HAS_ROLE]->(:Role)-[:GRANTS]->(:Permission)-[:PART_OF]->(:Risk)\nRETURN [n IN nodes(path) | coalesce(n.name, n.id)] AS route LIMIT 20`],
   ];
   fill($("presets"), el("div", { class: "h", text: "THIS PANEL" }), ...own.map(([t, c]) => el("button", { onclick: () => { $("cypher").value = c; runCypher(); }, text: t })),
-    list.length ? el("div", { class: "h", text: "DOCS/EXPLORE.MD" }) : null, ...list.map((x) => el("button", { onclick: () => { $("cypher").value = x.query; runCypher(); }, text: x.title })));
+    ...(S.world === "harbourline" && !local ? [list.length ? el("div", { class: "h", text: "DOCS/EXPLORE.MD · HARBOURLINE" }) : null, ...list.map((x) => el("button", { onclick: () => { $("cypher").value = x.query; runCypher(); }, text: x.title }))] : []));
 }
 async function runCypher(profile = false) {
   const text = $("cypher").value.trim();

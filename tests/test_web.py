@@ -250,3 +250,52 @@ class Worlds(Served):
         status, data = self.call("POST", "/api/cypher", {"world": "iam-vulnerable", "query": "MATCH (p:Person) RETURN count(p) AS n"})
         self.assertEqual(json.loads(data)["rows"], [{"n": 32}])
         self.assertFalse(Path(db.ROOT, "data", "worlds", "iam-vulnerable", "work").exists(), "tests wrote into the repo")
+
+
+@unittest.skipUnless(shutil.which("node") and Path(db.ROOT, "node_modules", "@relate", "relate-wasm").exists(),
+                     "needs Node and `npm install` (relate-wasm 1.6.0)")
+class Dropped(unittest.TestCase):
+    """An org dropped into the page is checked like `eidetic import` and answers like the Python server."""
+
+    def run_node(self, csv_text, calls=(), as_of="2026-06-01"):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp, "job.json")
+            job.write_text(json.dumps({"csv": csv_text, "kit": web.kit(), "calls": list(calls), "as_of": as_of}), encoding="utf-8")
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "dropped.mjs")), str(job)], capture_output=True, text=True,
+                                 encoding="utf-8", timeout=300)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return json.loads(run.stdout)
+
+    def test_same_checks_and_answers(self):
+        from eidetic.build import read
+        from eidetic.check import check, scan
+        csv_text = worlds.template()
+        broken = dict(csv_text)
+        broken["grants"] = csv_text["grants"].replace("2026-01-01", "01/01/2026")
+        broken["role_permissions"] = csv_text["role_permissions"] + "R-NOPE,deploy.prod\n"
+        broken["risks"] = csv_text["risks"].replace("approve.change\n", "deploy.prod\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in broken.items():
+                Path(tmp, f"{name}.csv").write_text(text, encoding="utf-8")
+            want = worlds.problems(read(Path(tmp)))
+        self.assertTrue(want)
+        self.assertEqual(self.run_node(broken)["problems"], want)
+        self.assertEqual(self.run_node({k: v for k, v in csv_text.items() if k != "teams"})["problems"],
+                         ["teams.csv is missing (columns: id, name, level, parent_id)"])
+        got = self.run_node(csv_text, [("/api/check?person=Ada+Example&role=Change+Approver&as_of=2026-06-01", None),
+                                       ("/api/scan?as_of=2026-06-01", None)])
+        self.assertEqual(got["problems"], [])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(worlds, "WORLDS", Path(tmp, "worlds")):
+            src = Path(tmp, "src"); src.mkdir()
+            for name, text in csv_text.items():
+                Path(src, f"{name}.csv").write_text(text, encoding="utf-8")
+            home = worlds.import_world(src, "example", {"title": "Example", "as_of": "2026-06-01", "inbox": []})
+            conn = db.connect(home / "seed", read_only=True)
+            try:
+                want_check = check(conn, "Ada Example", "Change Approver", "2026-06-01")
+                want_scan = scan(conn, "2026-06-01")
+            finally:
+                conn.close()
+        self.assertEqual(canon(got["answers"][0]["ok"])["risks"], canon(json.loads(json.dumps(want_check, default=str)))["risks"])
+        self.assertEqual(canon(got["answers"][1]["ok"])["conflicts"], canon(json.loads(json.dumps(want_scan, default=str)))["conflicts"])
