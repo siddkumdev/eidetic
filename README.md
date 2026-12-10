@@ -6,7 +6,7 @@ separation-of-duties checker with a memory, on [Relate](https://github.com/relat
 **[Open the live demo](https://siddkumdev.github.io/eidetic/demo/)**: Relate runs in your browser tab (relate-wasm), nothing to install.
 **[Judges: 1, 5 or 15 minutes](JUDGES.md)** · [graph model](docs/graph-model.md) · [eval](eval/RESULTS.md) · [hard eval](eval/HARD.md)
 
-![Priya's request: the route locks on RISK-01, the register's red thread follows CITES from the decision that went wrong](docs/hero.png)
+![Priya's request for Payment Approver: two routes meet at a red lock on RISK-01 Fake supplier, with CUT switches on each link and the year's payments along the bottom](docs/hero.png)
 
 ```
 pip install -r requirements.txt
@@ -175,7 +175,7 @@ that must never both be pulled. The words on it are plain English; only the look
 - **The $5,000 line** on the payment strip is draggable. Relate re-counts, at each height, how many
   payments would need a second approver and how many payments to a supplier the payer set up it would
   have caught; payers who bunched three or more payments to one supplier just under the line are named.
-  At $4,700 it catches all six of Lena's, for six more second approvals in the year.
+  At $4,700 it catches all six of Lena's payments, and in this invented data no other payment.
 - **Precedents**: past decisions on the same forbidden pair, with who decided and why. A red thread
   follows `CITES` from the approval that went wrong to every decision that relied on it. Search runs on
   Relate's full-text index. **What if this had been denied?** turns a past approval into a denial inside a
@@ -203,7 +203,7 @@ graph (`eidetic/hard.py`), and the Python and browser engines are compared call 
 The [live demo](https://siddkumdev.github.io/eidetic/demo/) is the same panel built by
 `python -m eidetic site` into `docs/demo`: each world's graph as JSON, the queries from
 `eidetic/queries.py`, and `eidetic/static/api.js`, which answers the panel's calls on
-`@relate/relate-wasm` 1.6.0 (1.5.0 has no transactions, which the levers need). Decisions recorded
+`@relate/relate-wasm` 1.6.0 (1.5.0 has no transactions, which the cut switches and every rehearsal need). Decisions recorded
 there last until you reload. It loads relate-wasm from jsDelivr and fonts (B612, Newsreader) from
 Google Fonts, so it needs an internet connection. The earlier page is still at `/classic`.
 
