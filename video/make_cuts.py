@@ -59,6 +59,6 @@ for sec, cuts in out.items():
                         "-g", "1", "-bf", "0", "-avoid_negative_ts", "make_zero", "-use_editlist", "0", "-pix_fmt", "yuv420p",
                         "-an", str(clips / name)], check=True)  # screen footage has no sound
         c["src"] = f"footage/clips/{name}"
-(here / "src" / "cuts.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+(here / "src" / "cuts.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
 print("anchors:", {k: round(v, 1) for k, v in anchors.items()})
 print(f"footage seconds used: {sum(c['len'] for s in out.values() for c in s):.1f}; missing anchors: {missing or 'none'}")
