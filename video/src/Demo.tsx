@@ -5,6 +5,7 @@ import { OUTRO_DURATION, Outro } from './shots';
 import { Agent, AGENT, Backdrop, CardClip, CardFrame, COLD_CARD, Cold3, Head, Phrase, PROOF2, REVEAL, Reveal, Scoreboard, TITLE2, TitleCard, Tone } from './scenes';
 import { loadFonts } from './theme';
 import cutsJson from './cuts.json';
+import spoken from './voice.json';
 
 export const FPS = 30;
 
@@ -14,6 +15,14 @@ type Cut = { from: number; src: string; len: number; rate?: number; focus?: [num
 export const CUTS = cutsJson as unknown as Record<string, Cut[]>;
 
 const sec = (s: number) => Math.round(s * FPS);
+
+// The music dips under each spoken line (src/voice.json, from build_voice.py) and comes back up between lines.
+const UNDER = 0.28, BETWEEN = 0.6, DOWN = 0.25, UP = 0.6;
+const duck = (t: number) => {
+  let k = 0;
+  for (const [a, b] of spoken as number[][]) k = Math.max(k, Math.min(1, (t - (a - DOWN)) / DOWN, ((b + UP) - t) / UP));
+  return BETWEEN - (BETWEEN - UNDER) * Math.max(0, k);
+};
 
 export const layout = () => {
   const t = { cold: 0, title: REVEAL + COLD_CARD } as Record<string, number>;
@@ -70,7 +79,7 @@ export const Demo: React.FC<{ music: boolean; voice?: boolean }> = ({ music, voi
       <Sequence from={t.proof} durationInFrames={AGENT}><Agent /></Sequence>
       <Sequence from={t.proof + AGENT} durationInFrames={PROOF2 - AGENT}><Scoreboard /></Sequence>
       <Sequence from={t.outro} durationInFrames={OUTRO_DURATION}><Outro dark /></Sequence>
-      {music && <Audio src={staticFile('music/bed.wav')} volume={voice ? 0.22 : 0.35} />}
+      {music && <Audio src={staticFile('music/bed.wav')} volume={(f) => (voice ? duck(f / FPS) : 0.35)} />}
       {voice && <Audio src={staticFile('voice/voiceover.wav')} />}
     </AbsoluteFill>
   );

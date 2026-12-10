@@ -15,7 +15,7 @@ SR = 44100
 BEAT = 60 / 100
 FPS = 30
 # section lengths in frames, as in src/scenes.tsx and src/shots.tsx (REVEAL + COLD_CARD, TITLE2, PROOF2, OUTRO_DURATION)
-COLD, TITLE, PROOF, OUTRO = 330 + 84, 78, 570, 240  # PROOF = AGENT + SCORE
+COLD, TITLE, PROOF, OUTRO = 456 + 84, 78, 585, 240  # PROOF = AGENT + SCORE
 
 here = Path(__file__).parent
 main = sum(round(c["len"] * FPS) for c in json.loads((here / "src" / "cuts.json").read_text(encoding="utf-8"))["main"])

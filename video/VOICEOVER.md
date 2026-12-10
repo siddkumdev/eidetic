@@ -29,14 +29,18 @@ About 220 words. Each line is at most about 2.5 words a second for its slot.
 
 ## Recording and adding it
 
-1. Record a mono or stereo WAV of the whole read, starting at 0:00, and save it as
-   `video/public/voice/voiceover.wav`.
-2. Render with the voice. The music drops lower underneath it:
+The voice was recorded as two takes, with a pause after every line: `video/public/voice/raw/part1.wav` (every line up
+to the AWS world) and `part2.wav` (the Claude line again, the scoreboard, the outro). They stay out of git.
+
+1. `python build_voice.py` learns the room hum from the pauses and subtracts it (`clean_voice.py`), evens out the voice,
+   cuts each line at its pauses (the `LINES` table) and places it on its beat. It writes `public/voice/voiceover.wav`
+   (-16 LUFS) and `src/voice.json`, where each line falls.
+2. `python music.py`, then render. The music dips under each line and comes back up between them:
    ```
    npx remotion render src/index.ts Demo out/demo-voice.mp4 --props="{\"music\":true,\"voice\":true}"
    ```
-3. If a line runs long, move its start in the recording rather than speeding up your voice; the
-   footage leaves a second or two of slack between most beats.
+The opening is paced to the voice: each record card appears as it is named, and the cards join on "Same person".
+The times in the table above are the script's; the final cut runs 1:49, and build_voice.py prints where each line lands.
 
 Rules this script keeps:
 - Harbourline Supplies, Lena, Priya and everyone else are invented; the outro and README say so.

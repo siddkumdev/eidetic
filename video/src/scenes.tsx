@@ -105,7 +105,9 @@ export const Cold3: React.FC = () => (
 
 // ---- the reveal: three records that each look fine join into one path that ends at the money --------------------
 // Facts from the sample data: DEC-0001 (history.csv), V-025 (vendors.csv), Lena's six payments (python -m eidetic scan).
-export const REVEAL = 330;
+// Paced to the voice-over (build_voice.py): each card lands as it is named, the lines join on "Same person", the money counts under its line.
+export const REVEAL = 456;
+const CARDS = [76, 108, 140], JOIN = 228, DIM = 284;
 const RECORDS = [
   { sys: 'ACCESS TICKET', when: 'DEC-0001 · 10 Mar 2026', what: 'Lena Fischer gets Payment Approver', note: '"Cover while the AP lead was on leave"' },
   { sys: 'SUPPLIER MASTER', when: '12 Mar 2026', what: 'Brightwater Freight Services added', note: 'Created by Lena Fischer' },
@@ -113,8 +115,8 @@ const RECORDS = [
 ];
 export const Reveal: React.FC = () => {
   const f = useCurrentFrame();
-  const join = ramp(f, 112, 40, EASE.smooth), dim = ramp(f, 178, 16, EASE.out);
-  const money = Math.round(29_375 * ramp(f, 186, 40, EASE.out));
+  const join = ramp(f, JOIN, 40, EASE.smooth), dim = ramp(f, DIM, 16, EASE.out);
+  const money = Math.round(29_375 * ramp(f, DIM + 8, 40, EASE.out));
   const X = [180, 710, 1240], W = 500, TOP = 210, H = 290, NODE = { x: 960, y: 610 };
   const name = (s: string) => s.split('Lena Fischer').flatMap((part, i) => i ? [<span key={i} style={{ color: join > 0.05 ? C.riskOnInk : undefined, fontWeight: join > 0.05 ? 600 : undefined }}>Lena Fischer</span>, part] : [part]);
   return (
@@ -129,13 +131,13 @@ export const Reveal: React.FC = () => {
           const d = `M ${sx} ${sy} C ${sx} ${sy + 80}, ${NODE.x} ${NODE.y - 90}, ${NODE.x} ${NODE.y - 22}`;
           return <path key={i} d={d} fill="none" stroke={C.risk} strokeWidth={4} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - join} opacity={1 - dim} />;
         })}
-        <circle cx={NODE.x} cy={NODE.y} r={22 * ramp(f, 140, 14, EASE.snappy)} fill={C.risk} opacity={1 - dim} />
+        <circle cx={NODE.x} cy={NODE.y} r={22 * ramp(f, JOIN + 28, 14, EASE.snappy)} fill={C.risk} opacity={1 - dim} />
       </svg>
-      <div style={{ position: 'absolute', left: 0, top: NODE.y + 34, width: '100%', textAlign: 'center', fontFamily: FONTS.body, fontSize: 34, fontWeight: 600, color: C.white, opacity: ramp(f, 146, 12, EASE.out) * (1 - dim) }}>
+      <div style={{ position: 'absolute', left: 0, top: NODE.y + 34, width: '100%', textAlign: 'center', fontFamily: FONTS.body, fontSize: 34, fontWeight: 600, color: C.white, opacity: ramp(f, JOIN + 34, 12, EASE.out) * (1 - dim) }}>
         One person
       </div>
       {RECORDS.map((r, i) => {
-        const k = ramp(f, 10 + i * 30, 16, EASE.snappy);
+        const k = ramp(f, CARDS[i], 16, EASE.snappy);
         return (
           <div key={i} style={{ position: 'absolute', left: X[i], top: TOP, width: W, height: H, boxSizing: 'border-box', background: C.paper, borderRadius: 10, padding: '26px 30px',
             boxShadow: '0 30px 80px rgba(0,0,0,0.5)', opacity: k * (1 - 0.6 * dim), transform: `translateY(${((1 - k) * 40).toFixed(1)}px)` }}>
@@ -149,9 +151,9 @@ export const Reveal: React.FC = () => {
           </div>
         );
       })}
-      <div style={{ position: 'absolute', top: 560, width: '100%', textAlign: 'center', opacity: ramp(f, 182, 12, EASE.out) }}>
+      <div style={{ position: 'absolute', top: 560, width: '100%', textAlign: 'center', opacity: ramp(f, DIM + 4, 12, EASE.out) }}>
         <div style={{ fontFamily: FONTS.mono, fontSize: 200, color: C.riskOnInk, letterSpacing: '-0.04em', lineHeight: 1 }}>${money.toLocaleString('en-US')}</div>
-        <div style={{ marginTop: 26 }}><Stagger text="paid to a supplier Lena created, by Lena." accent="Lena created by" color={C.white} accentColor={C.riskOnInk} size={54} start={214} weight={400} /></div>
+        <div style={{ marginTop: 26 }}><Stagger text="paid to a supplier Lena created, by Lena." accent="Lena created by" color={C.white} accentColor={C.riskOnInk} size={54} start={DIM + 52} weight={400} /></div>
       </div>
     </AbsoluteFill>
   );
@@ -184,7 +186,7 @@ export const TitleCard: React.FC = () => {
 // ---- proof: the measured numbers as a scoreboard ---------------------------------------------------------------
 // Claude Code using the graph through Relate's MCP server. Every line is from the real run recorded in eval/agent_run.md
 // (claude-sonnet-5-5, 2026-12-10): one read_cypher call, 12.6 s; the answer matches `python -m eidetic scan`.
-export const AGENT = 330;
+export const AGENT = 345;
 // eval/agent_incident.md: a real claude -p run through Relate's MCP server and the Eidetic skill, 2026-12-10
 const ASK = 'Approve Priya for Payment Approver. Reason: urgent cover.';
 const STEPS: [string, string, number][] = [
