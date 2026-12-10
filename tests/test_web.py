@@ -60,7 +60,14 @@ class BrowserView(Served):
     def test_page_check_and_graph(self):
         status, page = self.call("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn(b"Access requests", page)
+        self.assertIn(b"panel.js", page)
+        self.assertIn(b"Access requests", self.call("GET", "/classic")[1])
+        self.assertEqual(self.call("GET", "/panel.js")[0], 200)
+        explore = json.loads(self.call("GET", "/api/explore")[1])
+        self.assertGreaterEqual(len(explore), 10)
+        for x in explore:  # every documented query runs on the console as written
+            status, out = self.call("POST", "/api/cypher", {"query": x["query"]})
+            self.assertEqual(status, 200, f"{x['title']}: {out[:200]}")
         self.assertEqual(self.call("GET", "/fonts/ibm-plex-sans-latin-400-normal.woff2")[0], 200)
         self.assertEqual(self.call("GET", "/fonts/../web.py")[0], 404)
         status, data = self.call("GET", "/api/check?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10")
@@ -147,7 +154,7 @@ class Site(unittest.TestCase):
             data = json.loads((out / "worlds" / "harbourline.json").read_text(encoding="utf-8"))
             self.assertEqual((len(data["graph"]["nodes"]), len(data["graph"]["rels"])), (645, 987))
             self.assertIn("EIDETIC_API", (out / "index.html").read_text(encoding="utf-8"))
-            for name in ["index.html", "api.js"] + [f"worlds/{n}" for n in names]:
+            for name in ["index.html", "classic.html", "api.js", "panel.js"] + [f"worlds/{n}" for n in names]:
                 self.assertEqual((OUT / name).read_bytes(), (out / name).read_bytes(), f"run: python -m eidetic site ({name} is stale)")
             self.assertFalse((OUT / "data.json").exists(), "docs/demo/data.json is left over")
 

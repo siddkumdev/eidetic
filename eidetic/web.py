@@ -1,5 +1,6 @@
 """One-screen browser view: `python -m eidetic ui`. Standard library only; works on data/work."""
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,7 +14,8 @@ from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
 
 STATIC = Path(__file__).with_name("static")
 ASSETS = {p.name: p for p in STATIC.glob("*.js")} | {p.name: p for p in STATIC.glob("*.css")}
-PAGE = STATIC / "index.html"
+PAGE = STATIC / "panel.html"
+CLASSIC = STATIC / "index.html"  # the earlier one-screen view, kept at /classic
 FONTS = {p.name: p for p in (STATIC / "fonts").glob("*.woff2")}
 def with_query(found):
     # a role that is risky by itself is found by Q2, not by the route query
@@ -75,6 +77,22 @@ def inbox(conn, as_of, items):
     return {"as_of": as_of, "requests": out}
 
 
+def explore():
+    """The numbered queries in docs/explore.md, for the panel's terminal."""
+    text = (db.ROOT / "docs" / "explore.md").read_text(encoding="utf-8")
+    return [{"title": re.sub(r"^\d+\.\s*", "", title), "query": query.strip()}
+            for title, query in re.findall(r"^## (\d+\..*?)\n.*?```cypher\n(.*?)```", text, flags=re.S | re.M)]
+
+
+def kit():
+    """What a page needs to load and check a dropped-in org with relate-wasm: the same columns, statements and queries."""
+    from . import build, decide as decide_mod, queries as q
+    found = {k: v for k, v in vars(q).items() if k.isupper()}
+    found |= {k: globals()[k] for k in ("NAMES", "DECIDED", "GRAPH_NODES", "GRAPH_LINKS")}
+    found |= {k: getattr(decide_mod, k) for k in ("SAVE", "TRIGGERS", "CITES", "GRANT")}
+    return {"columns": worlds.COLUMNS, "steps": build.STEPS, "queries": found}
+
+
 def explain(conn, ask):
     """The profiled plan behind what the page shows: the request's check, or the company-wide scan."""
     if ask.get("what") == "scan":
@@ -132,8 +150,8 @@ class Handler(BaseHTTPRequestHandler):
         ask = {k: v[0] for k, v in parse_qs(url.query).items()}
         get = lambda work: run(True, work, ask.get("world"))
         try:
-            if url.path == "/":
-                self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            if url.path in ("/", "/classic"):
+                self.send(200, (PAGE if url.path == "/" else CLASSIC).read_bytes(), "text/html; charset=utf-8")
             elif url.path[1:] in ASSETS:
                 kind = "text/javascript" if url.path.endswith(".js") else "text/css"
                 self.send(200, ASSETS[url.path[1:]].read_bytes(), kind + "; charset=utf-8")
@@ -157,6 +175,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, get(lambda c, w: {"runtime": "python", "relate": f"relate-db {version('relate-db')}",
                                                  "store": "data/work" if w["name"] == "harbourline" else f"data/worlds/{w['name']}/work",
                                                  "world": w, "load_ms": None}))
+            elif url.path == "/api/explore":
+                self.send(200, explore())
+            elif url.path == "/api/kit":
+                self.send(200, kit())
             elif url.path == "/api/worlds":
                 self.send(200, [{k: v for k, v in w.items() if k not in ("seed", "inbox")} for w in worlds.listed()])
             elif url.path == "/api/cover":

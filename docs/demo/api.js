@@ -28,13 +28,18 @@ export async function open(source) {
   const started = performance.now();
   const dated = (keys, v) => keys.map((k) => `, ${v}.${k} = date(x.p.${k})`).join("");
   const groups = (items, key) => items.reduce((g, x) => ((g[key(x)] ??= []).push(x), g), {});
-  for (const ns of Object.values(groups(data.graph.nodes, (n) => n.l.join(":") + "|" + n.d))) {
-    rows(`UNWIND $xs AS x CREATE (n:${ns[0].l.join(":")}) SET n = x.p, n._k = x.k${dated(ns[0].d, "n")}`, { xs: ns });
+  if (data.tables) {  // a dropped-in org: the same load statements as `python -m eidetic import` (build.STEPS)
+    const prepared = prepare(data.tables);
+    for (const [name, query] of data.steps) if (prepared[name].length) rows("UNWIND $rows AS r " + query, { rows: prepared[name] });
+  } else {
+    for (const ns of Object.values(groups(data.graph.nodes, (n) => n.l.join(":") + "|" + n.d))) {
+      rows(`UNWIND $xs AS x CREATE (n:${ns[0].l.join(":")}) SET n = x.p, n._k = x.k${dated(ns[0].d, "n")}`, { xs: ns });
+    }
+    for (const rs of Object.values(groups(data.graph.rels, (r) => r.t + "|" + r.d))) {
+      rows(`UNWIND $xs AS x MATCH (a {_k: x.a}), (b {_k: x.b}) CREATE (a)-[r:${rs[0].t}]->(b) SET r = x.p${dated(rs[0].d, "r")}`, { xs: rs });
+    }
+    rows("MATCH (n) REMOVE n._k");
   }
-  for (const rs of Object.values(groups(data.graph.rels, (r) => r.t + "|" + r.d))) {
-    rows(`UNWIND $xs AS x MATCH (a {_k: x.a}), (b {_k: x.b}) CREATE (a)-[r:${rs[0].t}]->(b) SET r = x.p${dated(rs[0].d, "r")}`, { xs: rs });
-  }
-  rows("MATCH (n) REMOVE n._k");
   rows(Q.SEARCH_INDEX);
   const loadMs = Math.round(performance.now() - started);
 
@@ -313,6 +318,8 @@ export async function open(source) {
     switch (url.pathname.slice(url.pathname.lastIndexOf("/api/"))) {
       case "/api/info": return { runtime: "browser", relate: RELATE, store: "this tab's memory", world: data.world, load_ms: loadMs };
       case "/api/worlds": return data.worlds;
+      case "/api/kit": return { columns: data.columns, steps: data.steps, queries: data.queries };
+      case "/api/explore": return data.explore ?? [];
       case "/api/names": return rows(Q.NAMES);
       case "/api/inbox": return inbox(ask.as_of || data.as_of);
       case "/api/check": return withQuery(check(need("person"), need("role"), need("as_of")));
@@ -338,3 +345,94 @@ export async function open(source) {
 
 const named = () => (new URLSearchParams(globalThis.location?.search).get("world") || "harbourline").replace(/[^a-z0-9-]/g, "");
 export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json`);
+
+// ---- a dropped-in org: CSV text to rows, and every problem named by file and line (the same checks as worlds.problems)
+export function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const [head, ...body] = rows.filter((r) => r.length > 1 || r[0] !== "");
+  return (body ?? []).map((r) => Object.fromEntries((head ?? []).map((h, i) => [h.trim(), r[i] === undefined || r[i] === "" ? null : r[i]])));
+}
+
+const LOAD_KEYS = ["people", "teams", "memberships", "permissions", "roles", "role_permissions", "risks", "grants", "history", "vendors", "payments"];
+function prepare(tables) {
+  const t = Object.fromEntries(LOAD_KEYS.map((k) => [k, tables[k] ?? []]));
+  const history = t.history.map((h) => ({ ...h, risks: h.risks ? h.risks.split(";") : [], cites: h.cites ? h.cites.split(";") : [] }));
+  return { ...t, history, team_parents: t.teams.filter((x) => x.parent_id),
+    risk_permissions: t.risks.flatMap((r) => [r.perm_a, r.perm_b].map((p) => ({ risk: r.id, permission: p }))),
+    approved: history.filter((h) => h.outcome === "approved") };
+}
+
+export function problems(tables, columns, limit = 30) {
+  const out = [], OPTIONAL = new Set(["history", "vendors", "payments"]), DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const say = (x) => { if (out.length < limit) out.push(x); };
+  for (const [name, cols] of Object.entries(columns)) {
+    if (!(name in tables)) { if (!OPTIONAL.has(name)) say(`${name}.csv is missing (columns: ${cols.join(", ")})`); continue; }
+    const rows = tables[name], missing = cols.filter((c) => rows.length && !(c in rows[0]));
+    if (missing.length) say(`${name}.csv lacks column(s): ${missing.join(", ")}`);
+  }
+  if (out.length) return out;
+  const t = Object.fromEntries(Object.keys(columns).map((k) => [k, tables[k] ?? []]));
+  const ids = {};
+  for (const name of ["people", "teams", "permissions", "roles", "risks", "vendors", "payments"]) {
+    const seen = new Set();
+    t[name].forEach((r, i) => {
+      if (!r.id) say(`${name}.csv line ${i + 2}: empty id`);
+      else if (seen.has(r.id)) say(`${name}.csv line ${i + 2}: id ${r.id} appears twice`);
+      seen.add(r.id);
+    });
+    ids[name] = seen;
+  }
+  const shared = [...ids.people].filter((x) => ids.teams.has(x)).sort();
+  if (shared.length) say(`people and teams share ids: ${shared.slice(0, 5).join(", ")}`);
+  const holders = new Set([...ids.people, ...ids.teams]);
+  const ref = (name, col, pool, label, required = true) => t[name].forEach((r, i) => {
+    const v = r[col] ?? null;
+    if (v === null && !required) return;
+    if (!pool.has(v)) say(`${name}.csv line ${i + 2}: ${col} '${v}' is not a known ${label}`);
+  });
+  const dates = (name, col, required) => t[name].forEach((r, i) => {
+    const v = r[col] ?? null;
+    if ((v || required) && !DATE.test(v ?? "")) say(`${name}.csv line ${i + 2}: ${col} '${v}' is not a date like 2026-12-10`);
+  });
+  ref("teams", "parent_id", ids.teams, "team", false);
+  ref("memberships", "person_id", holders, "person or team");
+  ref("memberships", "team_id", ids.teams, "team");
+  ref("roles", "owner_id", ids.people, "person", false);
+  ref("role_permissions", "role_id", ids.roles, "role");
+  ref("role_permissions", "permission_id", ids.permissions, "permission");
+  ref("grants", "holder_id", holders, "person or team");
+  ref("grants", "role_id", ids.roles, "role");
+  dates("grants", "since", true);
+  dates("grants", "expires", false);
+  t.teams.forEach((r, i) => { if (!/^\d+$/.test(r.level ?? "")) say(`teams.csv line ${i + 2}: level '${r.level}' is not a whole number`); });
+  t.risks.forEach((r, i) => {
+    for (const col of ["perm_a", "perm_b"]) if (!ids.permissions.has(r[col])) say(`risks.csv line ${i + 2}: ${col} '${r[col]}' is not a known permission`);
+    if (r.perm_a === r.perm_b) say(`risks.csv line ${i + 2}: a forbidden pair needs two different permissions`);
+  });
+  ref("history", "person_id", ids.people, "person");
+  ref("history", "approver_id", ids.people, "person");
+  ref("history", "role_id", ids.roles, "role");
+  dates("history", "decided_at", true);
+  dates("history", "expires", false);
+  t.history.forEach((r, i) => { if (!["approved", "denied"].includes(r.outcome)) say(`history.csv line ${i + 2}: outcome must be approved or denied`); });
+  ref("vendors", "created_by", ids.people, "person");
+  dates("vendors", "created_at", true);
+  ref("payments", "vendor_id", ids.vendors, "supplier");
+  ref("payments", "run_by", ids.people, "person");
+  dates("payments", "paid_at", true);
+  t.payments.forEach((r, i) => { if (!/^-?\d+$/.test(r.amount ?? "")) say(`payments.csv line ${i + 2}: amount '${r.amount}' is not whole dollars`); });
+  if (!t.people.length) say("people.csv has no rows");
+  return out;
+}

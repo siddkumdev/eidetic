@@ -6,11 +6,12 @@ import shutil
 from . import db, decide, queries, web
 
 OUT = db.ROOT / "docs" / "demo"
-HOOK = ('<script>window.EIDETIC_API = import("./api.js").then((m) => m.ready);</script>\n'
-        '<div style="position:fixed;bottom:0;left:0;right:0;z-index:99;background:#1a1a1a;color:#f4f1ea;'
-        'font:12px/1.6 \'IBM Plex Mono\',monospace;padding:4px 12px;text-align:center">'
-        'Live demo: Relate runs in this tab (relate-wasm). Decisions you record last until you reload. '
-        '<a style="color:inherit" href="https://github.com/siddkumdev/eidetic">Source</a></div>\n')
+LOAD = '<script>window.EIDETIC_API = import("./api.js").then((m) => m.ready);</script>\n'
+BANNER = ('<div style="position:fixed;bottom:0;left:0;right:0;z-index:99;background:#1a1a1a;color:#f4f1ea;'
+          'font:12px/1.6 \'IBM Plex Mono\',monospace;padding:4px 12px;text-align:center">'
+          'Live demo: Relate runs in this tab (relate-wasm). Decisions you record last until you reload. '
+          '<a style="color:inherit" href="https://github.com/siddkumdev/eidetic">Source</a></div>\n')
+ASSETS = ("api.js", "panel.js")
 
 
 def export(conn):
@@ -31,9 +32,9 @@ def export(conn):
 
 def build_site(out=OUT):
     from . import worlds
-    found = {k: v for k, v in vars(queries).items() if k.isupper()}
-    found |= {k: getattr(web, k) for k in ("NAMES", "DECIDED", "GRAPH_NODES", "GRAPH_LINKS")}
-    found |= {k: getattr(decide, k) for k in ("SAVE", "TRIGGERS", "CITES", "GRANT")}
+    kit = web.kit()
+    found = kit["queries"]
+    extra = {"columns": kit["columns"], "steps": kit["steps"], "explore": web.explore()}
     every = worlds.listed()
     listing = [{k: v for k, v in w.items() if k not in ("seed", "inbox")} for w in every]
     (out / "worlds").mkdir(parents=True, exist_ok=True)
@@ -47,12 +48,16 @@ def build_site(out=OUT):
         finally:
             conn.close()
         (out / "worlds" / f"{w['name']}.json").write_text(
-            json.dumps({"world": w, "worlds": listing, "as_of": w["as_of"], "inbox": w["inbox"], "queries": found, "graph": graph}),
+            json.dumps({"world": w, "worlds": listing, "as_of": w["as_of"], "inbox": w["inbox"], "queries": found, "graph": graph, **extra}),
             encoding="utf-8")
     page = web.PAGE.read_text(encoding="utf-8")
-    assert page.count("<script>") == 1, "the hook goes before the page's one script"
-    (out / "index.html").write_text(page.replace("<script>", HOOK + "<script>"), encoding="utf-8", newline="\n")
-    shutil.copy(web.STATIC / "api.js", out / "api.js")
+    assert page.count("<!--EIDETIC_HOOK-->") == 1, "the panel marks where Relate is loaded"
+    (out / "index.html").write_text(page.replace("<!--EIDETIC_HOOK-->", LOAD), encoding="utf-8", newline="\n")
+    classic = web.CLASSIC.read_text(encoding="utf-8")  # the earlier view, kept at classic.html
+    assert classic.count("<script>") == 1, "the hook goes before the classic page's one script"
+    (out / "classic.html").write_text(classic.replace("<script>", LOAD + BANNER + "<script>"), encoding="utf-8", newline="\n")
+    for name in ASSETS:
+        shutil.copy(web.STATIC / name, out / name)
     shutil.copytree(web.STATIC / "fonts", out / "fonts", dirs_exist_ok=True)
     (out.parent / ".nojekyll").touch()  # serve docs/ as plain files
     return out
