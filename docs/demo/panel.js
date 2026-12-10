@@ -32,6 +32,7 @@ const S = {
   tab: url.get("tab"), info: null, worlds: [], inbox: [], check: null, view: null, taint: [], timeline: null,
   proof: null, pulled: null, explain: null, decided: null, cover: null, scan: null,
 };
+window.eideticState = S;  // read by video/record.mjs to find dates on the strip
 function remember() {
   const q = new URLSearchParams();
   if (S.world !== "harbourline") q.set("world", S.world);
@@ -762,7 +763,7 @@ addEventListener("drop", async (e) => {
 
 addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select")) return;
-  if (e.key === "`") toggleConsole(!$("console").classList.contains("open"));
+  if (e.key === "`") { e.preventDefault(); toggleConsole(!$("console").classList.contains("open")); }  // or the backtick lands in the query box it focuses
   if (e.key === "Escape") { toggleConsole(false); closeDrawer(); tour(null); }
 });
 

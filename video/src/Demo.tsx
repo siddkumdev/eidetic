@@ -58,7 +58,7 @@ const Main: React.FC = () => {
   );
 };
 
-export const Demo: React.FC<{ music: boolean }> = ({ music }) => {
+export const Demo: React.FC<{ music: boolean; voice?: boolean }> = ({ music, voice = false }) => {
   loadFonts();
   const t = layout();
   return (
@@ -70,7 +70,8 @@ export const Demo: React.FC<{ music: boolean }> = ({ music }) => {
       <Sequence from={t.proof} durationInFrames={AGENT}><Agent /></Sequence>
       <Sequence from={t.proof + AGENT} durationInFrames={PROOF2 - AGENT}><Scoreboard /></Sequence>
       <Sequence from={t.outro} durationInFrames={OUTRO_DURATION}><Outro dark /></Sequence>
-      {music && <Audio src={staticFile('music/bed.wav')} volume={0.55} />}
+      {music && <Audio src={staticFile('music/bed.wav')} volume={voice ? 0.22 : 0.35} />}
+      {voice && <Audio src={staticFile('voice/voiceover.wav')} />}
     </AbsoluteFill>
   );
 };

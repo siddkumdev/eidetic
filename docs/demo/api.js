@@ -58,9 +58,9 @@ export async function open(source) {
   // --- What-if: changes inside a transaction that is always rolled back (check.whatif) ---
   let inTransaction = false;
   const holdings = (asOf) => new Map(rows(Q.HOLDS, { asOf }).map((r) => [r.person, [new Set(r.roles), new Set(r.perms)]]));
-  function whatif(asOf, { cuts = [], grants = [], probe = null, before = null } = {}) {
+  function whatif(asOf, { cuts = [], grants = [], probe = null, before = null, diff: compare = true } = {}) {
     if (inTransaction) throw new Error("A what-if cannot start inside another transaction");
-    before ??= holdings(asOf);
+    if (compare) before ??= holdings(asOf);  // the whole company's holdings: skipped when only the probe matters
     const t0 = performance.now();
     let after, seen;
     db.begin();
@@ -73,7 +73,7 @@ export async function open(source) {
       for (const [holder, role] of grants) {
         if (rows(Q.ADD_GRANT, { a: holder, b: role, asOf })[0].n !== 1) throw new BadInput(`Cannot grant ${role} to ${holder}`);
       }
-      after = holdings(asOf);
+      after = compare ? holdings(asOf) : null;
       seen = probe ? probe() : null;
     } finally {
       db.rollback();
@@ -86,7 +86,7 @@ export async function open(source) {
       const lr = [...roles].filter((r) => !r2.has(r)).sort(cmp), lp = [...ps].filter((q) => !p2.has(q)).sort(cmp);
       return lr.length || lp.length ? [[p, [lr, lp]]] : [];
     }));
-    return { lost: diff(before, after), gained: diff(after, before), probe: seen, ms, rolled_back: true };
+    return { lost: compare ? diff(before, after) : {}, gained: compare ? diff(after, before) : {}, probe: seen, ms, rolled_back: true };
   }
 
   function check(personText, roleText, asOf, fixes = true) {
@@ -171,7 +171,7 @@ export async function open(source) {
     const person = find("person", personText), role = find("role", roleText);
     const found = rows(Q.COVER, { person: person.id, role: role.id, asOf });
     for (const c of found) {
-      const run = whatif(asOf, { grants: [[c.id, role.id]], probe: () => rows(Q.SCAN_ONE, { person: c.id, asOf }) });
+      const run = whatif(asOf, { grants: [[c.id, role.id]], probe: () => rows(Q.SCAN_ONE, { person: c.id, asOf }), diff: false });
       const fresh = run.probe.filter((r) => r.route_ids.includes(role.id));
       const freshRisks = new Set(fresh.map((r) => r.risk));
       c.proof = { conflicts: fresh.length, existing: [...new Set(run.probe.map((r) => r.risk))].filter((r) => !freshRisks.has(r)).sort(cmp),

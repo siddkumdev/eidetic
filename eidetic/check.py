@@ -73,13 +73,13 @@ def holdings(conn, as_of):
     return {r["person"]: (set(r["roles"]), set(r["perms"])) for r in db.rows(conn, queries.HOLDS, {"asOf": as_of})}
 
 
-def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None):
+def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None, diff=True):
     """Make the changes inside a transaction, measure what they do, then roll back: nothing is ever saved.
 
     cuts: (kind, a, b) with kind member (a leaves team b), grant (a loses role b) or perm (role a loses permission b).
     grants: (holder, role) given for 30 days. Works on a read-only connection too: Relate lets a read-only
     transaction see its own changes and refuses to commit them, so a what-if can never be saved."""
-    before = before or holdings(conn, as_of)
+    before = before or (holdings(conn, as_of) if diff else {})  # diff=False: only the probe matters, skip the company-wide holdings
     was = conn.autocommit
     conn.autocommit = False
     started = time.perf_counter()
@@ -90,16 +90,16 @@ def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None):
         for holder, role in grants:
             if db.rows(conn, queries.ADD_GRANT, {"a": holder, "b": role, "asOf": as_of})[0]["n"] != 1:
                 raise BadInput(f"Cannot grant {role} to {holder}")
-        after = holdings(conn, as_of)
+        after = holdings(conn, as_of) if diff else {}
         seen = probe(conn) if probe else None
     finally:
         conn.rollback()
         conn.autocommit = was
     ms = round((time.perf_counter() - started) * 1000, 2)
     empty = (set(), set())
-    diff = lambda x, y: {p: (sorted(x[p][0] - y.get(p, empty)[0]), sorted(x[p][1] - y.get(p, empty)[1]))
+    changed = lambda x, y: {p: (sorted(x[p][0] - y.get(p, empty)[0]), sorted(x[p][1] - y.get(p, empty)[1]))
                          for p in x if x[p][0] - y.get(p, empty)[0] or x[p][1] - y.get(p, empty)[1]}
-    return {"lost": diff(before, after), "gained": diff(after, before), "probe": seen, "ms": ms, "rolled_back": True}
+    return {"lost": changed(before, after), "gained": changed(after, before), "probe": seen, "ms": ms, "rolled_back": True}
 
 
 def add_fixes(conn, risks, role, ask):
@@ -302,7 +302,7 @@ def cover(conn, person_text, role_text, as_of, prove=True):
     if prove:
         for c in found:
             run = whatif(conn, as_of, grants=[(c["id"], role["id"])],
-                         probe=lambda k, i=c["id"]: db.rows(k, queries.SCAN_ONE, {"person": i, "asOf": as_of}))
+                         probe=lambda k, i=c["id"]: db.rows(k, queries.SCAN_ONE, {"person": i, "asOf": as_of}), diff=False)
             new = [r for r in run["probe"] if role["id"] in r["route_ids"]]
             c["proof"] = {"conflicts": len(new), "existing": sorted({r["risk"] for r in run["probe"]} - {r["risk"] for r in new}),
                           "ms": run["ms"], "rolled_back": True}

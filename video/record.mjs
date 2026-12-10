@@ -1,12 +1,12 @@
 // Drives the real Eidetic page like a person would (a visible cursor, real clicks and typing), records every painted
 // frame through Chrome's screencast, and logs the beats SCRIPT.md needs to run/events.txt. Then builds run/raw.mp4.
-//   node record.mjs   (needs `python -m eidetic ui` running on :8457 and a fresh `python -m eidetic reset`)
+//   node record.mjs   (needs the static build served, e.g. the eidetic-pages preview on :8470; EIDETIC_URL overrides)
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const URL = 'http://127.0.0.1:8457';
+const URL = process.env.EIDETIC_URL || 'http://127.0.0.1:8470/demo/';
 const RUN = path.resolve('run');
 const FRAMES = path.join(RUN, 'frames');
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -19,7 +19,7 @@ addEventListener('DOMContentLoaded', () => {
   const s = document.createElement('style');
   s.textContent = 'html{scrollbar-width:none}::-webkit-scrollbar{display:none}' +
     '#vc{position:fixed;left:0;top:0;z-index:99999;pointer-events:none;width:22px;height:22px;transform:translate(-100px,-100px)}' +
-    '.vr{position:fixed;z-index:99998;pointer-events:none;width:36px;height:36px;margin:-18px 0 0 -18px;border:2px solid #0072b2;border-radius:50%;animation:vr .5s ease-out forwards}' +
+    '.vr{position:fixed;z-index:99998;pointer-events:none;width:36px;height:36px;margin:-18px 0 0 -18px;border:2px solid #f2a900;border-radius:50%;animation:vr .5s ease-out forwards}' +
     '@keyframes vr{from{transform:scale(.3);opacity:.9}to{transform:scale(1.4);opacity:0}}';
   document.head.append(s);
   const c = document.createElement('div'); c.id = 'vc';
@@ -30,7 +30,7 @@ addEventListener('DOMContentLoaded', () => {
 });`;
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--hide-scrollbars'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.2 });
 await context.addInitScript(CURSOR);
 const page = await context.newPage();
 const cdp = await context.newCDPSession(page);
@@ -51,7 +51,7 @@ const mark = (name, text = '') => { events.push(`${now().toFixed(2)} ${name} ${t
 const wait = (s) => page.waitForTimeout(s * 1000);
 
 // ---- moving like a person ------------------------------------------------------------------------------------
-let mx = 640, my = 360;
+let mx = 800, my = 450;
 async function moveTo(x, y, ms = 700) {
   const steps = Math.max(8, Math.round(ms / 16));
   const sx = mx, sy = my;
@@ -87,97 +87,91 @@ async function linePoint(selector) {
 }
 
 // ---- the run ------------------------------------------------------------------------------------------------
+// The live demo build: Relate runs in the tab (relate-wasm), so decisions made here vanish on reload; nothing to reset.
+const svgPoint = (sel) => page.evaluate((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, sel);
+const ready = () => page.waitForFunction(() => document.querySelectorAll('#tracks path').length > 2, null, { timeout: 30000 });
+
 await page.goto('about:blank');
-await page.setContent('<body style="margin:0;background:#f5f4f0"></body>');
+await page.setContent('<body style="margin:0;background:#16191a"></body>');
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
 await wait(0.5);
 
-// 1 Priya's request draws itself
-await page.goto(`${URL}/?ticket=AR-2051`);
-await page.waitForSelector('#figure svg');
-mark('route', 'Priya route starts drawing');
-await wait(6.5);
+// 1 Priya's request: the route draws itself and locks
+await page.goto(`${URL}?ticket=AR-2051`);
+await ready();
+mark('route', 'Priya route draws');
+await wait(5.0);
 
-// 2 the hidden half: isolate the held route
-mark('hover');
-const [hx, hy] = await linePoint('#figure .e[data-kind="held"] .edge');
-await moveTo(hx, hy, 900);
+// 2 the lock
+const [lx, ly] = await svgPoint('#tracks .lock');
+await moveTo(lx, ly, 900);
+mark('lock');
+await wait(3.0);
+
+// 3 the register and its red thread
+await click(page.locator('.tabs [data-tab="register"]'));
+mark('register');
+await wait(2.5);
+await hover(page.locator('#drawerBody .entry').last(), 900);
 await wait(3.5);
-await moveTo(940, 520, 600);
 
-// 3 the query lights up as the route redraws
-await click(page.locator('#result details.query summary'));
+// 4 back to April on the payment strip: the whole panel rechecks as of that day
+const strip = await page.locator('#graph').boundingBox();
+const xOf = (iso) => page.evaluate((d) => { const g = window.eideticState.graphX, svg = document.getElementById('graph'), b = svg.getBoundingClientRect();
+  const f = (Date.parse(d) - Date.parse(g.lo)) / (Date.parse(g.hi) - Date.parse(g.lo)); return b.left + (g.L + f * (g.R - g.L)) * b.width / svg.viewBox.baseVal.width; }, iso);
+const yStrip = strip.y + strip.height * 0.45;
+await moveTo(await xOf('2026-12-10'), yStrip, 800);
+await page.mouse.down();
+mark('scrub');
+await moveTo(await xOf('2026-04-08'), yStrip, 2200);
+await page.mouse.up();
 await wait(0.6);
-await click(page.locator('#replay'));
-mark('replay');
-await wait(0.3);
-await page.evaluate(() => document.querySelector('#cypher').scrollIntoView({ behavior: 'smooth', block: 'end' }));
-await moveTo(1200, 600, 600);
-await wait(5.5);
-await page.locator('#result details.query').evaluate((d) => { d.open = false; });
+await click(page.locator('.tabs [data-tab="survey"]'));
+mark('april');
+await wait(5.0);
 
-// 3b under the hood: Relate's own profile, then the same for the whole company
-await scrollTo('#engine', 'start');
-mark('engine');
-await hover(page.locator('#stars'), 900);
-await wait(5.5);
-await click(page.locator('#engine .switch button[data-what="scan"]'));
-mark('enginescan');
-await wait(5.5);
-
-// 4 memory, and what happened after the last approval
-await scrollTo('#beforeCard', 'center');
-mark('ledger');
-await hover(page.locator('#register li').nth(1).locator('.after'), 900);
-await wait(4);
-
-// 5 a person decides, citing the approval that went wrong
-mark('decide');
-await click(page.locator('#register .cite').nth(1));
-await wait(0.5);
-await click(page.locator('.seg label', { hasText: 'Deny' }));
-await click(page.locator('#reason'));
-await page.keyboard.type('DEC-0001 ended in payments to a self-made supplier', { delay: 34 });
-await wait(0.3);
-await click(page.locator('#save'));
-await page.waitForSelector('#record .receipt');
-await scrollTo('#decideCard', 'center');
-mark('saved');
-await wait(3.5);
-
-// 6 the money that already moved
-await moveTo(1000, 40, 700);
-await click(page.locator('#scanBtn'));
-await wait(0.6);
-mark('scan');
-await wait(3.5);
-await click(page.locator('#usedList summary').first());
-mark('lena');
-await wait(6.5);
-
-// 7 who could have made this payment alone, on its day
-await click(page.locator('#usedList .paid button').nth(2));
-mark('lookback');
+// 5 a lever: Relate cuts the link in a transaction, re-checks, rolls back
+await click(page.locator('#today'));
 await wait(1.2);
-await page.evaluate(() => document.querySelector('#usedList .who').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+await click(page.locator('.tabs [data-tab="survey"]'));  // closes the drawer
+await wait(0.8);
+const [vx, vy] = await svgPoint('#tracks .lever');
+await moveTo(vx, vy, 900);
+await wait(0.3);
+await page.mouse.down(); await page.mouse.up();
+mark('lever');
 await wait(4.5);
 
-// 8 rewind the whole company to a past day
-await scrollTo('#scanDate', 'center');
-await hover(page.locator('#scanDate'), 700);
-await page.locator('#scanDate').fill('2026-03-24');
-mark('rewind');
-await wait(1.0);
-await page.evaluate(() => document.querySelector('#scanList').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+// 6 safe cover
+await click(page.locator('.tabs [data-tab="cover"]'));
+mark('cover');
 await wait(4.5);
 
-// 9 the whole graph
-await moveTo(1150, 40, 700);
-await click(page.locator('#graphBtn'));
-mark('graph');
-await moveTo(1200, 650, 900);
-await wait(14);
-mark('end');
+// 7 sign the register: deny, with a reason, citing the decision that went wrong
+await click(page.locator('.tabs [data-tab="sign"]'));
+mark('sign');
+await wait(0.8);
+await click(page.locator('.outcome [data-v="denied"]'), 600);
+await click(page.locator('#reason'), 500);
+await page.keyboard.type('DEC-0001 ended in $29,375 to a self-made supplier. Offer a safe cover instead.', { delay: 22 });
+const cite = page.locator('input[name="cite"][value="DEC-0001"]');
+if (await cite.count()) await click(cite, 500);
+await click(page.locator('form.sign button[type="submit"]'), 600);
+mark('signed');
+await wait(3.5);
+
+// 8 the terminal: any read-only Cypher, with Relate's plan
+await page.keyboard.press('Backquote');
+mark('terminal');
+await wait(3.0);
+await click(page.locator('#presets button').nth(2), 700);
+await wait(3.0);
+
+// 9 another world: real AWS IAM from iam-vulnerable
+await page.goto(`${URL}?world=iam-vulnerable&ticket=IAM-100`);
+await ready();
+mark('aws');
+await wait(5.0);
 
 await cdp.send('Page.stopScreencast');
 await browser.close();

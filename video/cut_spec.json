@@ -8,204 +8,187 @@
    "len": 6.0,
    "head": "The request",
    "phrase": {
-    "text": "Priya asks to approve payments. Looks routine.",
-    "accent": "routine",
-    "tone": "ink"
-   },
-   "focus": [
-    45,
-    40
-   ],
-   "zoom": [
-    1.0,
-    1.25
-   ]
-  },
-  {
-   "at": "hover",
-   "off": 0.0,
-   "len": 4.6,
-   "phrase": {
-    "text": "Priya can already create suppliers, inherited from a parent team.",
-    "accent": "inherited",
-    "tone": "risk"
-   },
-   "focus": [
-    40,
-    36
-   ],
-   "zoom": [
-    1.25,
-    1.36
-   ]
-  },
-  {
-   "at": "replay",
-   "off": 0.4,
-   "len": 4.0,
-   "head": "On Relate",
-   "phrase": {
-    "text": "One Cypher query walks the whole team tree.",
-    "accent": "Cypher",
-    "tone": "ask"
-   },
-   "focus": [
-    62,
-    42
-   ],
-   "zoom": [
-    1.1,
-    1.2
-   ]
-  },
-  {
-   "at": "engine",
-   "off": 0.8,
-   "len": 4.0,
-   "head": "Under the hood",
-   "phrase": {
-    "text": "Relate's own plan: every hop up the team tree, profiled.",
-    "accent": "every hop",
-    "tone": "ask"
-   },
-   "focus": [
-    50,
-    42
-   ],
-   "zoom": [
-    1.0,
-    1.06
-   ]
-  },
-  {
-   "at": "ledger",
-   "off": 0.2,
-   "len": 5.4,
-   "head": "Memory",
-   "phrase": {
-    "text": "Here is that approval, on file, with what followed.",
-    "accent": "what followed.",
-    "tone": "risk"
-   },
-   "focus": [
-    100,
-    55
-   ],
-   "zoom": [
-    1.0,
-    1.08
-   ]
-  },
-  {
-   "at": "decide",
-   "off": 0.0,
-   "len": 7.0,
-   "phrase": {
-    "text": "The reviewer cites it, denies, and records why.",
-    "accent": "why",
-    "tone": "ink"
-   },
-   "focus": [
-    55,
-    85
-   ],
-   "zoom": [
-    1.1,
-    1.2
-   ],
-   "rate": 1.4
-  },
-  {
-   "at": "scan",
-   "off": 0.0,
-   "len": 4.0,
-   "head": "Follow the money",
-   "phrase": {
-    "text": "Money that already moved, across the whole company.",
-    "accent": "money",
-    "tone": "risk"
-   },
-   "focus": [
-    28,
-    14
-   ],
-   "zoom": [
-    1.25,
-    1.5
-   ]
-  },
-  {
-   "at": "lena",
-   "off": 0.3,
-   "len": 6.0,
-   "phrase": {
-    "text": "A supplier set up and paid six times, each under the $5,000 check.",
-    "accent": "$5,000",
+    "text": "Priya asks to approve payments, to cover a colleague's leave.",
+    "accent": "payments",
     "tone": "ink"
    },
    "focus": [
     50,
-    55
-   ],
-   "zoom": [
-    1.05,
-    1.15
-   ]
-  },
-  {
-   "at": "lookback",
-   "off": 0.0,
-   "len": 5.0,
-   "head": "Look back",
-   "phrase": {
-    "text": "Who could have made this payment alone that day? One person.",
-    "accent": "One person",
-    "tone": "ask"
-   },
-   "focus": [
-    50,
-    52
-   ],
-   "zoom": [
-    1.15,
-    1.25
-   ]
-  },
-  {
-   "at": "rewind",
-   "off": 0.0,
-   "len": 4.6,
-   "phrase": {
-    "text": "Rewind the whole company to any date.",
-    "accent": "any date",
-    "tone": "ask"
-   },
-   "focus": [
-    50,
-    56
-   ],
-   "zoom": [
-    1.1,
-    1.2
-   ]
-  },
-  {
-   "at": "graph",
-   "off": 0.5,
-   "len": 7.0,
-   "head": "One graph",
-   "phrase": {
-    "text": "People, teams, decisions and payments, in one Relate store.",
-    "accent": "Relate",
-    "tone": "ink"
-   },
-   "focus": [
-    62,
     50
    ],
    "zoom": [
     1.0,
-    1.35
+    1.03
+   ]
+  },
+  {
+   "at": "lock",
+   "off": 0.0,
+   "len": 4.2,
+   "phrase": {
+    "text": "But Priya can already create suppliers, through a team two levels up.",
+    "accent": "suppliers",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "register",
+   "off": 0.3,
+   "len": 7.0,
+   "head": "Memory",
+   "phrase": {
+    "text": "The same role was approved before. It went wrong, and a red thread follows every decision that relied on it.",
+    "accent": "thread",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "scrub",
+   "off": -0.6,
+   "len": 5.4,
+   "head": "Time",
+   "phrase": {
+    "text": "Drag back through time. The whole company is re-checked as of that day.",
+    "accent": "re-checked",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "april",
+   "off": 0.3,
+   "len": 4.6,
+   "phrase": {
+    "text": "In April, Lena held both halves, and paid a supplier Lena set up.",
+    "accent": "halves",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "lever",
+   "off": -0.8,
+   "len": 5.2,
+   "head": "What-if",
+   "phrase": {
+    "text": "Pull a lever. Relate cuts the link in a transaction, re-checks, and rolls back.",
+    "accent": "back",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "cover",
+   "off": 0.2,
+   "len": 4.6,
+   "head": "Safe cover",
+   "phrase": {
+    "text": "Who can cover instead? Each name is proved the same way.",
+    "accent": "proved",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "sign",
+   "off": 0.2,
+   "len": 6.5,
+   "head": "Decide",
+   "phrase": {
+    "text": "The reviewer denies, cites the decision that went wrong, and signs it into the graph.",
+    "accent": "graph",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ],
+   "rate": 1.4
+  },
+  {
+   "at": "terminal",
+   "off": 0.3,
+   "len": 5.0,
+   "head": "On Relate",
+   "phrase": {
+    "text": "Every answer is Cypher on Relate, running here in the browser tab.",
+    "accent": "browser",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ]
+  },
+  {
+   "at": "aws",
+   "off": 0.0,
+   "len": 4.6,
+   "head": "Real data",
+   "phrase": {
+    "text": "The same panel on a real AWS IAM lab, from a public repo.",
+    "accent": "real",
+    "tone": "ink"
+   },
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
    ]
   }
  ]

@@ -1,210 +1,193 @@
 {
  "main": [
   {
-   "from": 0.64,
+   "from": 1.86,
    "len": 6.0,
    "focus": [
-    45,
-    40
+    50,
+    50
    ],
    "zoom": [
     1.0,
-    1.25
+    1.03
    ],
    "head": "The request",
    "phrase": {
-    "text": "Priya asks to approve payments. Looks routine.",
-    "accent": "routine",
+    "text": "Priya asks to approve payments, to cover a colleague's leave.",
+    "accent": "payments",
     "tone": "ink"
    },
    "src": "footage/clips/main_0.mp4"
   },
   {
-   "from": 7.45,
-   "len": 4.6,
+   "from": 8.49,
+   "len": 4.2,
    "focus": [
-    40,
-    36
+    50,
+    50
    ],
    "zoom": [
-    1.25,
-    1.36
+    1.0,
+    1.03
    ],
    "phrase": {
-    "text": "Priya can already create suppliers, inherited from a parent team.",
-    "accent": "inherited",
-    "tone": "risk"
+    "text": "But Priya can already create suppliers, through a team two levels up.",
+    "accent": "suppliers",
+    "tone": "ink"
    },
    "src": "footage/clips/main_1.mp4"
   },
   {
-   "from": 16.85,
-   "len": 4.0,
+   "from": 13.09,
+   "len": 7.0,
    "focus": [
-    62,
-    42
+    50,
+    50
    ],
    "zoom": [
-    1.1,
-    1.2
+    1.0,
+    1.03
    ],
-   "head": "On Relate",
+   "head": "Memory",
    "phrase": {
-    "text": "One Cypher query walks the whole team tree.",
-    "accent": "Cypher",
-    "tone": "ask"
+    "text": "The same role was approved before. It went wrong, and a red thread follows every decision that relied on it.",
+    "accent": "thread",
+    "tone": "ink"
    },
    "src": "footage/clips/main_2.mp4"
   },
   {
-   "from": 25.07,
-   "len": 4.0,
+   "from": 20.75,
+   "len": 5.4,
    "focus": [
     50,
-    42
+    50
    ],
    "zoom": [
     1.0,
-    1.06
+    1.03
    ],
-   "head": "Under the hood",
+   "head": "Time",
    "phrase": {
-    "text": "Relate's own plan: every hop up the team tree, profiled.",
-    "accent": "every hop",
-    "tone": "ask"
+    "text": "Drag back through time. The whole company is re-checked as of that day.",
+    "accent": "re-checked",
+    "tone": "ink"
    },
    "src": "footage/clips/main_3.mp4"
   },
   {
-   "from": 39.11,
-   "len": 5.4,
+   "from": 27.48,
+   "len": 4.6,
    "focus": [
-    100,
-    55
+    50,
+    50
    ],
    "zoom": [
     1.0,
-    1.08
+    1.03
    ],
-   "head": "Memory",
    "phrase": {
-    "text": "Here is that approval, on file, with what followed.",
-    "accent": "what followed.",
-    "tone": "risk"
+    "text": "In April, Lena held both halves, and paid a supplier Lena set up.",
+    "accent": "halves",
+    "tone": "ink"
    },
    "src": "footage/clips/main_4.mp4"
   },
   {
-   "from": 44.32,
-   "len": 7.0,
+   "from": 37.5,
+   "len": 5.2,
    "focus": [
-    55,
-    85
+    50,
+    50
    ],
    "zoom": [
-    1.1,
-    1.2
+    1.0,
+    1.03
    ],
-   "rate": 1.4,
+   "head": "What-if",
    "phrase": {
-    "text": "The reviewer cites it, denies, and records why.",
-    "accent": "why",
+    "text": "Pull a lever. Relate cuts the link in a transaction, re-checks, and rolls back.",
+    "accent": "back",
     "tone": "ink"
    },
    "src": "footage/clips/main_5.mp4"
   },
   {
-   "from": 60.84,
-   "len": 4.0,
+   "from": 44.22,
+   "len": 4.6,
    "focus": [
-    28,
-    14
+    50,
+    50
    ],
    "zoom": [
-    1.25,
-    1.5
+    1.0,
+    1.03
    ],
-   "head": "Follow the money",
+   "head": "Safe cover",
    "phrase": {
-    "text": "Money that already moved, across the whole company.",
-    "accent": "money",
-    "tone": "risk"
+    "text": "Who can cover instead? Each name is proved the same way.",
+    "accent": "proved",
+    "tone": "ink"
    },
    "src": "footage/clips/main_6.mp4"
   },
   {
-   "from": 65.94,
-   "len": 6.0,
+   "from": 49.92,
+   "len": 6.5,
    "focus": [
     50,
-    55
+    50
    ],
    "zoom": [
-    1.05,
-    1.15
+    1.0,
+    1.03
    ],
+   "rate": 1.4,
+   "head": "Decide",
    "phrase": {
-    "text": "A supplier set up and paid six times, each under the $5,000 check.",
-    "accent": "$5,000",
+    "text": "The reviewer denies, cites the decision that went wrong, and signs it into the graph.",
+    "accent": "graph",
     "tone": "ink"
    },
    "src": "footage/clips/main_7.mp4"
   },
   {
-   "from": 73.42,
+   "from": 60.58,
    "len": 5.0,
    "focus": [
     50,
-    52
-   ],
-   "zoom": [
-    1.15,
-    1.25
-   ],
-   "head": "Look back",
-   "phrase": {
-    "text": "Who could have made this payment alone that day? One person.",
-    "accent": "One person",
-    "tone": "ask"
-   },
-   "src": "footage/clips/main_8.mp4"
-  },
-  {
-   "from": 81.3,
-   "len": 4.6,
-   "focus": [
-    50,
-    56
-   ],
-   "zoom": [
-    1.1,
-    1.2
-   ],
-   "phrase": {
-    "text": "Rewind the whole company to any date.",
-    "accent": "any date",
-    "tone": "ask"
-   },
-   "src": "footage/clips/main_9.mp4"
-  },
-  {
-   "from": 89.75,
-   "len": 7.0,
-   "focus": [
-    62,
     50
    ],
    "zoom": [
     1.0,
-    1.35
+    1.03
    ],
-   "head": "One graph",
+   "head": "On Relate",
    "phrase": {
-    "text": "People, teams, decisions and payments, in one Relate store.",
-    "accent": "Relate",
+    "text": "Every answer is Cypher on Relate, running here in the browser tab.",
+    "accent": "browser",
     "tone": "ink"
    },
-   "src": "footage/clips/main_10.mp4"
+   "src": "footage/clips/main_8.mp4"
+  },
+  {
+   "from": 67.77,
+   "len": 4.6,
+   "focus": [
+    50,
+    50
+   ],
+   "zoom": [
+    1.0,
+    1.03
+   ],
+   "head": "Real data",
+   "phrase": {
+    "text": "The same panel on a real AWS IAM lab, from a public repo.",
+    "accent": "real",
+    "tone": "ink"
+   },
+   "src": "footage/clips/main_9.mp4"
   }
  ]
 }

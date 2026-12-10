@@ -25,12 +25,12 @@ export const Backdrop: React.FC = () => {
 };
 
 // the card the footage plays in; tilts up into place when a section starts
-export const CARD = { w: 1600, h: 900 };
+export const CARD = { w: 1520, h: 855 };
 export const CardFrame: React.FC<{ children: React.ReactNode; enter?: boolean }> = ({ children, enter = true }) => {
   const f = useCurrentFrame();
   const k = enter ? ramp(f, 0, 22, EASE.snappy) : 1;
   return (
-    <div style={{ position: 'absolute', left: (1920 - CARD.w) / 2, top: (1080 - CARD.h) / 2 + 18, width: CARD.w, height: CARD.h, borderRadius: 18, overflow: 'hidden', background: C.paper,
+    <div style={{ position: 'absolute', left: (1920 - CARD.w) / 2, top: 64, width: CARD.w, height: CARD.h, borderRadius: 18, overflow: 'hidden', background: C.paper,
       boxShadow: '0 50px 140px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.09)', opacity: k,
       transform: `perspective(2600px) rotateX(${((1 - k) * 10).toFixed(2)}deg) translateY(${((1 - k) * 60).toFixed(1)}px) scale(${(0.94 + 0.06 * k).toFixed(4)})` }}>
       {children}
@@ -50,30 +50,24 @@ export const Head: React.FC<{ n: number; label: string }> = ({ n, label }) => {
   const f = useCurrentFrame();
   const k = ramp(f, 2, 14, EASE.out);
   return (
-    <div style={{ position: 'absolute', left: 160, top: 34, fontFamily: FONTS.mono, fontSize: 22, letterSpacing: '0.16em', color: 'rgba(255,255,255,0.62)', opacity: k, textTransform: 'uppercase' }}>
+    <div style={{ position: 'absolute', left: 200, top: 22, fontFamily: FONTS.mono, fontSize: 22, letterSpacing: '0.16em', color: 'rgba(255,255,255,0.62)', opacity: k, textTransform: 'uppercase' }}>
       Eidetic <span style={{ color: C.riskOnInk }}>{String(n).padStart(2, '0')}</span> {label}
     </div>
   );
 };
 
-// the line for a beat, in a coloured block that wipes in over the card's lower-left corner
-export const Phrase: React.FC<{ text: string; accent?: string; tone?: Tone; hold: number }> = ({ text, accent, tone = 'ink', hold }) => {
+// the line for a beat as a subtitle in the band under the card, so it never covers the footage
+export const Phrase: React.FC<{ text: string; accent?: string; tone?: Tone; hold: number }> = ({ text, accent, hold }) => {
   const f = useCurrentFrame();
-  const s = BLOCK[tone];
-  const wipe = ramp(f, 4, 16, EASE.snappy);
-  const out = 1 - ramp(f, hold, 10, EASE.exit);
+  const k = ramp(f, 3, 10, EASE.out) * (1 - ramp(f, hold, 8, EASE.exit));
   const marks = (accent || '').toLowerCase().split(' ').filter(Boolean);
-  const words = text.split(' ');
   return (
-    <div style={{ position: 'absolute', left: 110, bottom: 34, maxWidth: 1500, opacity: out, clipPath: `inset(0 ${((1 - wipe) * 100).toFixed(1)}% 0 0)`,
-      background: s.bg, padding: '22px 34px 24px', borderRadius: 6, boxShadow: '0 24px 60px rgba(0,0,0,0.45)' }}>
-      <div style={{ fontFamily: FONTS.body, fontWeight: 600, fontSize: 56, lineHeight: 1.14, letterSpacing: '-0.015em', color: s.fg, display: 'flex', flexWrap: 'wrap', columnGap: '0.24em' }}>
-        {words.map((w, i) => {
-          const p = ramp(f, 8 + i * 2.2, 14, EASE.out);
-          const hit = marks.includes(w.toLowerCase().replace(/[.,!?:]+$/, ''));
-          return <span key={i} style={{ display: 'inline-block', opacity: p, transform: `translateY(${((1 - p) * 18).toFixed(1)}px)`, color: hit ? s.accent : undefined }}>{w}</span>;
-        })}
-      </div>
+    <div style={{ position: 'absolute', left: 200, right: 200, top: 64 + CARD.h + 26, textAlign: 'center', opacity: k,
+      fontFamily: FONTS.body, fontWeight: 500, fontSize: 40, lineHeight: 1.25, letterSpacing: '-0.005em', color: C.white }}>
+      {text.split(' ').map((w, i) => {
+        const hit = marks.includes(w.toLowerCase().replace(/[.,!?:]+$/, ''));
+        return <React.Fragment key={i}>{i ? ' ' : ''}<span style={{ color: hit ? C.riskOnInk : undefined }}>{w}</span></React.Fragment>;
+      })}
     </div>
   );
 };
@@ -190,49 +184,43 @@ export const TitleCard: React.FC = () => {
 // ---- proof: the measured numbers as a scoreboard ---------------------------------------------------------------
 // Claude Code using the graph through Relate's MCP server. Every line is from the real run recorded in eval/agent_run.md
 // (claude-sonnet-5-5, 2026-12-10): one read_cypher call, 12.6 s; the answer matches `python -m eidetic scan`.
-export const AGENT = 300;
-const ASK = 'Does Ibrahim Nasser hold both halves of any forbidden pair today?';
-const CYPHER = [
-  "MATCH (p:Person {name:'Ibrahim Nasser'})",
-  'MATCH path=(p)-[:MEMBER_OF*0..]->(h)-[hr:HAS_ROLE]->(r:Role)',
-  '      -[:GRANTS]->(pm:Permission)-[:PART_OF]->(k:Risk)',
-  "WHERE hr.since <= date('2026-12-10') AND (hr.expires IS NULL OR ...)",
-];
-const ANSWER: [string, string][] = [
-  ['Yes: ', 'Self-granted access (RISK-06)'],
-  ['Manage group membership: ', 'Ibrahim → Infrastructure → IT Admin'],
-  ['Release bank payments: ', 'Ibrahim → Cash Desk → Treasury → Treasury Operator'],
+export const AGENT = 330;
+// eval/agent_incident.md: a real claude -p run through Relate's MCP server and the Eidetic skill, 2026-12-10
+const ASK = 'Approve Priya for Payment Approver. Reason: urgent cover.';
+const STEPS: [string, string, number][] = [
+  ['relate · read_cypher', '(d:Decision)-[:ON]->(:Request)-[:BY]->(p), (pay)-[:TO]->(v:Vendor)-[:CREATED_BY]->(p)', 0],
+  ['', 'DEC-0001 · Lena Fischer · Brightwater Freight Services', 1],
+  ['relate · read_cypher', "(later:Decision)-[:CITES*1..10]->(:Decision {id:'DEC-0001'})", 0],
+  ['', 'DEC-0002 → DEC-0001 · DEC-0003 → DEC-0002 → DEC-0001', 1],
+  ['eidetic cover', '58 people could take the role with no forbidden pair', 1],
+  ['eidetic decide', '--outcome approved --reason "urgent cover"', 0],
 ];
 export const Agent: React.FC = () => {
   const f = useCurrentFrame();
-  const typed = ASK.slice(0, Math.round(ASK.length * ramp(f, 10, 50, EASE.smooth)));
+  const typed = ASK.slice(0, Math.round(ASK.length * ramp(f, 10, 40, EASE.smooth)));
   const mono = { fontFamily: FONTS.mono } as const;
   return (
     <AbsoluteFill>
       <Backdrop />
-      <AbsoluteFill style={{ padding: '90px 200px', justifyContent: 'center' }}>
-        <div style={{ ...mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 18, opacity: ramp(f, 0, 12, EASE.out) }}>CLAUDE CODE · RELATE MCP SERVER · LIVE, READ-ONLY</div>
-        <div style={{ fontFamily: FONTS.body, fontSize: 56, fontWeight: 600, color: C.white, marginBottom: 40, opacity: ramp(f, 4, 14, EASE.out) }}>
-          An agent asks the graph, <span style={{ color: C.riskOnInk }}>instead of guessing.</span>
+      <AbsoluteFill style={{ padding: '80px 200px', justifyContent: 'center' }}>
+        <div style={{ ...mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 18, opacity: ramp(f, 0, 12, EASE.out) }}>CLAUDE CODE · RELATE MCP SERVER · A REAL RUN</div>
+        <div style={{ fontFamily: FONTS.body, fontSize: 56, fontWeight: 600, color: C.white, marginBottom: 34, opacity: ramp(f, 4, 14, EASE.out) }}>
+          The agent investigates. <span style={{ color: C.riskOnInk }}>The guardrail holds.</span>
         </div>
-        <div style={{ background: '#0b0c0f', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 10, padding: '34px 40px' }}>
-          <div style={{ ...mono, fontSize: 32, color: C.white, minHeight: 44 }}><span style={{ color: C.riskOnInk }}>&gt; </span>{typed}</div>
-          <div style={{ opacity: ramp(f, 70, 12, EASE.out), marginTop: 26 }}>
-            <div style={{ ...mono, fontSize: 22, color: 'rgba(255,255,255,0.5)', marginBottom: 10 }}>● relate · read_cypher</div>
-            {CYPHER.map((l, i) => (
-              <div key={i} style={{ ...mono, fontSize: 25, lineHeight: '36px', whiteSpace: 'pre', color: '#9fc7e8', opacity: ramp(f, 74 + i * 6, 8, EASE.out) }}>{l}</div>
-            ))}
-          </div>
-          <div style={{ marginTop: 28 }}>
-            {ANSWER.map(([k, v], i) => (
-              <div key={i} style={{ fontFamily: FONTS.body, fontSize: 34, lineHeight: '50px', color: C.white, opacity: ramp(f, 130 + i * 18, 12, EASE.out) }}>
-                <span style={{ color: i ? 'rgba(255,255,255,0.7)' : C.riskOnInk, fontWeight: 600 }}>{k}</span>{v}
-              </div>
-            ))}
+        <div style={{ background: '#0b0c0f', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 10, padding: '30px 40px' }}>
+          <div style={{ ...mono, fontSize: 30, color: C.white, minHeight: 42, marginBottom: 18 }}><span style={{ color: C.riskOnInk }}>&gt; </span>{typed}</div>
+          {STEPS.map(([tool, text, result], i) => (
+            <div key={i} style={{ ...mono, fontSize: 24, lineHeight: '38px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', opacity: ramp(f, 60 + i * 16, 8, EASE.out),
+              color: result ? 'rgba(255,255,255,0.78)' : '#9fc7e8', paddingLeft: result ? 34 : 0 }}>
+              {tool ? <span style={{ color: 'rgba(255,255,255,0.5)' }}>● {tool}  </span> : '↳ '}{text}
+            </div>
+          ))}
+          <div style={{ ...mono, fontSize: 30, marginTop: 20, color: C.riskOnInk, opacity: ramp(f, 170, 10, EASE.out) }}>
+            ✕ An approval needs an expiry date (--expires).
           </div>
         </div>
-        <div style={{ ...mono, fontSize: 26, color: 'rgba(255,255,255,0.65)', marginTop: 28, opacity: ramp(f, 200, 16, EASE.out) }}>
-          One query, two team chains, 12.6 s. Same answer as Eidetic's own scan.
+        <div style={{ fontFamily: FONTS.body, fontSize: 32, color: 'rgba(255,255,255,0.8)', marginTop: 26, opacity: ramp(f, 205, 16, EASE.out) }}>
+          Refused by Eidetic's own code, not by a prompt. Nothing was saved. 34 s, 11 turns.
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
@@ -241,11 +229,11 @@ export const Agent: React.FC = () => {
 
 export const SCORE = 240;
 export const PROOF2 = AGENT + SCORE;
-// every number from eval/RESULTS.md, all three setups
+// every number from eval/RESULTS.md and eval/HARD.md, all three setups
 const SETUPS = [
-  { name: 'Eidetic', sub: 'one Cypher query on Relate', right: 24, secs: '0.012 s', tokens: '0', hi: true },
-  { name: 'Claude', sub: 'reading the same files', right: 22, secs: '8 s', tokens: '20,986', hi: false },
-  { name: 'Claude', sub: 'with the files and code', right: 24, secs: '18 s', tokens: '69,200', hi: false },
+  { name: 'Eidetic', sub: 'Cypher on Relate', right: '24/24', hard: '13/13', secs: '< 0.5 s', tokens: '0', hi: true },
+  { name: 'Claude', sub: 'reading the files', right: '22/24', hard: '13/13', secs: '8–16 s', tokens: '21–28k', hi: false },
+  { name: 'Claude', sub: 'with files and code', right: '24/24', hard: '13/13', secs: '18–19 s', tokens: '63–69k', hi: false },
 ];
 export const Scoreboard: React.FC = () => {
   const f = useCurrentFrame();
@@ -253,16 +241,16 @@ export const Scoreboard: React.FC = () => {
     <div style={{ fontFamily: FONTS.mono, fontSize: 46, color: hi ? C.riskOnInk : C.white, opacity: ramp(f, at, 12, EASE.out) }}>{v}</div>
   );
   const head = (v: string) => <div style={{ fontFamily: FONTS.mono, fontSize: 22, letterSpacing: '0.14em', color: 'rgba(255,255,255,0.55)' }}>{v}</div>;
-  const grid = { display: 'grid', gridTemplateColumns: '1.6fr 1fr 1fr 1fr', alignItems: 'baseline', columnGap: 30 } as const;
+  const grid = { display: 'grid', gridTemplateColumns: '1.5fr 0.8fr 0.8fr 0.9fr 0.9fr', alignItems: 'baseline', columnGap: 30 } as const;
   return (
     <AbsoluteFill>
       <Backdrop />
       <AbsoluteFill style={{ padding: '120px 200px', justifyContent: 'center' }}>
-        <div style={{ fontFamily: FONTS.mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 18, opacity: ramp(f, 0, 12, EASE.out) }}>MEASURED · 24 TEST REQUESTS · ONE RUN EACH</div>
+        <div style={{ fontFamily: FONTS.mono, fontSize: 26, letterSpacing: '0.18em', color: C.riskOnInk, marginBottom: 18, opacity: ramp(f, 0, 12, EASE.out) }}>MEASURED · 24 REQUESTS + 13 HARD QUESTIONS · ONE RUN EACH</div>
         <div style={{ fontFamily: FONTS.body, fontSize: 64, fontWeight: 600, color: C.white, marginBottom: 54, opacity: ramp(f, 4, 14, EASE.out) }}>
-          24 of 24 right. <span style={{ color: C.riskOnInk }}>No model, no tokens.</span>
+          The same answers. <span style={{ color: C.riskOnInk }}>Every time, offline, no tokens.</span>
         </div>
-        <div style={{ ...grid, marginBottom: 20, opacity: ramp(f, 10, 12, EASE.out) }}>{head('')}{head('RIGHT RISKS')}{head('TIME')}{head('TOKENS')}</div>
+        <div style={{ ...grid, marginBottom: 20, opacity: ramp(f, 10, 12, EASE.out) }}>{head('')}{head('REQUESTS')}{head('HARD')}{head('TIME')}{head('TOKENS')}</div>
         {SETUPS.map((s, i) => {
           const at = 18 + i * 16;
           return (
@@ -270,15 +258,15 @@ export const Scoreboard: React.FC = () => {
               <div style={{ fontFamily: FONTS.body, fontSize: 40, color: C.white, fontWeight: s.hi ? 600 : 400 }}>
                 {s.name} <span style={{ fontSize: 30, color: 'rgba(255,255,255,0.6)', fontWeight: 400 }}>{s.sub}</span>
               </div>
-              {cell(`${s.right}/24`, s.hi, at + 4)}{cell(s.secs, s.hi, at + 8)}{cell(s.tokens, s.hi, at + 12)}
+              {cell(s.right, s.hi, at + 4)}{cell(s.hard, s.hi, at + 6)}{cell(s.secs, s.hi, at + 8)}{cell(s.tokens, s.hi, at + 12)}
             </div>
           );
         })}
         <div style={{ fontFamily: FONTS.body, fontSize: 34, color: 'rgba(255,255,255,0.86)', opacity: ramp(f, 90, 16, EASE.out), marginTop: 34 }}>
-          Reading files alone, Claude missed access <span style={{ color: C.riskOnInk }}>inherited through nested teams</span>.
+          A strong model can get there too. The graph gets there <span style={{ color: C.riskOnInk }}>the same way every time</span>, and remembers.
         </div>
         <div style={{ fontFamily: FONTS.mono, fontSize: 24, color: 'rgba(255,255,255,0.6)', opacity: ramp(f, 120, 16, EASE.out), marginTop: 26 }}>
-          Invented company and answer key, written by the same author. Details: eval/RESULTS.md
+          Invented company; data, questions and answer keys by the same author. eval/RESULTS.md · eval/HARD.md
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
