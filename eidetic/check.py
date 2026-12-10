@@ -172,7 +172,7 @@ def scan(conn, as_of):
             "person": {k: row[k] for k in ("name", "title", "dept")} | {"id": row["person"]},
             "risk": row["risk"], "name": row["risk_name"], "why": row["why"], "severity": row["severity"],
             "toxic_role": False, "already_exists": True, "would_gain": [], "routes": []})
-        hit["routes"].append({"already_has": row["perm"], "route": row["route"], "decision": row["decision"],
+        hit["routes"].append({"already_has": row["perm"], "route": row["route"], "ids": row["route_ids"], "decision": row["decision"],
                               "conditions": row["conditions"], "expires": row["expires"]})
     order = {"high": 0, "medium": 1}
     used = db.rows(conn, queries.SELF_PAID, {"asOf": as_of})
@@ -246,3 +246,31 @@ def render(result):
     out += ["", f"Result: {count} risk{'' if count == 1 else 's'} found."
             + (" A person must decide." if count else "")]
     return "\n".join(out)
+
+
+def profile(conn, query, params, runs=5):
+    """How Relate ran a query: its plan in execution order with each step's measured work, and the median time."""
+    cursor = conn.execute("PROFILE " + query, params)
+    rows = cursor.fetchall()
+    summary = cursor.consume()
+    steps = []
+
+    def walk(node):  # children run first
+        for child in node.get("children") or []:
+            walk(child)
+        done = node.get("actual") or {}
+        steps.append({"operator": node["operator"], "details": node["details"], "rows": done.get("rows"),
+                      "db_hits": done.get("db_hits") or 0, "time_ms": done.get("time_ms") or 0,
+                      "hops": done.get("hops") or 0, "walks": done.get("neighbor_walks") or 0})
+
+    walk(summary.plan["root"])
+    times = []
+    for _ in range(runs):
+        cursor = conn.execute(query, params)
+        cursor.fetchall()
+        times.append(cursor.consume().elapsed_ms)
+    store = db.rows(conn, "MATCH (n) RETURN count(n) AS nodes")[0] | db.rows(conn, "MATCH ()-[r]->() RETURN count(r) AS rels")[0]
+    nodes = db.rows(conn, "MATCH (n) RETURN n.id AS id, labels(n)[0] AS label")
+    return {"steps": steps, "rows": len(rows), "nodes_list": nodes,
+            "parse_ms": summary.parse_ms, "plan_ms": summary.plan_ms, "execute_ms": summary.execute_ms,
+            "median_ms": sorted(times)[len(times) // 2], "runs": runs, "query": query.strip(), **store}

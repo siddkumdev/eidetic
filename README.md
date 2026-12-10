@@ -121,6 +121,12 @@ company. Pick one and a single screen shows:
 - **Your decision**: approve or deny with a reason. It is saved in the graph with the decisions you cited,
   you get a receipt with its id, and the next request on the same risk shows it above.
 
+- **Under the hood**: how Relate answered, from its own `PROFILE` of the query. The time to answer,
+  the plan step by step (index seeks, the walk up the team tree, the decision lookup) with rows,
+  database hits and time for each, and every record in the store drawn as a constellation, grouped
+  by kind, with the ones on the returned routes lit and joined. **Whole company** shows the same for
+  the company-wide scan.
+
 **Check anyone** at the bottom of the list checks any person and role. **Conflicts today** opens with
 the money that already moved (payments to a supplier the payer created), each payment with a
 **Who could have done this alone?** look-back, then everyone who holds a forbidden pair, with their

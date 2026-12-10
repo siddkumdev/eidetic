@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import db
-from .check import BadInput, check, payment, scan
+from .check import BadInput, check, payment, profile, scan
 from .generate import AS_OF, INBOX
 from .decide import decide
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
@@ -67,6 +67,16 @@ def inbox(conn, as_of):
     return {"as_of": as_of, "requests": out}
 
 
+def explain(conn, ask):
+    """The profiled plan behind what the page shows: the request's check, or the company-wide scan."""
+    if ask.get("what") == "scan":
+        return profile(conn, SCAN, {"asOf": ask["as_of"]})
+    found = check(conn, ask["person"], ask["role"], ask["as_of"])
+    query = with_query(found)["query"]
+    params = {"role": found["role"]["id"]} if query == Q2_TOXIC_ROLE.strip() else         {"person": found["person"]["id"], "role": found["role"]["id"], "asOf": ask["as_of"]}
+    return profile(conn, query, params)
+
+
 def run(read_only, work):
     with LOCK:
         conn = db.connect(store(), read_only=read_only)
@@ -113,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, run(True, lambda c: with_query(check(c, ask["person"], ask["role"], ask["as_of"]))))
             elif url.path == "/api/scan":
                 self.send(200, run(True, lambda c: dict(scan(c, ask.get("as_of") or AS_OF), query=SCAN.strip())))
+            elif url.path == "/api/explain":
+                self.send(200, run(True, lambda c: explain(c, ask)))
             elif url.path == "/api/payment":
                 self.send(200, run(True, lambda c: payment(c, ask["id"])))
             elif url.path == "/api/graph":

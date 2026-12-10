@@ -93,6 +93,7 @@ OPTIONAL MATCH (gd:Decision {{id: h.decision_id}})
 RETURN p.id AS person, p.name AS name, p.title AS title, p.dept AS dept,
   risk.id AS risk, risk.name AS risk_name, risk.why AS why, risk.severity AS severity, perm.id AS perm,
   [n IN nodes(path)[0..-1] | coalesce(n.name, n.id)] + [perm.id] AS route,
+  [n IN nodes(path)[0..-1] | n.id] + [perm.id] AS route_ids,
   h.decision_id AS decision, gd.conditions AS conditions, toString(h.expires) AS expires
 ORDER BY risk, name, perm, size(route)
 """

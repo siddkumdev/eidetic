@@ -162,3 +162,20 @@ class Money(unittest.TestCase):
         from eidetic.check import check
         found = check(self.conn, "Priya Nair", "ROLE-PAY-APPROVER", AS_OF)["risks"][0]["precedents"]
         self.assertEqual({p["decision"]: sum(p["self_paid"]) for p in found}, {"DEC-0001": 29375, "DEC-0002": 0, "DEC-0003": 0})
+
+
+class Profile(unittest.TestCase):
+    def test_profile_reports_relates_plan(self):
+        from eidetic.web import explain
+        conn = db.connect(db.SEED, read_only=True)
+        try:
+            found = explain(conn, {"person": "Priya Nair", "role": "Payment Approver", "as_of": AS_OF})
+            company = explain(conn, {"what": "scan", "as_of": AS_OF})
+        finally:
+            conn.close()
+        self.assertEqual(found["rows"], 1)
+        self.assertTrue(any("MEMBER_OF" in s["details"] for s in found["steps"]))
+        self.assertEqual(found["steps"][-1]["operator"], "ProduceResults")
+        self.assertEqual((found["nodes"], found["rels"], len(found["nodes_list"])), (645, 987, 645))
+        self.assertEqual(company["rows"], 4)
+        self.assertGreater(company["median_ms"], 0)
