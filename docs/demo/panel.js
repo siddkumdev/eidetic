@@ -1041,7 +1041,7 @@ async function loadFiles(all) {
   fill(body, el("p", { class: "note", text: `Reading ${files.length} files…` }));
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
-    const mod = await import("./api.js");
+    const mod = await import("./api.js?v=5ef5e973db");
     const tables = Object.fromEntries(await Promise.all(files.map(async (f) => [f.name.replace(/\.csv$/i, "").toLowerCase(), mod.parseCsv(await f.text())])));
     const kit = await api("/api/kit");
     const found = mod.problems(tables, kit.columns);

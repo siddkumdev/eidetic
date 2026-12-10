@@ -1,5 +1,6 @@
 """Write docs/demo: the browser view as a static site, with Relate running in the tab (relate-wasm)."""
 import datetime
+import hashlib
 import json
 import shutil
 
@@ -50,14 +51,23 @@ def build_site(out=OUT):
         (out / "worlds" / f"{w['name']}.json").write_text(
             json.dumps({"world": w, "worlds": listing, "as_of": w["as_of"], "inbox": w["inbox"], "queries": found, "graph": graph, **extra}),
             encoding="utf-8")
+    # Pages caches files for 10 minutes: every script and world URL carries a hash of this build, so a visitor
+    # never mixes a new page with an old api.js or world file
+    source = {name: (web.STATIC / name).read_text(encoding="utf-8") for name in ASSETS}
+    v = hashlib.sha256("".join(source.values()).encode() + b"".join(f.read_bytes() for f in sorted((out / "worlds").glob("*.json")))).hexdigest()[:10]
+    stamp = lambda text, old, new: (text.count(old) == 1 or exit(f"site: expected one {old!r}")) and text.replace(old, new)
+    load = stamp(LOAD, 'import("./api.js")', f'import("./api.js?v={v}")')
     page = web.PAGE.read_text(encoding="utf-8")
     assert page.count("<!--EIDETIC_HOOK-->") == 1, "the panel marks where Relate is loaded"
-    (out / "index.html").write_text(page.replace("<!--EIDETIC_HOOK-->", LOAD), encoding="utf-8", newline="\n")
+    page = stamp(page, 'src="panel.js"', f'src="panel.js?v={v}"')
+    (out / "index.html").write_text(page.replace("<!--EIDETIC_HOOK-->", load), encoding="utf-8", newline="\n")
     classic = web.CLASSIC.read_text(encoding="utf-8")  # the earlier view, kept at classic.html
     assert classic.count("<script>") == 1, "the hook goes before the classic page's one script"
-    (out / "classic.html").write_text(classic.replace("<script>", LOAD + BANNER + "<script>"), encoding="utf-8", newline="\n")
-    for name in ASSETS:
-        shutil.copy(web.STATIC / name, out / name)
+    (out / "classic.html").write_text(classic.replace("<script>", load + BANNER + "<script>"), encoding="utf-8", newline="\n")
+    source["panel.js"] = stamp(source["panel.js"], 'import("./api.js")', f'import("./api.js?v={v}")')
+    source["api.js"] = stamp(source["api.js"], "`worlds/${named()}.json`", f"`worlds/${{named()}}.json?v={v}`")
+    for name, text in source.items():
+        (out / name).write_text(text, encoding="utf-8", newline="\n")
     shutil.copytree(web.STATIC / "fonts", out / "fonts", dirs_exist_ok=True)
     (out.parent / ".nojekyll").touch()  # serve docs/ as plain files
     return out
