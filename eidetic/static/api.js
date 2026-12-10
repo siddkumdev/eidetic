@@ -239,7 +239,13 @@ export async function open(source) {
 
   // The console: one statement, with Relate's own timings. It runs on this tab's copy; a reload restores the seed.
   function cypher(query, params = {}, limit = 200) {
-    const out = envelope(query, params);
+    // the terminal is read-only, like the Python server's read-only connection: run inside a transaction that is
+    // always rolled back, and refuse anything that changed the graph
+    if (inTransaction) throw new Error("Busy: a what-if is running");
+    db.begin();
+    let out;
+    try { out = envelope(query, params); } finally { db.rollback(); }
+    if (Object.values(out.stats ?? {}).some((n) => typeof n === "number" && n > 0)) throw new BadInput("Refused: the terminal is read-only. Nothing was saved.");
     return { columns: out.columns, rows: out.rows.slice(0, limit), more: out.rows.length > limit,
       ms: { parse_ms: out.parse_ms, plan_ms: out.plan_ms, execute_ms: out.execute_ms, elapsed_ms: out.elapsed_ms },
       ...(out.plan ? { plan: out.plan } : {}) };

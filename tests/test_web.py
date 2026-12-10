@@ -222,6 +222,23 @@ class Parity(Served):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.compare([(p + ("&" if "?" in p else "?") + "world=iam-vulnerable", b) for p, b in calls], run.stdout)
 
+    def test_terminal_refuses_writes_in_both(self):
+        import subprocess
+        from eidetic.site import build_site
+        calls = [("/api/cypher", {"query": "CREATE (:Person {id: 'X'})"}), ("/api/cypher", {"query": "MATCH (p:Person {id: 'P-0219'}) SET p.name = 'M'"}),
+                 ("/api/cypher", {"query": "MATCH (p:Person {id: 'P-0219'}) RETURN p.name AS name"})]
+        with tempfile.TemporaryDirectory() as tmp:
+            site = build_site(Path(tmp, "demo"))
+            Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "parity.mjs")), str(site / "worlds" / "harbourline.json"), str(Path(tmp, "calls.json"))],
+                                 capture_output=True, text=True, encoding="utf-8", timeout=600)
+        got = [json.loads(line) for line in run.stdout.splitlines()]
+        self.assertEqual([("error" in g) for g in got], [True, True, False], run.stderr)
+        self.assertEqual(got[2]["ok"]["rows"], [{"name": "Priya Nair"}])
+        for path, body in calls[:2]:
+            self.assertNotEqual(self.call("POST", path, body)[0], 200)
+        self.assertIn("Priya Nair", self.call("POST", *calls[2])[1].decode("utf-8"))
+
     def compare(self, calls, stdout):
         browser = [json.loads(line) for line in stdout.splitlines()]
         self.assertEqual(len(browser), len(calls))
@@ -237,6 +254,8 @@ class Parity(Served):
 
 class Worlds(Served):
     def test_aws_world_through_the_server(self):
+        repo_work = Path(db.ROOT, "data", "worlds", "iam-vulnerable", "work")
+        mtime = repo_work.exists() and repo_work.stat().st_mtime  # a real `eidetic ui` may have made it; this test must not touch it
         status, data = self.call("GET", "/api/worlds")
         self.assertEqual([w["name"] for w in json.loads(data)], ["harbourline", "iam-vulnerable"])
         status, data = self.call("GET", "/api/inbox?world=iam-vulnerable")
@@ -249,7 +268,7 @@ class Worlds(Served):
         self.assertEqual(status, 400)
         status, data = self.call("POST", "/api/cypher", {"world": "iam-vulnerable", "query": "MATCH (p:Person) RETURN count(p) AS n"})
         self.assertEqual(json.loads(data)["rows"], [{"n": 32}])
-        self.assertFalse(Path(db.ROOT, "data", "worlds", "iam-vulnerable", "work").exists(), "tests wrote into the repo")
+        self.assertEqual(repo_work.exists() and repo_work.stat().st_mtime, mtime, "tests wrote into the repo")
 
 
 @unittest.skipUnless(shutil.which("node") and Path(db.ROOT, "node_modules", "@relate", "relate-wasm").exists(),

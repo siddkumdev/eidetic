@@ -175,7 +175,8 @@ def template():
                   {"id": "R-APPROVER", "name": "Change Approver", "system": "CI", "owner_id": "P-2"}],
         "role_permissions": [{"role_id": "R-DEPLOYER", "permission_id": "deploy.prod"},
                              {"role_id": "R-APPROVER", "permission_id": "approve.change"}],
-        "grants": [{"holder_id": "T-2", "role_id": "R-DEPLOYER", "since": "2026-01-01"}],
+        "grants": [{"holder_id": "T-2", "role_id": "R-DEPLOYER", "since": "2026-01-01"},
+                   {"holder_id": "P-2", "role_id": "R-APPROVER", "since": "2026-01-01"}],  # so the survey has one conflict to show
         "risks": [{"id": "RISK-1", "name": "Self-approved change", "why": "One person could approve and ship their own change",
                    "severity": "high", "perm_a": "deploy.prod", "perm_b": "approve.change"}],
     }

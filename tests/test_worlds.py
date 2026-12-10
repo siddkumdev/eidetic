@@ -34,7 +34,7 @@ class Import(unittest.TestCase):
         try:
             found = check(conn, "Ada Example", "Change Approver", "2026-06-01", fixes=True)
             self.assertEqual([r["risk"] for r in found["risks"]], ["RISK-1"])
-            self.assertEqual(scan(conn, "2026-06-01")["conflicts"], [])
+            self.assertEqual([(c["person"]["name"], c["risk"]) for c in scan(conn, "2026-06-01")["conflicts"]], [("Bo Example", "RISK-1")])
         finally:
             conn.close()
         self.assertEqual([w["name"] for w in worlds.listed()], ["harbourline", "example"])

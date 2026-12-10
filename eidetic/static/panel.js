@@ -176,7 +176,8 @@ function tracksOf(check) {
 }
 
 function layout(check, size = $("stage").getBoundingClientRect()) {
-  const W = Math.max(size.width, 640), H = Math.max(size.height, 260);
+  const zoom = Math.max(1, size.width / 1280);  // lay out at 1280 wide at most: a bigger stage scales the drawing up, not out
+  const W = Math.max(size.width / zoom, 640), H = Math.max(size.height / zoom, 260);
   const tracks = tracksOf(check);
   const risks = [...new Set(tracks.map((t) => t.risk))];
   // lanes: grouped by risk, held routes before the request, routes that share a start kept together
@@ -748,11 +749,12 @@ addEventListener("drop", async (e) => {
     const meta = { name: "dropped", title: `Your org (${tables.people.length} people)`, as_of: asOf, invented: null, source: `Dropped in: ${files.map((f) => f.name).join(", ")}`, inbox: [] };
     const engine = await mod.open({ world: meta, worlds: S.worlds, as_of: asOf, inbox: [], queries: kit.queries, tables, steps: kit.steps });
     local = Promise.resolve(engine);
-    S.ticket = null; S.asOf = asOf; S.decided = null;
+    S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = S.pulled = S.proof = null;  // or the stage redraws the old request
+    for (const id of ["ticket", "actions", "readout"]) fill($(id));
     [S.info] = await Promise.all([api("/api/info")]);
     S.info.world = meta; S.today = asOf; $("date").value = asOf;
     await Promise.all([loadInbox(), loadTimeline()]);
-    hud();
+    drawGraph(); hud();
     fill($("world"), ...S.worlds.map((x) => el("option", { value: x.name, text: x.title })), el("option", { value: "dropped", selected: true, text: meta.title + " · in this tab" }));
     S.tab = "survey"; await openTab("survey");
     showEmpty("Your org is loaded into Relate in this tab. The line survey lists everyone who already holds both halves of a forbidden pair; pick one to draw it.");
