@@ -208,6 +208,12 @@ class Parity(Served):
         calls += [("/api/solve?as_of=2026-12-10", None), ("/api/solve?as_of=2026-03-24", None), ("/api/teams", None),
                   ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "grants": [["T-004", "ROLE-PAY-APPROVER"]]}),
                   ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "joins": [["P-0219", "T-001"]], "cuts": [["member", "P-0219", "T-004"]]})]
+        # the browser keeps one database for every call: after all those rolled-back rewrites, guards and what-ifs it must
+        # still answer exactly as the untouched Python store does ("rolled back, nothing saved" on screen depends on it)
+        calls += [("/api/taint?as_of=2026-12-10", None), ("/api/scan?as_of=2026-12-10", None),
+                  ("/api/cypher", {"query": "MATCH (d:Decision) RETURN d.outcome AS outcome, count(d) AS n ORDER BY outcome"}),
+                  ("/api/cypher", {"query": "MATCH ()-[h:HAS_ROLE]->() RETURN count(h) AS n, count(h.decision_id) AS from_decisions"}),
+                  ("/api/cypher", {"query": "MATCH ()-[m:MEMBER_OF]->() RETURN count(m) AS n"})]
         calls += [("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "grants": [["P-0219", "ROLE-PAY-APPROVER"]]}),
                   ("/api/check?person=Nobody&role=Payment+Approver&as_of=2026-12-10", None),
                   ("/api/decide", {"person": "Priya Nair", "role": "Payment Approver", "outcome": "denied", "reason": "No second approver this week",
@@ -230,6 +236,7 @@ class Parity(Served):
         calls = [("/api/inbox", None), ("/api/scan", None), ("/api/names", None), ("/api/taint", None)]
         calls += [("/api/check?" + q(person=p, role=r, as_of=d), None) for _, p, r, d, _ in meta["inbox"]]
         calls += [("/api/cover?" + q(person=p, role=r, as_of=d), None) for _, p, r, d, _ in meta["inbox"][:2]]
+        calls += [("/api/solve?as_of=" + meta["inbox"][0][3], None)]  # twelve conflicts that share no link: proved unsolvable before any search
         with tempfile.TemporaryDirectory() as tmp:
             site = build_site(Path(tmp, "demo"))
             Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")

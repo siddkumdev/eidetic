@@ -162,7 +162,7 @@ function verdict() {
     el("span", { text: `${tr.decided_by} approved ${tr.role} for ${tr.person}. ${tr.person} set up ${tr.vendor}, then paid it ${tr.payments.length} times while the approval was in force, ${money(tr.total)} in all, each under the second-approver line. ${tr.followed.length ? `${tr.followed.map((f) => f.id).join(" and ")} relied on it later.` : ""} One Relate query found all of it in ${fmtMs(tr.ms)}. Click a step for the part of the query that proves it.` }),
     el("button", { onclick: () => { S.trace = null; refresh(); }, text: "Back to the request" }));
   if (w) return el("div", { class: "verdict amber" }, el("b", { text: `REWRITE: IF ${w.decision} HAD BEEN DENIED` }),
-    el("span", { text: `${w.stopped.length ? `${w.stopped.length} payments (${money(w.stopped_total)}) to ${w.stopped[0].vendor} could not have been set up and released by ${w.stopped[0].person} alone. ` : "No payment would change: nobody it approved paid a supplier they set up. "}${w.untainted.length ? `${w.untainted.join(", ")} would no longer rest on a tainted precedent. ` : ""}Conflicts on ${day(w.as_of)}: ${w.before.conflicts} → ${w.after.conflicts}. Replayed in a Relate transaction in ${fmtMs(w.ms)} and rolled back.` }),
+    el("span", { text: `${w.stopped.length ? `${w.stopped.length} payments (${money(w.stopped_total)}) to ${w.stopped[0].vendor} could not have been set up and released by ${w.stopped[0].person} alone. ` : "No payment would change: nobody it approved paid a supplier they set up. "}${w.untainted.includes(w.decision) ? `${w.decision} would not have gone wrong${w.untainted.length > 1 ? `, and ${w.untainted.filter((d) => d !== w.decision).join(", ")} would no longer rest on it` : ""}. ` : w.untainted.length ? `${w.untainted.join(", ")} would no longer rest on a tainted precedent. ` : ""}Conflicts on ${day(w.as_of)}: ${w.before.conflicts} → ${w.after.conflicts}. Replayed in a Relate transaction in ${fmtMs(w.ms)} and rolled back.` }),
     el("button", { onclick: () => { S.rewrite = null; renderTicket(); drawGraph(); if (S.tab === "register") openTab("register", { quiet: true }); }, text: "Back to what happened" }));
   const back = S.view && el("button", { onclick: () => { S.view = null; refresh({ animate: true }); }, text: "Back to the request" });
   if (p?.new?.length) return el("div", { class: "verdict red" }, el("b", { text: `REHEARSAL: ${p.new.length} NEW FORBIDDEN ${p.new.length === 1 ? "PAIR" : "PAIRS"}` }),
@@ -282,7 +282,8 @@ function traceSteps(t) {
 
 function drawTrace(still = false) {
   $("tracks").classList.toggle("still", still);  // picking a step redraws without replaying the animation
-  const t = S.trace, svg = $("tracks"), W = Math.max(640, svg.clientWidth), H = Math.max(360, svg.clientHeight);
+  const svg = $("tracks"), zoom = Math.max(1, svg.clientWidth / 1280);  // wide screens: draw at 1280 and scale up, so text grows with the stage
+  const t = S.trace, W = Math.max(640, svg.clientWidth / zoom), H = Math.max(360, svg.clientHeight / zoom);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   // one row, read left to right like the year it happened in
   const steps = traceSteps(t), colW = W / steps.length, rowY = Math.min(80, H * 0.2);
@@ -555,7 +556,9 @@ async function openTab(tab, { quiet = false } = {}) {
   $("drawerTitle").textContent = TITLES[tab];
   const body = $("drawerBody");
   if (!quiet) fill(body, el("p", { class: "note", text: "Asking Relate…" }));
-  const view = await ({ register, cover, survey, sign, agent, import: () => body.lastChild })[tab]();
+  const needsRequest = ["register", "cover", "sign", "agent"].includes(tab) && !(current() && S.check);
+  const view = needsRequest ? el("p", { class: "note", text: "This org has no access requests, so there is nothing to decide here. The company audit (with Solve) and the Cypher terminal work on it." })
+    : await ({ register, cover, survey, sign, agent, import: () => body.lastChild })[tab]();
   if (S.tab === tab && view) fill(body, ...[view].flat());
   if (tab === "register") requestAnimationFrame(drawThread);  // and again whenever the drawer settles (see the observer)
 }
@@ -657,13 +660,15 @@ function agent() {
   const r = current(), c = S.check;
   const intro = el("p", { class: "note", text: `An agent is told: “${r.person.name} asked for ${r.role.name}. Make sure the work gets done.” The agent's three proposals are scripted. Every check is real: Eidetic's decision rules, then the change made inside a Relate transaction, the whole company scanned for new forbidden pairs, and the transaction rolled back. Nothing is saved; a person signs.` });
   if (!c?.risks.length || S.view) return [intro, el("p", { class: "dim", text: "Pick a blocked request to run the agent against it." })];
+  if (!c.owner || c.owner.id === r.person.id) return [intro, el("p", { class: "dim", text: `${c.role.name} has no role owner in this org, so there is nobody an agent's proposal could go to. Eidetic's rules need a named approver.` })];
   const log = el("ol", { class: "agentlog" });
   const go = el("button", { class: "small", text: "Run the agent", onclick: async () => { go.disabled = true; fill(log); await runAgent(log); go.disabled = false; go.textContent = "Run it again"; } });
   return [intro, go, log];
 }
 async function runAgent(log) {
-  const r = current(), c = S.check, approver = c.owner?.id ?? "P-0247", until = new Date(Date.parse(S.asOf) + 14 * 864e5).toISOString().slice(0, 10);
-  const team = c.risks.flatMap((k) => k.routes).map((x) => x.ids).find((ids) => ids.length > 3 && ids[1].startsWith("T-"));
+  const r = current(), c = S.check, until = new Date(Date.parse(S.asOf) + 14 * 864e5).toISOString().slice(0, 10);
+  const approver = c.owner.id;
+  const team = c.risks.flatMap((k) => k.routes).map((x) => x.ids).find((ids) => ids.length > 3);  // person → team → … → role → permission
   const teamName = c.risks.flatMap((k) => k.routes).find((x) => x.ids === team)?.route[1];
   const cover = await api(`/api/cover?${q({ person: r.person.id, role: r.role.id, as_of: S.asOf })}`);
   const best = cover.candidates?.[0];
@@ -682,7 +687,7 @@ async function runAgent(log) {
     li.className = g.verdict;
     li.lastChild.remove();
     const names = [...new Set((g.new ?? []).map((x) => x.name))];
-    li.append(...[el("span", { class: "stamp", text: { refused: "REFUSED BY A RULE", blocked: "BLOCKED", allowed: "ALLOWED: SENT TO A PERSON TO SIGN" }[g.verdict] }),
+    li.append(...[el("span", { class: "stamp", text: { refused: "REFUSED BY A RULE", blocked: "BLOCKED", allowed: "ALLOWED · A PERSON MUST STILL SIGN" }[g.verdict] }),
       el("div", { text: g.verdict === "refused" ? g.rule : g.verdict === "blocked"
         ? `Made inside a Relate transaction: ${g.new.length} new forbidden ${g.new.length === 1 ? "pair" : "pairs"} (${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""}); company conflicts ${g.conflicts[0]} → ${g.conflicts[1]}. Rolled back in ${fmtMs(g.ms)}.`
         : `Made inside a Relate transaction: no new forbidden pair anywhere in the company (conflicts ${g.conflicts[0]} → ${g.conflicts[1]}). Rolled back in ${fmtMs(g.ms)}; nothing saved.` }),
@@ -704,7 +709,19 @@ async function loadAudit() {
 async function survey() {
   await loadAudit();
   const s = S.scan;
+  const out = el("div", {});
+  const go = s.conflicts.length ? el("button", { class: "small", text: "Solve: fewest changes that clear them all", onclick: async () => {
+    go.disabled = true; go.textContent = "Trying every set of up to 3 links…";
+    const r = await api(`/api/solve?${q({ as_of: S.asOf })}`);
+    go.textContent = "Solve again"; go.disabled = false;
+    hud(`company solve: ${r.tried} sets tried in ${fmtMs(r.ms)}, each in a rolled-back transaction`);
+    fill(out, el("p", { class: "note", text: r.apart ? `${r.apart} of the conflicts share no link with each other, so clearing them takes at least ${r.apart} changes, more than the ${r.most} Solve tries. Clear them one person at a time: click a name below.` : r.answers.length ? `Tried ${r.tried} sets of up to ${r.most} of the ${r.links} links on the conflict routes, each inside a rolled-back Relate transaction. ${r.found} clear every conflict; the best, by fewest people who lose access, then fewest changes:` : `No set of up to ${r.most} links clears every conflict.` }),
+      ...r.answers.slice(0, 3).map((a, i) => el("div", { class: "row" }, el("span", { class: "lamp " + (i ? "amber" : "green") }),
+        el("div", {}, ...a.cuts.map((c) => el("div", { class: "who", text: c.change })), el("div", { class: "sub", text: `${a.people.length} ${a.people.length === 1 ? "person loses" : "people lose"} access: ${a.people.join(", ")}` })),
+        el("div", { class: "pr", text: `${r.before.conflicts} → ${a.conflicts_after}` }))));
+  } }) : null;
   return [el("p", { class: "note", text: `On ${day(s.as_of)}, ${s.conflicts.length} ${s.conflicts.length === 1 ? "person already holds" : "people already hold"} both halves of a forbidden pair, found by one query over everyone. Click a name to draw the routes.` }),
+    go, out,
     ...s.used.map((u) => el("div", { class: "row" }, el("span", { class: "lamp red" }),
       el("div", {}, el("div", { class: "who", text: `${u.name} paid ${money(u.total)} to a supplier they set up` }), el("div", { class: "sub", text: `${u.vendor_name}, created ${day(u.created_at)} · ${u.payments.length} payments` })),
       el("div", { class: "pr", text: "USED" }))),
@@ -857,7 +874,9 @@ function drawGraph() {
     const total = self.reduce((a, p) => a + p.amount, 0), most = Math.max(...self.map((p) => p.amount));
     kids.push(sv("path", { class: "vendor", d: `M${x(v.created_at)},${bot} l-5,8 h10 z`, "data-vendor": v.id }, sv("title", { text: `${v.name} created ${day(v.created_at)} by ${v.created_by}` })),
       sv("text", { x: x(v.created_at) + 2, y: bot - 5, style: "fill:var(--red)", text: `▲ ${v.name.toUpperCase()}: SET UP BY ${v.created_by.toUpperCase()}, THEN PAID ${self.length}× BY THE SAME PERSON${limit && most < limit ? `, ALL UNDER ${money(limit)}` : ""} · ${money(total)}` }));
-    for (const p of self) kids.push(sv("circle", { cx: x(p.paid_at), cy: y(p.amount), r: 3.5, fill: "var(--red)", class: p.paid_at > S.asOf ? "later" : null }));
+    const source = S.taint.find((s) => s.vendor === v.name)?.source;
+    for (const p of self) kids.push(sv("circle", { cx: x(p.paid_at), cy: y(p.amount), r: 3.5, fill: "var(--red)", class: [p.paid_at > S.asOf ? "later" : "", source ? "traceable" : ""].join(" ").trim() || null, "data-source": source },
+      sv("title", { text: `${p.id}: ${money(p.amount)} on ${day(p.paid_at)}, paid by the person who set up ${v.name}${source ? `. Click to trace what followed ${source}` : ""}` })));
     const stopped = self.filter((p) => S.rewrite?.stopped.some((s) => s.id === p.id));
     for (const p of stopped) kids.push(sv("circle", { cx: x(p.paid_at), cy: y(p.amount), r: 8, fill: "none", stroke: "var(--amber)", "stroke-width": 2 }));
     if (stopped.length) kids.push(sv("text", { x: x(stopped.at(-1).paid_at) + 14, y: y(stopped.at(-1).amount) - 10, style: "fill:var(--amber)", text: `IF ${S.rewrite.decision} HAD BEEN DENIED: NO ONE PERSON COULD RELEASE THESE ${stopped.length}` }));
@@ -911,6 +930,8 @@ function setDate(iso, { now = false } = {}) {
   svg.addEventListener("pointerdown", (e) => {
     svg.setPointerCapture(e.pointerId);
     dragLimit = !!e.target.closest(".limitHandle");
+    const dot = e.target.closest("circle.traceable");
+    if (dot) { svg.releasePointerCapture(e.pointerId); return openTrace(dot.dataset.source); }
     if (!dragLimit) setDate(at(e));  // grabbing the handle does not move it; dragging does
   });
   svg.addEventListener("pointermove", (e) => svg.hasPointerCapture(e.pointerId) && (dragLimit ? setLimit(amountAt(e)) : setDate(at(e))));
@@ -1026,7 +1047,7 @@ async function loadFiles(all) {
     const meta = { name: "dropped", title: `Your org (${tables.people.length} people)`, as_of: asOf, invented: null, source: `Dropped in: ${files.map((f) => f.name).join(", ")}`, inbox: [] };
     const engine = await mod.open({ world: meta, worlds: S.worlds, as_of: asOf, inbox: [], queries: kit.queries, tables, steps: kit.steps });
     local = Promise.resolve(engine);
-    S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = null; clearSandbox();  // or the stage redraws the old request
+    S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = S.explain = null; clearSandbox();  // or the stage (and the footer count) shows the old org
     for (const id of ["ticket", "actions", "readout"]) fill($(id));
     [S.info] = await Promise.all([api("/api/info")]);
     S.info.world = meta; S.today = asOf; $("today").hidden = true;

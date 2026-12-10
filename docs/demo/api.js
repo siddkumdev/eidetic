@@ -223,6 +223,14 @@ export async function open(source) {
       keys = all.flatMap((r) => routeKeys(r.route_ids));
       cleared = () => !people.some((p) => rows(Q.SCAN_ONE, { person: p, asOf }).length);
       before = { conflicts: new Set(all.map((r) => r.person + "|" + r.risk)).size };
+      // conflicts that share no link need one cut each (check.solve): more than `most` of them, and no set is small enough
+      let apart = 0; const used = new Set();
+      const pairs = [...new Map(all.map((r) => [r.person + "\u0000" + r.risk, [r.person, r.risk]])).values()].sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]));  // Python's tuple order
+      for (const [person, risk] of pairs) {
+        const own = new Set(all.filter((r) => r.person === person && r.risk === risk).flatMap((r) => routeKeys(r.route_ids).map((k) => k.join("|"))));
+        if (![...own].some((k) => used.has(k))) { apart++; own.forEach((k) => used.add(k)); }
+      }
+      if (apart > most) return { scope: "company", as_of: asOf, before, links: new Set(keys.map((k) => k.join("|"))).size, tried: 0, most, found: 0, answers: [], apart, ms: Math.round((performance.now() - t0) * 10) / 10 };
     }
     keys = [...new Map(keys.map((k) => [k.join("|"), k])).values()].sort(keyCmp);
     const sets = [];

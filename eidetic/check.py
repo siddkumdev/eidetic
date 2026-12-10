@@ -365,6 +365,16 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
         keys = [k for r in rows for k in route_keys(r["route_ids"])]
         cleared = lambda c: not any(db.rows(c, queries.SCAN_ONE, {"person": p, "asOf": as_of}) for p in people)
         before = {"conflicts": len({(r["person"], r["risk"]) for r in rows})}
+        # cuts only remove links, so clearing a conflict needs a cut on one of its own links: conflicts that share
+        # no link need one cut each, and more of them than `most` proves no set is small enough, before any search
+        apart, used = 0, set()
+        for pair in sorted({(r["person"], r["risk"]) for r in rows}):
+            own = {k for r in rows if (r["person"], r["risk"]) == pair for k in route_keys(r["route_ids"])}
+            if not own & used:
+                apart, used = apart + 1, used | own
+        if apart > most:
+            return {"scope": "company", "as_of": as_of, "before": before, "links": len(set(keys)), "tried": 0, "most": most,
+                    "found": 0, "answers": [], "apart": apart, "ms": round((time.perf_counter() - started) * 1000, 1)}
     keys = sorted(set(keys))
     sets, tried = [], 0
     for size in range(1, most + 1):
