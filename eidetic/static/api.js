@@ -58,7 +58,7 @@ export async function open(source) {
   // --- What-if: changes inside a transaction that is always rolled back (check.whatif) ---
   let inTransaction = false;
   const holdings = (asOf) => new Map(rows(Q.HOLDS, { asOf }).map((r) => [r.person, [new Set(r.roles), new Set(r.perms)]]));
-  function whatif(asOf, { cuts = [], grants = [], probe = null, before = null, diff: compare = true } = {}) {
+  function whatif(asOf, { cuts = [], grants = [], probe = null, before = null, diff: compare = true, joins = [] } = {}) {
     if (inTransaction) throw new Error("A what-if cannot start inside another transaction");
     if (compare) before ??= holdings(asOf);  // the whole company's holdings: skipped when only the probe matters
     const t0 = performance.now();
@@ -66,6 +66,9 @@ export async function open(source) {
     db.begin();
     inTransaction = true;
     try {
+      for (const [a, b] of joins) {  // first, so a move never passes through the root team
+        if (rows(Q.ADD_MEMBER, { a, b })[0].n !== 1) throw new BadInput(`Cannot put ${a} in team ${b}`);
+      }
       for (const [kind, a, b] of cuts) {
         if (!Q.CUT[kind]) throw new BadInput(`Unknown change '${kind}'`);
         if (rows(Q.CUT[kind], { a, b })[0].n === 0) throw new BadInput(`Nothing to change: ${kind} ${a} -> ${b}`);
@@ -131,8 +134,7 @@ export async function open(source) {
     const loseText = (lose, what, nobody) => !lose.length ? nobody
       : `${lose.length} ${lose.length === 1 ? "person loses" : "people lose"} ${what}: ${people(lose)}`;
     for (const risk of risks) {
-      const keys = [];
-      if (risk.toxic_role) keys.push(...risk.would_gain.map((perm) => ["perm", role.id, perm]));
+      const keys = risk.would_gain.map((perm) => ["perm", role.id, perm]);  // change the role itself
       for (const route of risk.routes) {
         const ids = route.ids;  // person, teams..., role, permission
         if (ids.length > 3) keys.push(["member", ids[0], ids[1]]);
@@ -182,16 +184,69 @@ export async function open(source) {
     return { person, role, as_of: asOf, candidates: found };
   }
 
-  function rehearse(ask, cuts = [], grants = []) {
+  function rehearse(ask, cuts = [], grants = [], joins = []) {
     const names = namesById();
     for (const [kind] of cuts) if (!Q.CUT[kind]) throw new BadInput(`Unknown change '${kind}'`);
-    const measure = () => ({ risks: [...rows(Q.RISK_IDS, ask)[0].risks].sort(cmp),
-      conflicts: new Set(rows(Q.SCAN, { asOf: ask.asOf }).map((r) => r.person + "|" + r.risk)).size });
+    const measure = () => {
+      const pairs = [...new Map(rows(Q.SCAN, { asOf: ask.asOf }).map((r) => [r.person + "|" + r.risk, [r.person, r.risk]])).values()]
+        .sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]));
+      return { risks: [...rows(Q.RISK_IDS, ask)[0].risks].sort(cmp), conflicts: pairs.length, pairs };
+    };
     const now = measure();
-    const run = whatif(ask.asOf, { cuts, grants, probe: measure });
+    const run = whatif(ask.asOf, { cuts, grants, joins, probe: measure });
     const who = (d) => Object.entries(d).sort(([a], [b]) => cmp(names[a] ?? a, names[b] ?? b))
       .map(([p, [roles, ps]]) => ({ id: p, name: names[p] ?? p, roles: roles.map((r) => names[r] ?? r), perms: ps }));
-    return { before: now, after: run.probe, lost: who(run.lost), gained: who(run.gained), ms: run.ms, rolled_back: true };
+    const had = new Set(now.pairs.map((x) => x.join("|")));
+    const fresh = run.probe.pairs.filter((x) => !had.has(x.join("|"))).map(([p, k]) => ({ person: p, name: names[p] ?? p, risk: k }));
+    return { before: now, after: run.probe, new: fresh, lost: who(run.lost), gained: who(run.gained), ms: run.ms, rolled_back: true };
+  }
+
+  // ---- Solve (check.solve): sets of cuts that clear every forbidden pair, fewest people losing access first
+  const routeKeys = (ids) => [...(ids.length > 3 ? [["member", ids[0], ids[1]]] : []), ["grant", ids.at(-3), ids.at(-2)], ["perm", ids.at(-2), ids.at(-1)]];
+  const changeText = ([kind, a, b], names) => ({ member: `Take ${names[a] ?? a} out of ${names[b] ?? b}`,
+    grant: `Take ${names[b] ?? b} away from ${names[a] ?? a}`, perm: `Take ${b} out of the ${names[a] ?? a} role` })[kind];
+  function* combinations(list, size, start = 0, head = []) {  // the order itertools.combinations uses
+    if (head.length === size) { yield head; return; }
+    for (let i = start; i < list.length; i++) yield* combinations(list, size, i + 1, [...head, list[i]]);
+  }
+  const keyCmp = (a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]) || cmp(a[2], b[2]);
+  function solve(asOf, ask = null, most = 3, shown = 5) {
+    const names = namesById(), t0 = performance.now();
+    let keys, cleared, before;
+    if (ask) {
+      const found = check(ask.person, ask.role, asOf, false);
+      keys = found.risks.flatMap((r) => [...r.would_gain.map((p) => ["perm", ask.role, p]), ...r.routes.flatMap((x) => routeKeys(x.ids))]);
+      cleared = () => !rows(Q.RISK_IDS, ask)[0].risks.length;
+      before = { risks: found.risks.map((r) => r.risk).sort(cmp) };
+    } else {
+      const all = rows(Q.SCAN, { asOf }), people = [...new Set(all.map((r) => r.person))].sort(cmp);
+      keys = all.flatMap((r) => routeKeys(r.route_ids));
+      cleared = () => !people.some((p) => rows(Q.SCAN_ONE, { person: p, asOf }).length);
+      before = { conflicts: new Set(all.map((r) => r.person + "|" + r.risk)).size };
+    }
+    keys = [...new Map(keys.map((k) => [k.join("|"), k])).values()].sort(keyCmp);
+    const sets = [];
+    let tried = 0;
+    for (let size = 1; size <= most; size++) for (const combo of combinations(keys, size)) {
+      const has = new Set(combo.map((k) => k.join("|")));
+      if (sets.some((s) => s.every((k) => has.has(k.join("|"))))) continue;
+      tried++;
+      if (whatif(asOf, { cuts: combo, probe: cleared, diff: false }).probe) sets.push(combo);
+    }
+    const held = holdings(asOf);
+    const answers = sets.map((combo) => ({ cuts: combo.map((k) => ({ key: k, change: changeText(k, names) })),
+      people: Object.keys(whatif(asOf, { cuts: combo, before: held }).lost).map((p) => names[p] ?? p).sort(cmp) }));
+    const keyList = (a) => a.cuts.map((c) => c.key);
+    answers.sort((a, b) => (a.people.length - b.people.length) || (a.cuts.length - b.cuts.length) || (() => {
+      const x = keyList(a), y = keyList(b);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) { const d = keyCmp(x[i], y[i]); if (d) return d; }
+      return x.length - y.length;
+    })());
+    const top = answers.slice(0, shown);
+    for (const a of top) a.conflicts_after = whatif(asOf, { cuts: a.cuts.map((c) => c.key), diff: false,
+      probe: () => new Set(rows(Q.SCAN, { asOf }).map((r) => r.person + "|" + r.risk)).size }).probe;
+    return { scope: ask ? "request" : "company", as_of: asOf, before, links: keys.length, tried, most, found: answers.length, answers: top,
+      ms: Math.round((performance.now() - t0) * 10) / 10 };
   }
 
   const FAKE_SUPPLIER = "RISK-01";  // shortcut: only supplier and payment records exist, as in check.py
@@ -341,7 +396,9 @@ export async function open(source) {
         const found = check(need("person"), need("role"), need("as_of"), false), query = withQuery(found).query;
         return profile(query, query === Q.Q2_TOXIC_ROLE.trim() ? { role: found.role.id } : { person: found.person.id, role: found.role.id, asOf: ask.as_of });
       }
-      case "/api/whatif": return rehearse({ person: needB("person"), role: needB("role"), asOf: needB("as_of") }, body.cuts ?? [], body.grants ?? []);
+      case "/api/whatif": return rehearse({ person: needB("person"), role: needB("role"), asOf: needB("as_of") }, body.cuts ?? [], body.grants ?? [], body.joins ?? []);
+      case "/api/solve": return solve(need("as_of"), ask.person ? { person: ask.person, role: need("role"), asOf: ask.as_of } : null);
+      case "/api/teams": return rows(Q.TEAMS);
       case "/api/cypher": return cypher(needB("query"), body.params ?? {});
       case "/api/decide": return decide(body);
       default: throw new Error("Not found");

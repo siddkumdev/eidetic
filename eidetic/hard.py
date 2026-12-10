@@ -13,6 +13,9 @@ from pathlib import Path
 
 from . import db
 from .build import build
+import itertools
+
+from . import check as engine
 from .check import cover, payment, rehearse, scan_rows, taint
 from .generate import build_rows, conflicts, holdings, role_permissions, solve
 
@@ -128,8 +131,17 @@ def truth(data, q):
             out.append(person)
         return {"people": out}
     if q["kind"] == "cut":
-        after = copy.deepcopy(data)
-        kind, a, b = q["cut"]
+        after = cut_rows(data, [q["cut"]])
+        lose = sorted(p["id"] for p in data["people"] if q["lose"] in held_perms(data, p["id"], q["as_of"])
+                      and q["lose"] not in held_perms(after, p["id"], q["as_of"]))
+        return {"lose": lose, "risks_after": sorted(solve(after, q["person"], q["role"], q["as_of"]))}
+    raise ValueError(q["kind"])
+
+
+def cut_rows(data, keys):
+    """The rows with some links removed: (member, person, team), (grant, holder, role) or (perm, role, permission)."""
+    after = dict(data)
+    for kind, a, b in keys:
         if kind == "grant":
             after["grants"] = [g for g in after["grants"] if (g["holder_id"], g["role_id"]) != (a, b)]
             after["history"] = [h for h in after["history"] if not (h["outcome"] == "approved" and (h["person_id"], h["role_id"]) == (a, b))]
@@ -137,13 +149,83 @@ def truth(data, q):
             after["memberships"] = [m for m in after["memberships"] if (m["person_id"], m["team_id"]) != (a, b)]
             if not any(m["person_id"] == a for m in after["memberships"]):
                 root = next(t["id"] for t in after["teams"] if not t["parent_id"])
-                after["memberships"].append({"person_id": a, "team_id": root})
+                after["memberships"] = after["memberships"] + [{"person_id": a, "team_id": root}]
         elif kind == "perm":
             after["role_permissions"] = [r for r in after["role_permissions"] if (r["role_id"], r["permission_id"]) != (a, b)]
-        lose = sorted(p["id"] for p in data["people"] if q["lose"] in held_perms(data, p["id"], q["as_of"])
-                      and q["lose"] not in held_perms(after, p["id"], q["as_of"]))
-        return {"lose": lose, "risks_after": sorted(solve(after, q["person"], q["role"], q["as_of"]))}
+    return after
+
+
+# --- Checks on the newer answers (Solve, ...): graph against a plain-Python key, not asked of Claude, so the
+# 13-question eval above and its published results stay as they were. ---
+CHECKS = [
+    {"id": "S1", "kind": "solve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": TODAY},
+    {"id": "S2", "kind": "solve", "person": "P-0085", "role": "ROLE-CONTROLLER", "as_of": TODAY},
+    {"id": "S3", "kind": "solve", "person": "P-0062", "role": "ROLE-PAY-APPROVER", "as_of": TODAY},
+    {"id": "S4", "kind": "solve", "person": "P-0064", "role": "ROLE-AP-SUPERUSER", "as_of": TODAY},
+    {"id": "S5", "kind": "solve", "person": None, "as_of": TODAY},
+    {"id": "S6", "kind": "solve", "person": None, "as_of": "2026-03-24"},
+]
+
+
+def check_truth(data, q):
+    if q["kind"] == "solve":
+        # every link that touches the people's holdings, a superset of the graph's route links: a link off every
+        # route never helps, so the smallest clearing sets are the same
+        permissions = role_permissions(data)
+        in_pair = {p for k in data["risks"] for p in (k["perm_a"], k["perm_b"])}
+        targets = [q["person"]] if q["person"] else sorted({p for p, _ in conflicts(data, q["as_of"])})
+        keys = set()
+        for person in targets:
+            for path, role in holdings(data, person, q["as_of"]):
+                if len(path) > 1:
+                    keys.add(("member", person, path[1]))
+                keys.add(("grant", path[-1], role))
+                keys |= {("perm", role, x) for x in permissions.get(role, set()) & in_pair}
+        if q["person"]:
+            keys |= {("perm", q["role"], x) for x in permissions[q["role"]] & in_pair}
+            clear = lambda d: not solve(d, q["person"], q["role"], q["as_of"])
+        else:
+            pairs = [{k["perm_a"], k["perm_b"]} for k in data["risks"]]
+            clear = lambda d: not any(pair <= held_perms(d, x, q["as_of"]) for x in targets for pair in pairs)
+        keys, sets = sorted(keys), []
+        for size in (1, 2, 3):
+            for combo in itertools.combinations(keys, size):
+                if not any(set(s) <= set(combo) for s in sets) and clear(cut_rows(data, combo)):
+                    sets.append(combo)
+        state = lambda d: {p["id"]: ({r for _, r in holdings(d, p["id"], q["as_of"])}, held_perms(d, p["id"], q["as_of"])) for p in data["people"]}
+        now = state(data)
+        def lost(combo):
+            then = state(cut_rows(data, combo))
+            return sum(1 for p in now if now[p][0] - then[p][0] or now[p][1] - then[p][1])
+        scored = [(lost(s), len(s), s) for s in sets]
+        best = min((n, size) for n, size, _ in scored)
+        return {"people": best[0], "best": sorted(sorted(list(k) for k in s) for n, size, s in scored if (n, size) == best)}
     raise ValueError(q["kind"])
+
+
+def check_graph(conn, q):
+    if q["kind"] == "solve":
+        s = engine.solve(conn, q["as_of"], {"person": q["person"], "role": q["role"], "asOf": q["as_of"]} if q["person"] else None)
+        n, size = len(s["answers"][0]["people"]), len(s["answers"][0]["cuts"])
+        best = [a for a in s["answers"] if (len(a["people"]), len(a["cuts"])) == (n, size)]
+        assert all(a["conflicts_after"] == 0 for a in best if not q["person"]), "a company answer left a conflict"
+        return {"people": n, "best": sorted(sorted(c["key"] for c in a["cuts"]) for a in best)}
+    raise ValueError(q["kind"])
+
+
+def check_answers():
+    """Each check: the graph's answer, the plain-Python key's, and whether they agree."""
+    data, out = build_rows(), {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        build(Path(tmp, "store"))
+        conn = db.connect(Path(tmp, "store"), read_only=True)
+        try:
+            for q in CHECKS:
+                got, want = check_graph(conn, q), check_truth(data, q)
+                out[q["id"]] = {"graph": got, "truth": want, "right": got == want}
+        finally:
+            conn.close()
+    return out
 
 
 def graph(conn, q):

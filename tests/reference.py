@@ -34,7 +34,7 @@ def reference_fixes(conn, risks, role, as_of):
 
     for risk in risks:
         fixes = {}
-        if risk["toxic_role"]:
+        if True:  # taking a gained permission out of the requested role itself
             for perm in risk["would_gain"]:
                 lose = losers({"reaches": lambda ids, p=perm: p in gives.get(ids[-1], ()),
                                "through": lambda ids: ids[-1] == role["id"]})
@@ -66,7 +66,8 @@ def reference_fixes(conn, risks, role, as_of):
                 "change": f"Take {perm} out of the {names[via]} role", "count": len(lose),
                 "effect": lose_text(lose, perm, f"Nobody loses {perm}: everyone who has it this way also has it another way")})
         for key, fix in fixes.items():  # a change removes the conflict only if every route runs through it
-            fix["removes"] = risk["toxic_role"] or all(crosses(key, r["ids"]) for r in risk["routes"])
+            fix["removes"] = (risk["toxic_role"] or all(crosses(key, r["ids"]) for r in risk["routes"])
+                              or (key[0] == "perm" and key[1] == role["id"] and risk["would_gain"] == [key[2]]))
         risk["fixes"] = sorted(fixes.values(), key=lambda f: (not f["removes"], f["count"]))
 
 

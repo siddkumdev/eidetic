@@ -251,3 +251,10 @@ class HardEval(unittest.TestCase):
         answers = hard.graph_answers()
         self.assertEqual([q for q, r in answers.items() if not r["right"]], [])
         self.assertEqual(len(answers), 13)
+
+    def test_newer_answers_match_truth(self):
+        """Solve (and the later checks in hard.CHECKS) against plain Python over the rows."""
+        from eidetic import hard
+        found = hard.check_answers()
+        self.assertEqual({k: (v["graph"], v["truth"]) for k, v in found.items() if not v["right"]}, {})
+        self.assertEqual(len(found), len(hard.CHECKS))

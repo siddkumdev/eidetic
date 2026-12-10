@@ -91,7 +91,7 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #hovercard.on { display: block; }
 #hovercard b { color: var(--amber); letter-spacing: .1em; }
 #stage .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: italic 18px var(--hand); text-align: center; padding: 40px; }
-#readout { position: absolute; left: 18px; bottom: 14px; right: 18px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
+#readout { position: absolute; left: 18px; bottom: 14px; right: 18px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; flex-wrap: wrap; }
 #readout > * { pointer-events: auto; }
 .proof { background: var(--panel); border: 1px solid var(--rule2); padding: 8px 12px; font: 11px/1.5 var(--mono); max-width: 620px; }
 .proof b { letter-spacing: .1em; }
@@ -105,7 +105,10 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .act i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid currentColor; flex: none; }
 .act.green { border-color: var(--green); color: var(--green); }
 .act.green i { background: var(--green); }
-.act:disabled { opacity: .4; cursor: default; }
+.act:disabled { opacity: .6; cursor: default; }
+#actions select { background: var(--panel); border: 1px solid var(--rule2); padding: 6px 8px; font: 11px var(--mono); color: var(--engrave); max-width: 300px; }
+.proof button { background: none; border: 1px solid var(--rule2); padding: 1px 7px; margin: 3px 6px 0 0; font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.proof button[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
 
 #drawer { width: 0; overflow: hidden; border-left: 1px solid var(--rule); background: var(--panel); transition: width .2s; display: flex; flex-direction: column; min-height: 0; }
 #drawer.open { width: min(430px, 38vw); }

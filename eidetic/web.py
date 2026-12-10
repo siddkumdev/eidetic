@@ -6,8 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db
-from .check import BadInput, check, cover, payment, profile, rehearse, scan, search, taint, timeline
+from . import db, queries
+from .check import BadInput, check, cover, payment, profile, rehearse, scan, search, solve, taint, timeline
 from . import worlds
 from .decide import decide
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
@@ -183,6 +183,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, [{k: v for k, v in w.items() if k not in ("seed", "inbox")} for w in worlds.listed()])
             elif url.path == "/api/cover":
                 self.send(200, get(lambda c: cover(c, ask["person"], ask["role"], ask["as_of"])))
+            elif url.path == "/api/solve":  # no person: everyone holding a forbidden pair on as_of
+                self.send(200, get(lambda c: solve(c, ask["as_of"], {"person": ask["person"], "role": ask["role"], "asOf": ask["as_of"]} if ask.get("person") else None)))
+            elif url.path == "/api/teams":
+                self.send(200, get(lambda c: db.rows(c, queries.TEAMS)))
             elif url.path == "/api/taint":
                 self.send(200, get(lambda c, w: taint(c, ask.get("as_of") or w["as_of"])))
             elif url.path == "/api/search":
@@ -210,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             if self.path == "/api/whatif":  # read-only: the changes are rolled back, and Relate refuses to commit them anyway
                 ask = {"person": body["person"], "role": body["role"], "asOf": body["as_of"]}
-                return self.send(200, run(True, lambda c: rehearse(c, ask, body.get("cuts") or [], body.get("grants") or []), body.get("world")))
+                return self.send(200, run(True, lambda c: rehearse(c, ask, body.get("cuts") or [], body.get("grants") or [], body.get("joins") or []), body.get("world")))
             if self.path == "/api/cypher":  # the console: a read-only connection, so any write is refused
                 return self.send(200, run(True, lambda c: console(c, body["query"], body.get("params") or {}), body.get("world")))
             self.send(200, run(False, lambda c: decide(

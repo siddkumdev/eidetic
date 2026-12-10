@@ -30,7 +30,7 @@ const url = new URLSearchParams(location.search);
 const S = {
   world: url.get("world") || "harbourline", ticket: url.get("ticket"), asOf: url.get("as_of"), step: url.get("step"),
   tab: url.get("tab"), info: null, worlds: [], inbox: [], check: null, view: null, taint: [], timeline: null,
-  proof: null, pulled: null, explain: null, decided: null, cover: null, scan: null,
+  proof: null, cuts: [], extra: null, solved: null, explain: null, decided: null, cover: null, scan: null,
 };
 window.eideticState = S;  // read by video/record.mjs to find dates on the strip
 function remember() {
@@ -71,7 +71,7 @@ async function boot() {
   S.world = w.name; S.today = w.as_of; S.asOf ||= w.as_of;
   document.title = `Eidetic · ${w.title}`;
   fillWorlds(local ? w : null);
-  await Promise.all([loadInbox(), loadTimeline()]);
+  await Promise.all([loadInbox(), loadTimeline(), api("/api/teams").then((x) => (S.teams = x)).catch(() => null)]);
   $("loading").classList.add("gone");
   const first = S.inbox.find((r) => r.ticket === S.ticket) ?? S.inbox.find((r) => r.risks.length && !r.decision) ?? S.inbox[0];
   if (first) await select(first.ticket, { animate: !S.step });
@@ -106,7 +106,7 @@ async function loadTimeline() {
 
 // ---- a request: check it, then draw it
 async function select(ticket, { animate = false } = {}) {
-  S.ticket = ticket; S.view = null; S.pulled = null; S.proof = null; S.cover = null;
+  S.ticket = ticket; S.view = null; clearSandbox(); S.cover = null;
   $("queue").value = ticket;
   remember();
   await refresh({ animate });
@@ -158,6 +158,9 @@ function verdict() {
   const r = current(), c = S.check, p = S.proof, first = c.person.name;
   const decided = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
   const back = S.view && el("button", { onclick: () => { S.view = null; refresh({ animate: true }); }, text: "Back to the request" });
+  if (p?.new?.length) return el("div", { class: "verdict red" }, el("b", { text: `REHEARSAL: ${p.new.length} NEW FORBIDDEN ${p.new.length === 1 ? "PAIR" : "PAIRS"}` }),
+    el("span", { text: `${p.label}. That would give ${new Set(p.new.map((x) => x.person)).size} people both halves of a forbidden pair, company-wide. Made in a Relate transaction and rolled back: nothing was saved.` }),
+    el("button", { onclick: () => resetLevers(), text: "Reset" }));
   if (p) {
     const clear = !p.after.risks.length;
     return el("div", { class: "verdict " + (clear ? "green" : "red") }, el("b", { text: clear ? "REHEARSAL: PROVED CLEAR" : "REHEARSAL: STILL BLOCKED" }),
@@ -251,8 +254,8 @@ function drawTracks(L, { animate = false } = {}) {
   $("stage").querySelector(".empty")?.remove();
   const svg = $("tracks");
   svg.setAttribute("viewBox", `0 0 ${L.W} ${L.H}`);
-  const cut = S.pulled, after = S.proof?.after?.risks;
-  const isCut = (s) => cut && ((s.a.id === cut.key[1] && s.b.id === cut.key[2]));
+  const after = S.proof?.after?.risks;
+  const isCut = (s) => S.cuts.some((c) => s.a.id === c.key[1] && s.b.id === c.key[2]);
   const g = [];
   const paths = [];
   for (const s of L.segs.sort((a, b) => (a.kinds.has("ask") - b.kinds.has("ask")) || a.order - b.order)) {
@@ -315,7 +318,7 @@ function drawTracks(L, { animate = false } = {}) {
     const dy = Math.abs(s.b.y - s.a.y), dx = s.b.x - s.a.x, run = Math.min(dy, dx * 0.8);
     const start = dy < 0.5 ? s.a.x : s.a.x + (dx - run) / 2 + run;  // where the track runs level into b
     const mx = (start + s.b.x) / 2, my = s.b.y + 10 + Math.min(20, L.lane * 0.3);  // below the track, midway between nodes, clear of the next lane
-    const pulled = S.pulled && S.pulled.key.join("|") === id;
+    const pulled = S.cuts.some((c) => c.key.join("|") === id);
     const lever = sv("g", { class: "lever" + (pulled ? " pulled" : ""), tabindex: 0, role: "button", "data-lever": id, "aria-pressed": String(!!pulled),
       "aria-label": `Cut switch: ${f.change}. ${f.effect}. ${f.removes ? `Clears ${f.risk} on its own` : `Not enough on its own`}.`, transform: `translate(${mx},${my - 30})`,
       onclick: () => pull(f), onkeydown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pull(f)),
@@ -361,18 +364,41 @@ function hover(e, f) {
 }
 
 // ---- levers: the cut runs inside a Relate transaction that is always rolled back
+// switches stack: every flip re-runs ONE rolled-back transaction holding all the cuts (and any move or team grant)
+function clearSandbox() { S.cuts = []; S.extra = null; S.proof = null; S.solved = null; }
 async function pull(fix) {
-  const r = current(), c = S.check;
-  if (S.pulled && S.pulled.key.join("|") === fix.key.join("|")) return resetLevers();
-  S.pulled = fix;
+  const id = fix.key.join("|");
+  S.cuts = S.cuts.some((c) => c.key.join("|") === id) ? S.cuts.filter((c) => c.key.join("|") !== id) : [...S.cuts, fix];
   S.everPulled = true;
-  S.proof = await api("/api/whatif", { person: c.person.id, role: c.role.id, as_of: S.asOf, cuts: [fix.key] });
-  S.proof.fix = fix; S.proof.label = fix.change;
-  drawTracks(layout(c));
-  renderTicket(); renderReadout();
-  hud(`rehearsal ${fmtMs(S.proof.ms)}, rolled back`);
+  await rehearseNow();
 }
-function resetLevers() { S.pulled = null; S.proof = null; drawTracks(layout(S.check)); renderTicket(); renderReadout(); hud(); }
+async function rehearseNow() {
+  const c = S.check;
+  if (!S.cuts.length && !S.extra) return resetLevers();
+  S.proof = await api("/api/whatif", { person: c.person.id, role: c.role.id, as_of: S.asOf, cuts: S.cuts.map((x) => x.key),
+    grants: S.extra?.grants ?? [], joins: S.extra?.joins ?? [] });
+  S.proof.label = [...(S.extra ? [S.extra.label] : []), ...S.cuts.map((x) => x.change)].join(" + ");
+  drawTracks(layout(c));
+  renderTicket(); renderReadout(); renderActions();
+  hud(`rehearsal took ${fmtMs(S.proof.ms)}, rolled back`);
+}
+function resetLevers() { clearSandbox(); drawTracks(layout(S.check)); renderTicket(); renderReadout(); renderActions(); hud(); }
+
+// ---- Solve: every set of up to 3 links on the routes, tried in rolled-back transactions; fewest people losing access wins
+async function runSolve() {
+  const c = S.check, btn = $("actions").querySelector("[data-act=solve]");
+  if (btn) { btn.disabled = true; btn.lastChild.textContent = "Solving: trying every set of up to 3 links…"; }
+  await new Promise((r) => setTimeout(r, 30));
+  S.solved = await api(`/api/solve?${q({ person: c.person.id, role: c.role.id, as_of: S.asOf })}`);
+  applyAnswer(S.solved.answers[0]);
+}
+function applyAnswer(a) {
+  if (!a) return renderActions();
+  const fixes = S.check.risks.flatMap((k) => k.fixes);
+  S.cuts = a.cuts.map((x) => fixes.find((f) => f.key.join("|") === x.key.join("|")) ?? { key: x.key, change: x.change });
+  S.extra = null; S.everPulled = true;
+  rehearseNow();
+}
 
 function renderReadout() {
   const p = S.proof, box = [];
@@ -380,17 +406,42 @@ function renderReadout() {
     const cleared = p.before.risks.filter((x) => !p.after.risks.includes(x));
     const lost = p.lost.reduce((a, x) => a + 1, 0);
     box.push(el("div", { class: "proof " + (p.after.risks.length ? "red" : "green") },
-      el("b", { text: p.after.risks.length ? `STILL BLOCKED: ${p.after.risks.join(", ")}` : `PROVED CLEAR: ${cleared.join(", ")}` }),
+      el("b", { text: p.new?.length ? `${p.new.length} NEW FORBIDDEN ${p.new.length === 1 ? "PAIR" : "PAIRS"} ACROSS THE COMPANY` : p.after.risks.length ? `STILL BLOCKED: ${p.after.risks.join(", ")}` : `PROVED CLEAR: ${cleared.join(", ")}` }),
+      el("div", { text: `${S.cuts.length + (S.extra ? 1 : 0)} ${S.cuts.length + (S.extra ? 1 : 0) === 1 ? "change" : "changes"}: ${p.label}.` }),
+      p.new?.length ? el("div", { style: "color:var(--red)", text: `New: ${p.new.slice(0, 5).map((x) => `${x.name} ${x.risk}`).join(", ")}${p.new.length > 5 ? ` and ${p.new.length - 5} more` : ""}.` }) : null,
       el("div", { text: `Who loses access: ${lost ? `${lost} ${lost === 1 ? "person" : "people"}, ${p.lost.slice(0, 4).map((x) => `${x.name} (${x.roles.join(", ") || x.perms.join(", ")})`).join("; ")}${lost > 4 ? ` and ${lost - 4} more` : ""}` : "nobody"}.` }),
       el("div", { class: "dim", text: `People holding a forbidden pair, company-wide: ${p.before.conflicts} → ${p.after.conflicts}. ${fmtMs(p.ms)} in a Relate transaction, ${p.rolled_back ? "rolled back" : "NOT rolled back"}.` })));
+    const s = S.solved;
+    if (s) box.push(el("div", { class: "proof" }, el("b", { text: `SOLVE · ${fmtMs(s.ms)}` }),
+      el("div", { class: "dim", text: `Tried ${s.tried} sets of the ${s.links} links on the routes (every set of up to ${s.most}); ${s.found} clear it. Ranked by people who lose access, then changes.` }),
+      ...s.answers.slice(0, 3).map((a, i) => el("div", {}, el("button", { onclick: () => applyAnswer(a), "aria-pressed": String(a.cuts.every((x) => S.cuts.some((c) => c.key.join("|") === x.key.join("|"))) && a.cuts.length === S.cuts.length), text: i ? "Try" : "Best" }),
+        ` ${a.cuts.length} ${a.cuts.length === 1 ? "change" : "changes"}, ${a.people.length} ${a.people.length === 1 ? "person" : "people"}: ${a.cuts.map((x) => x.change).join(" + ")}`))));
   } else if (!S.everPulled && S.check?.risks.some((k) => k.fixes.length)) {
     box.push(el("div", { class: "proof dim" }, "Each CUT? switch removes one link, in a Relate transaction that is rolled back. Hover to preview, click to rehearse."));
   }
   fill($("readout"), ...box);
 }
 
+// the stage's own controls: Solve, and other changes to rehearse (a team gets the role, or the requester moves team)
 function renderActions() {
-  fill($("actions"));  // the stage's own controls (Solve) go here; the drawer tabs hold everything else
+  const c = S.check;
+  if (!c || S.view || !c.risks.length) return fill($("actions"));
+  const teams = [...new Map(c.risks.flatMap((k) => k.routes).flatMap((r) => r.ids.slice(1, -2).map((id, i) => [id, r.route[i + 1]]))).entries()];
+  const home = c.risks.flatMap((k) => k.routes).find((r) => r.ids.length > 3);
+  const pick = el("select", { "aria-label": "Rehearse another change", onchange: async (e) => {
+    const v = e.target.value; e.target.value = "";
+    if (v.startsWith("grant:")) { const [, id, name] = v.split(":"); S.extra = { label: `Give ${c.role.name} to everyone in ${name}`, grants: [[id, c.role.id]] }; }
+    else if (v.startsWith("move:")) { const [, id, name] = v.split(":"); S.extra = { label: `Move ${c.person.name} from ${home.route[1]} to ${name}`, joins: [[c.person.id, id]] }; S.cuts = [{ key: ["member", c.person.id, home.ids[1]], change: `Take ${c.person.name} out of ${home.route[1]}` }]; }
+    else if (v === "none") { S.extra = null; }
+    S.everPulled = true; await rehearseNow();
+  } }, el("option", { value: "", text: "Rehearse another change…" }),
+    ...teams.map(([id, name]) => el("option", { value: `grant:${id}:${name}`, text: `Give ${c.role.name} to everyone in ${name}` })),
+    ...(home && S.teams ? S.teams.filter((t) => t.id !== home.ids[1]).slice(0, 60).map((t) => el("option", { value: `move:${t.id}:${t.name}`, text: `Move ${c.person.name} to ${t.name}` })) : []),
+    S.extra ? el("option", { value: "none", text: "Undo that change" }) : null);
+  fill($("actions"),
+    el("button", { class: "act green", "data-act": "solve", onclick: runSolve, title: "Try every set of up to 3 links on these routes in rolled-back transactions; pick the one that takes access from the fewest people" }, el("i"), el("span", { text: "Solve: fewest people affected" })),
+    pick,
+    S.cuts.length || S.extra ? el("button", { class: "act", onclick: resetLevers }, el("i"), el("span", { text: "Reset all switches" })) : null);
 }
 
 // ---- tainted precedents: decisions whose grantee later paid a supplier they set up, and every decision citing them
@@ -509,7 +560,7 @@ async function cover() {
 }
 function preview(x) {
   S.view = { person: { id: x.id, name: x.name }, role: current().role };
-  S.pulled = null; S.proof = null;
+  clearSandbox();
   refresh({ animate: true });
 }
 
@@ -529,7 +580,7 @@ async function survey() {
       el("div", { class: "pr", text: (k.severity || "").toUpperCase() })))];
 }
 function showConflict(k) {
-  S.pulled = null; S.proof = null;
+  clearSandbox();
   const fake = { person: k.person, role: { id: "", name: "" }, risks: [{ ...k, would_gain: [], fixes: [], precedents: [] }], permissions: S.scan.permissions };
   fill($("ticket"), el("div", { class: "ask" }, el("b", { text: k.person.name }), el("span", { class: "dim", text: ` ${k.person.title}, ${k.person.dept}` }), "  already holds both halves of a forbidden pair"),
     el("div", { class: "why" }, el("span", { class: "id", text: "COMPANY AUDIT" }), `on ${day(S.scan.as_of)}`),
@@ -595,7 +646,7 @@ async function exportPaper(kind) {
     risks: c.risks.map((k) => ({ risk: k.risk, name: k.name, why: k.why, severity: k.severity, routes: k.routes.map((x) => x.route), would_gain: k.would_gain,
       fixes: k.fixes.map((f) => ({ change: f.change, effect: f.effect, removes: f.removes, proof: f.proof })),
       precedents: k.precedents.map((p) => ({ decision: p.decision, outcome: p.outcome, decided_at: p.decided_at, reason: p.reason, approver: p.approver, tainted: m.has(p.decision) })) })),
-    tainted: S.taint, lever: S.proof ? { change: S.proof.fix.change, before: S.proof.before, after: S.proof.after, ms: S.proof.ms, rolled_back: S.proof.rolled_back } : null,
+    tainted: S.taint, lever: S.proof ? { change: S.proof.label, before: S.proof.before, after: S.proof.after, ms: S.proof.ms, rolled_back: S.proof.rolled_back } : null,
     safe_cover: S.cover?.candidates.slice(0, 10).map((x) => ({ name: x.name, title: x.title, proof: x.proof })) ?? [],
     decision: decided ?? null, query_profile: S.explain ? { median_ms: S.explain.median_ms, runs: S.explain.runs, steps: S.explain.steps.length } : null,
   };
@@ -674,7 +725,7 @@ let scrubTimer;
 function setDate(iso, { now = false } = {}) {
   if (!iso || iso === S.asOf) return;
   S.asOf = iso; remember(); $("today").hidden = iso === S.today;
-  S.pulled = null; S.proof = null; S.cover = null;
+  clearSandbox(); S.cover = null;
   drawGraph();
   clearTimeout(scrubTimer);
   scrubTimer = setTimeout(async () => { await Promise.all([loadInbox(), api(`/api/taint?${q({ as_of: S.asOf })}`).then((x) => (S.taint = x))]); refresh(); loadAudit(); }, now ? 0 : 180);
@@ -746,7 +797,7 @@ const STEPS = [
     await jump("AR-2051", "2026-04-08"); await openTab("survey");
     const k = S.scan.conflicts.find((c) => c.person.name === "Lena Fischer"); if (k) showConflict(k); } },
   { text: "Flip a CUT switch. Relate removes the link inside a transaction, re-runs the check, and rolls back. Proved, and nothing saved.", go: async () => { setDate("2026-12-10", { now: true }); await new Promise((r) => setTimeout(r, 400)); const f = S.check.risks[0]?.fixes.find((x) => x.key[0] === "member"); if (f) await pull(f); } },
-  { text: "Omar is still on leave. Who can cover? Each name was granted the role in a rolled-back transaction and re-scanned: no new forbidden pair.", go: async () => { if (S.pulled) await pull(S.pulled); openTab("cover"); } },
+  { text: "Omar is still on leave. Who can cover? Each name was granted the role in a rolled-back transaction and re-scanned: no new forbidden pair.", go: async () => { if (S.cuts.length) resetLevers(); openTab("cover"); } },
   { text: "Dana decides. The decision, its reasons and what it relied on go into the graph, and the working paper downloads for the ticket.", go: async () => openTab("sign") },
 ];
 async function jump(ticket, asOf) {
@@ -795,7 +846,7 @@ async function loadFiles(all) {
     const meta = { name: "dropped", title: `Your org (${tables.people.length} people)`, as_of: asOf, invented: null, source: `Dropped in: ${files.map((f) => f.name).join(", ")}`, inbox: [] };
     const engine = await mod.open({ world: meta, worlds: S.worlds, as_of: asOf, inbox: [], queries: kit.queries, tables, steps: kit.steps });
     local = Promise.resolve(engine);
-    S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = S.pulled = S.proof = null;  // or the stage redraws the old request
+    S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = null; clearSandbox();  // or the stage redraws the old request
     for (const id of ["ticket", "actions", "readout"]) fill($(id));
     [S.info] = await Promise.all([api("/api/info")]);
     S.info.world = meta; S.today = asOf; $("today").hidden = true;

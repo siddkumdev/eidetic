@@ -232,3 +232,7 @@ MATCH (v:Vendor)-[:CREATED_BY]->(p:Person)
 RETURN v.id AS id, v.name AS name, toString(v.created_at) AS created_at, p.name AS created_by
 ORDER BY created_at, id
 """
+
+# --- The sandbox: a membership added inside a rolled-back transaction (moving someone, or an agent's proposal) ---
+ADD_MEMBER = "MATCH (x:Person|Team {id: $a}), (t:Team {id: $b}) CREATE (x)-[:MEMBER_OF]->(t) RETURN count(*) AS n"
+TEAMS = "MATCH (t:Team) RETURN t.id AS id, t.name AS name ORDER BY name, id"

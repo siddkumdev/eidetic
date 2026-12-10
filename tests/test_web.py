@@ -192,6 +192,11 @@ class Parity(Served):
         calls += [("/api/cover?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX[:4]]
         calls += [("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "cuts": cut})
                   for cut in ([["member", "P-0219", "T-004"]], [["perm", "ROLE-VENDOR-ADMIN", "FK01"]], [["grant", "T-003", "ROLE-VENDOR-ADMIN"]])]
+        calls += [("/api/solve?" + q(person=p, role=r, as_of="2026-12-10"), None) for p, r in
+                  (("P-0219", "ROLE-PAY-APPROVER"), ("Olga Petrov", "ROLE-CONTROLLER"), ("Nikhil Das", "ROLE-PAY-APPROVER"), ("Quinn Parker", "ROLE-AP-SUPERUSER"))]
+        calls += [("/api/solve?as_of=2026-12-10", None), ("/api/solve?as_of=2026-03-24", None), ("/api/teams", None),
+                  ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "grants": [["T-004", "ROLE-PAY-APPROVER"]]}),
+                  ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "joins": [["P-0219", "T-001"]], "cuts": [["member", "P-0219", "T-004"]]})]
         calls += [("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "grants": [["P-0219", "ROLE-PAY-APPROVER"]]}),
                   ("/api/check?person=Nobody&role=Payment+Approver&as_of=2026-12-10", None),
                   ("/api/decide", {"person": "Priya Nair", "role": "Payment Approver", "outcome": "denied", "reason": "No second approver this week",
@@ -250,6 +255,9 @@ class Parity(Served):
                 continue
             self.assertIn("ok", got, f"{path}: {got.get('error')}")
             self.assertEqual(canon(got["ok"]), canon(want), path)
+            if path.startswith("/api/solve"):  # canon sorts lists; the ranking itself must match too
+                order = lambda s: [[c["change"] for c in a["cuts"]] for a in s["answers"]]
+                self.assertEqual(order(got["ok"]), order(want), path)
 
 
 class Worlds(Served):

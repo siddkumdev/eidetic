@@ -1,5 +1,6 @@
 """What would this role combine with, and how was that decided before? Reads only."""
 import difflib
+import itertools
 import time
 
 from . import db, queries
@@ -73,9 +74,10 @@ def holdings(conn, as_of):
     return {r["person"]: (set(r["roles"]), set(r["perms"])) for r in db.rows(conn, queries.HOLDS, {"asOf": as_of})}
 
 
-def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None, diff=True):
+def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None, diff=True, joins=()):
     """Make the changes inside a transaction, measure what they do, then roll back: nothing is ever saved.
 
+    joins: (a, team) a joins the team; made first, so a move (join, then cut the old team) never passes through the root.
     cuts: (kind, a, b) with kind member (a leaves team b), grant (a loses role b) or perm (role a loses permission b).
     grants: (holder, role) given for 30 days. Works on a read-only connection too: Relate lets a read-only
     transaction see its own changes and refuses to commit them, so a what-if can never be saved."""
@@ -84,6 +86,9 @@ def whatif(conn, as_of, cuts=(), grants=(), probe=None, before=None, diff=True):
     conn.autocommit = False
     started = time.perf_counter()
     try:
+        for a, b in joins:
+            if db.rows(conn, queries.ADD_MEMBER, {"a": a, "b": b})[0]["n"] != 1:
+                raise BadInput(f"Cannot put {a} in team {b}")
         for kind, a, b in cuts:
             if db.rows(conn, queries.CUT[kind], {"a": a, "b": b})[0]["n"] == 0:
                 raise BadInput(f"Nothing to change: {kind} {a} -> {b}")
@@ -121,9 +126,7 @@ def add_fixes(conn, risks, role, ask):
 
     tried = {}
     for risk in risks:
-        keys = []
-        if risk["toxic_role"]:
-            keys += [("perm", role["id"], perm) for perm in risk["would_gain"]]
+        keys = [("perm", role["id"], perm) for perm in risk["would_gain"]]  # change the role itself
         for route in risk["routes"]:
             ids = route["ids"]  # person, teams..., role, permission
             if len(ids) > 3:
@@ -310,20 +313,80 @@ def cover(conn, person_text, role_text, as_of, prove=True):
     return {"person": person, "role": role, "as_of": as_of, "candidates": found}
 
 
-def rehearse(conn, ask, cuts=(), grants=()):
-    """A what-if on the whole company: who loses or gains what, the request's risks, and the company's conflicts."""
+def rehearse(conn, ask, cuts=(), grants=(), joins=()):
+    """A what-if on the whole company: who loses or gains what, the request's risks, the company's conflicts,
+    and every (person, risk) pair the change would create."""
     names = {p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)}
     for kind, a, b in cuts:
         if kind not in queries.CUT:
             raise BadInput(f"Unknown change '{kind}'")
-    measure = lambda c: {"risks": sorted(db.rows(c, queries.RISK_IDS, ask)[0]["risks"]),
-                         "conflicts": len({(r["person"], r["risk"]) for r in db.rows(c, queries.SCAN, {"asOf": ask["asOf"]})})}
+    def measure(c):
+        pairs = sorted({(r["person"], r["risk"]) for r in db.rows(c, queries.SCAN, {"asOf": ask["asOf"]})})
+        return {"risks": sorted(db.rows(c, queries.RISK_IDS, ask)[0]["risks"]), "conflicts": len(pairs), "pairs": pairs}
     now = measure(conn)
-    run = whatif(conn, ask["asOf"], cuts=[tuple(c) for c in cuts], grants=[tuple(g) for g in grants], probe=measure)
+    run = whatif(conn, ask["asOf"], cuts=[tuple(c) for c in cuts], grants=[tuple(g) for g in grants], probe=measure,
+                 joins=[tuple(j) for j in joins])
     who = lambda d: [{"id": p, "name": names.get(p, p), "roles": [names.get(r, r) for r in roles], "perms": perms}
                      for p, (roles, perms) in sorted(d.items(), key=lambda kv: names.get(kv[0], kv[0]))]
-    return {"before": now, "after": run["probe"], "lost": who(run["lost"]), "gained": who(run["gained"]),
+    fresh = [{"person": p, "name": names.get(p, p), "risk": k} for p, k in run["probe"]["pairs"] if (p, k) not in set(now["pairs"])]
+    for side in (now, run["probe"]):
+        side["pairs"] = [list(x) for x in side["pairs"]]
+    return {"before": now, "after": run["probe"], "new": fresh, "lost": who(run["lost"]), "gained": who(run["gained"]),
             "ms": run["ms"], "rolled_back": True}
+
+
+def route_keys(ids):
+    """The links on one route that a cut could remove: ids are person, teams..., role, permission."""
+    return ([("member", ids[0], ids[1])] if len(ids) > 3 else []) + [("grant", ids[-3], ids[-2]), ("perm", ids[-2], ids[-1])]
+
+
+def change_text(key, names):
+    kind, a, b = key
+    return {"member": f"Take {names.get(a, a)} out of {names.get(b, b)}", "grant": f"Take {names.get(b, b)} away from {names.get(a, a)}",
+            "perm": f"Take {b} out of the {names.get(a, a)} role"}[kind]
+
+
+def solve(conn, as_of, ask=None, most=3, shown=5):
+    """The sets of cuts that clear every forbidden pair (for one request, or everyone holding one today), ranked by
+    how many people lose access, then by how many changes. Every set of up to `most` links on the routes is tried
+    in a rolled-back transaction; a set that contains a smaller clearing set is skipped (cuts only take access away,
+    and the final full re-scan of each answer checks that)."""
+    names = {p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)}
+    started = time.perf_counter()
+    if ask:
+        found = check(conn, ask["person"], ask["role"], as_of, fixes=False)
+        keys = [k for r in found["risks"] for k in [("perm", ask["role"], p) for p in r["would_gain"]]
+                + [k for route in r["routes"] for k in route_keys(route["ids"])]]
+        cleared = lambda c: not db.rows(c, queries.RISK_IDS, ask)[0]["risks"]
+        before = {"risks": sorted(r["risk"] for r in found["risks"])}
+    else:
+        rows = scan_rows(conn, as_of)
+        people = sorted({r["person"] for r in rows})
+        keys = [k for r in rows for k in route_keys(r["route_ids"])]
+        cleared = lambda c: not any(db.rows(c, queries.SCAN_ONE, {"person": p, "asOf": as_of}) for p in people)
+        before = {"conflicts": len({(r["person"], r["risk"]) for r in rows})}
+    keys = sorted(set(keys))
+    sets, tried = [], 0
+    for size in range(1, most + 1):
+        for combo in itertools.combinations(keys, size):
+            if any(set(s) <= set(combo) for s in sets):
+                continue
+            tried += 1
+            if whatif(conn, as_of, cuts=combo, probe=cleared, diff=False)["probe"]:
+                sets.append(combo)
+    held = holdings(conn, as_of)
+    answers = []
+    for combo in sets:
+        lost = whatif(conn, as_of, cuts=combo, before=held)["lost"]
+        answers.append({"cuts": [{"key": list(k), "change": change_text(k, names)} for k in combo],
+                        "people": sorted(names.get(p, p) for p in lost)})
+    answers.sort(key=lambda a: (len(a["people"]), len(a["cuts"]), [c["key"] for c in a["cuts"]]))
+    shown = answers[:shown]
+    for a in shown:  # the whole company re-scanned with these cuts made: no forbidden pair left anywhere?
+        a["conflicts_after"] = whatif(conn, as_of, cuts=[tuple(c["key"]) for c in a["cuts"]], diff=False,
+                                      probe=lambda c: len({(r["person"], r["risk"]) for r in scan_rows(c, as_of)}))["probe"]
+    return {"scope": "request" if ask else "company", "as_of": as_of, "before": before, "links": len(keys), "tried": tried,
+            "most": most, "found": len(answers), "answers": shown, "ms": round((time.perf_counter() - started) * 1000, 1)}
 
 
 def taint(conn, as_of):
