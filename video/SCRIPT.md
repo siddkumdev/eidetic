@@ -1,6 +1,6 @@
 # Eidetic demo video: script
 
-About 1:18 (the limit is 2:00). 1920×1080, 30 fps, with an original music bed made by `music.py`. All app footage is the real page (`python -m eidetic ui`) driven by `record.mjs`, which moves a visible cursor and clicks like a person would. The look is the product's palette pushed louder: vermilion `#d55e00` and request blue `#0072b2` as colour fields and phrase blocks, the page as a floating card on a warm-dark backdrop, IBM Plex throughout.
+About 1:28 (the limit is 2:00). 1920×1080, 30 fps, with an original music bed made by `music.py`. All app footage is the real page (`python -m eidetic ui`) driven by `record.mjs`, which moves a visible cursor and clicks like a person would. The look is the product's palette pushed louder: vermilion `#d55e00` and request blue `#0072b2` as colour fields and phrase blocks, the page as a floating card on a warm-dark backdrop, IBM Plex throughout.
 
 | # | Section | On screen | Line | ~s |
 |---|---|---|---|---|
@@ -11,6 +11,8 @@ About 1:18 (the limit is 2:00). 1920×1080, 30 fps, with an original music bed m
 | 5 | request | Priya's request; the route draws itself. | Priya asks to approve payments. Looks routine. | 6 |
 | 6 | request | The cursor isolates the held route. | Priya can already create suppliers, inherited from a parent team. | 4.6 |
 | 7 | on Relate | Show the query, Replay: the Cypher lines light up with the drawing. | One Cypher query walks the whole team tree. | 5 |
+| 7b | under the hood | The Under the hood panel: 0.54 ms, Relate's plan, the store as a constellation with Priya's routes lit. | Relate's own plan: answered in half a millisecond, inside the app. | 5.4 |
+| 7c | under the hood | Whole company: 300 people, 111 ms, every conflict route lit. | The whole company, every rule: about a tenth of a second. | 5 |
 | 8 | memory | Past decisions; beside DEC-0001: "Afterwards: 6 payments to a supplier Lena created, $29,375". | The last time this was approved, $29,375 went out. | 5.4 |
 | 9 | memory | Cite DEC-0001, Deny, type the reason, Record (played at 1.4×). | The reviewer cites it, denies, and records why. | 7 |
 | 10 | money | Conflicts today: "$29,375 … went to a supplier created by the person who paid it". | Money that already moved, across the whole company. | 4 |

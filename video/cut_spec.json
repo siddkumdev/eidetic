@@ -59,6 +59,43 @@
    ]
   },
   {
+   "at": "engine",
+   "off": 0.8,
+   "len": 5.4,
+   "head": "Under the hood",
+   "phrase": {
+    "text": "Relate's own plan: answered in half a millisecond, inside the app.",
+    "accent": "half a millisecond",
+    "tone": "ask"
+   },
+   "focus": [
+    58,
+    42
+   ],
+   "zoom": [
+    1.04,
+    1.18
+   ]
+  },
+  {
+   "at": "enginescan",
+   "off": 0.8,
+   "len": 5.0,
+   "phrase": {
+    "text": "The whole company, every rule: about a tenth of a second.",
+    "accent": "a tenth of a second",
+    "tone": "risk"
+   },
+   "focus": [
+    58,
+    45
+   ],
+   "zoom": [
+    1.04,
+    1.16
+   ]
+  },
+  {
    "at": "ledger",
    "off": 0.2,
    "len": 5.4,

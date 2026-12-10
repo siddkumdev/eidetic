@@ -116,6 +116,15 @@ await moveTo(1200, 600, 600);
 await wait(5.5);
 await page.locator('#result details.query').evaluate((d) => { d.open = false; });
 
+// 3b under the hood: Relate's own profile, then the same for the whole company
+await scrollTo('#engine', 'start');
+mark('engine');
+await hover(page.locator('#stars'), 900);
+await wait(5.5);
+await click(page.locator('#engine .switch button[data-what="scan"]'));
+mark('enginescan');
+await wait(5.5);
+
 // 4 memory, and what happened after the last approval
 await scrollTo('#beforeCard', 'center');
 mark('ledger');
