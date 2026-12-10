@@ -263,7 +263,7 @@ force-graph 1.52.1 and the IBM Plex typefaces, with substantial help from Claude
 (Anthropic), which wrote much of the code under my direction.
 
 The demo video is real footage of the page, driven by `video/record.mjs` (Playwright) and edited
-in Remotion. Its title, caption and outro shots are adapted from
+in Remotion, with a music bed synthesised by `video/music.py`. Its outro and easing are adapted from
 [video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft) by Wei Yihao (Apache-2.0); see
 `video/NOTICE.md`. How to remake it is in `video/SCRIPT.md`.
 

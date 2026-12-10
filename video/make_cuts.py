@@ -39,7 +39,7 @@ for sec, cuts in spec.items():
             missing.append(c["at"])
             continue
         cut = {"from": round(max(0.0, anchors[c["at"]] + c.get("off", 0.0)), 2), "len": c["len"]}
-        for k in ("caption", "minLen", "focus", "zoom"):
+        for k in ("caption", "minLen", "focus", "zoom", "rate", "head", "phrase"):
             if k in c:
                 cut[k] = c[k]
         out[sec].append(cut)
@@ -53,7 +53,7 @@ for old in clips.glob("*.mp4"):
 for sec, cuts in out.items():
     for i, c in enumerate(cuts):
         name = f"{sec}_{i}.mp4"
-        ln = max(float(c["len"]), float(c.get("minLen", 0.0))) + 0.5
+        ln = max(float(c["len"]) * float(c.get("rate", 1.0)), float(c.get("minLen", 0.0))) + 0.5  # a faster clip uses more footage
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(c["from"]), "-i", str(run / "raw.mp4"), "-t", f"{ln:.2f}",
                         "-vf", f"fps={fps},setpts=N/{fps}/TB", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
                         "-g", "1", "-bf", "0", "-avoid_negative_ts", "make_zero", "-use_editlist", "0", "-pix_fmt", "yuv420p",

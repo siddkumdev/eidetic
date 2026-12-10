@@ -1,27 +1,31 @@
 # Eidetic demo video: script
 
-Target length: about 1:45 (the limit is 2:00). 1920×1080, 30 fps, no music. All footage is the real page (`python -m eidetic ui`) driven by `record.mjs`, which moves a visible cursor and clicks like a person would. The look comes from the product: paper white, ink text, request blue `#0072b2`, conflict vermilion `#d55e00`, IBM Plex.
+About 1:18 (the limit is 2:00). 1920×1080, 30 fps, with an original music bed made by `music.py`. All app footage is the real page (`python -m eidetic ui`) driven by `record.mjs`, which moves a visible cursor and clicks like a person would. The look is the product's palette pushed louder: vermilion `#d55e00` and request blue `#0072b2` as colour fields and phrase blocks, the page as a floating card on a warm-dark backdrop, IBM Plex throughout.
 
-| # | Section | On screen (real footage) | Caption (kicker / line) | ~s |
+| # | Section | On screen | Line | ~s |
 |---|---|---|---|---|
-| 1 | hook | Priya's request opens. The route draws itself: Priya → AP Processing → Accounts Payable → Vendor Admin → FK01, then the dashed request line, then the risk diamond pulses and the verdict lands. | Access request / Priya asks to approve payments. Looks routine. | 8 |
-| 2 | title | The word EIDETIC with the route footage seen through the letters, which then rush into the frame. | Before you grant access, see what it combines with and what you decided last time. | 5.5 |
-| 3 | route | The cursor points at the held route; it isolates. Then the plain-words reading underneath. | The hidden half / She can already create suppliers, through a team three levels up. | 8 |
-| 4 | query | "Show the query" opens; Replay; the Cypher lines light up in step with the drawing. | Relate / One Cypher query walks the team tree to find it. | 9 |
-| 5 | fixes | The cursor moves down the "Ways to remove the conflict"; the cut line turns red on the diagram. | The fixes / Every way to remove it, and who else each one hits. | 9 |
-| 6 | memory | Scroll to "Decided before on this risk": DEC-0002, DEC-0001, DEC-0003 with reasons, approvers and why each ranks there. | Memory / What was decided last time, by whom, and why. | 7 |
-| 7 | decide | Cite DEC-0002, choose Deny, type the reason, Record decision. The receipt appears: DEC-0011, Denied by Dana Whitfield. | A person decides / The decision and its reasons go into the graph. | 12 |
-| 8 | recall | "Next on the same risk: Nikhil Das →". Nikhil's route draws; scroll to the ledger; Priya's decision is there, marked "Recorded just now". | Recall / The next reviewer starts from it. | 10 |
-| 9 | scan | "Conflicts today". Ibrahim Nasser opens: one half through Cash Desk → Treasury, the other through Infrastructure. | Across the company / Who already holds both halves? One query, 300 people. | 10 |
-| 10 | graph | "Whole company graph": all of it faded, then the camera flies into the open request with flowing particles. | The whole graph / Every person, team, role and decision, in one Relate store. | 9 |
-| 11 | proof | The graph keeps drifting under a stat line. | Measured / Claude reading the same files missed 2 of 24 nested cases. The graph missed none. | 6 |
-| 12 | outro | Wordmark EIDETIC, "Built on Relate by Neo4j", repo link. | | 5.5 |
+| 1 | cold | Vermilion field. | One person ran both sides of a city's money. | 2.8 |
+| 2 | cold | Ink field; a counter runs to $53,700,000. Source: US Department of Justice, 2013. | taken over 20 years before anyone noticed. | 2.8 |
+| 3 | cold | Paper field. Source: ACFE Report to the Nations, 2026. | A typical fraud costs $104,000 and runs 12 months before it is found. | 2.8 |
+| 4 | title | EIDETIC lands, a vermilion rule wipes under it. | Catch it before you grant it. Catch it after. | 2.6 |
+| 5 | request | Priya's request; the route draws itself. | Priya asks to approve payments. Looks routine. | 6 |
+| 6 | request | The cursor isolates the held route. | Priya can already create suppliers, inherited from a parent team. | 4.6 |
+| 7 | on Relate | Show the query, Replay: the Cypher lines light up with the drawing. | One Cypher query walks the whole team tree. | 5 |
+| 8 | memory | Past decisions; beside DEC-0001: "Afterwards: 6 payments to a supplier Lena created, $29,375". | The last time this was approved, $29,375 went out. | 5.4 |
+| 9 | memory | Cite DEC-0001, Deny, type the reason, Record (played at 1.4×). | The reviewer cites it, denies, and records why. | 7 |
+| 10 | money | Conflicts today: "$29,375 … went to a supplier created by the person who paid it". | Money that already moved, across the whole company. | 4 |
+| 11 | money | Lena's row opens: both routes, one through DEC-0001, and the six payments. | A supplier set up and paid six times, each under the $5,000 check. | 6 |
+| 12 | look back | "Who could have done this alone?" on PAY-0044: one person, and Lena did both. | Who could have made this payment alone that day? One person. | 5 |
+| 13 | look back | The date goes back to 24 March; Lena appears among those holding both halves. | Rewind the whole company to any date. | 4.6 |
+| 14 | one graph | Whole company graph, zooming into the open request. | People, teams, decisions and payments, in one Relate store. | 7 |
+| 15 | proof | Scoreboard: Claude reading the files 22/24, Eidetic 24/24; graph = plain Python, 300 people × 46 dates. | | 6.2 |
+| 16 | outro | Decide once. Remember why. → Eidetic, built on Relate, repo link, "the company, its people and its payments are invented". | | 6 |
 
 ## Rules
 
-- Captions sit low over a soft ink band, so they read on the light page. Ten words or fewer per line.
-- One moment per shot. Cut on the action, not after it.
-- Everything on screen is real and live. Nothing is mocked up. The sample company and its people are invented, and the outro says so.
+- Everything in the app beats is real and live; nothing is mocked up. Numbers in the cold open carry their source on screen.
+- The sample company, its people and its payments are invented, and the outro says so.
+- One moment per beat, ten or so words per line, no gendered pronouns for the invented people.
 - After recording, `python -m eidetic reset` removes the decision the run recorded.
 
 ## How to remake it
@@ -31,6 +35,7 @@ python -m eidetic reset
 python -m eidetic ui                  # in one terminal
 node record.mjs                        # writes run/raw.mp4 and run/events.txt
 python make_cuts.py run
-npx remotion render src/index.ts DemoNoMusic out/demo.mp4
+python music.py                        # needs numpy; writes public/music/bed.wav
+npx remotion render src/index.ts Demo out/demo.mp4
 python -m eidetic reset
 ```

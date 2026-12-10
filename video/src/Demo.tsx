@@ -1,58 +1,76 @@
-// Eidetic demo video, under 2:00 (SCRIPT.md). Every footage clip is the real page driven by record.mjs.
+// Eidetic demo video, second cut (SCRIPT.md). Every footage clip is the real page driven by record.mjs.
 import React from 'react';
-import { AbsoluteFill, Sequence } from 'remotion';
-import { Caption, Clip, OUTRO_DURATION, Outro, TITLE_DURATION, TitleMask } from './shots';
-import { C } from './theme';
+import { AbsoluteFill, Audio, Sequence, staticFile } from 'remotion';
+import { OUTRO_DURATION, Outro } from './shots';
+import { Backdrop, CardClip, CardFrame, COLD_CARD, Cold1, Cold2, Cold3, Head, Phrase, PROOF2, Scoreboard, TITLE2, TitleCard, Tone } from './scenes';
 import { loadFonts } from './theme';
 import cutsJson from './cuts.json';
 
 export const FPS = 30;
 
 // `from` = second in run/raw.mp4, `len` = seconds on screen. Written by make_cuts.py from cut_spec.json.
-type Cut = { from: number; src: string; len: number; focus?: [number, number]; zoom?: [number, number]; caption?: { kicker?: string; line: string; accent?: string; hold?: number } };
+type Cut = { from: number; src: string; len: number; rate?: number; focus?: [number, number]; zoom?: [number, number];
+  head?: string; phrase?: { text: string; accent?: string; tone?: Tone; hold?: number } };
 export const CUTS = cutsJson as unknown as Record<string, Cut[]>;
 
 const sec = (s: number) => Math.round(s * FPS);
-const total = (cs: Cut[]) => cs.reduce((a, c) => a + sec(c.len), 0);
-
-const Run: React.FC<{ cuts: Cut[] }> = ({ cuts }) => {
-  let at = 0;
-  return (
-    <>
-      {cuts.map((c, i) => {
-        const start = at;
-        at += sec(c.len);
-        return (
-          <Sequence key={i} from={start} durationInFrames={sec(c.len)}>
-            <Clip src={c.src} zoom={c.zoom ?? [1.0, 1.025]} focus={c.focus} />
-            {c.caption && <Caption {...c.caption} hold={sec(c.caption.hold ?? Math.min(c.len - 1, 4))} />}
-          </Sequence>
-        );
-      })}
-    </>
-  );
-};
 
 export const layout = () => {
-  const t = { hook: 0, title: total(CUTS.hook) } as Record<string, number>;
-  t.main = t.title + TITLE_DURATION;
-  t.proof = t.main + total(CUTS.main);
-  t.outro = t.proof + total(CUTS.proof);
+  const t = { cold: 0, title: 3 * COLD_CARD } as Record<string, number>;
+  t.main = t.title + TITLE2;
+  t.proof = t.main + CUTS.main.reduce((a, c) => a + sec(c.len), 0);
+  t.outro = t.proof + PROOF2;
   t.end = t.outro + OUTRO_DURATION;
   return t;
 };
 
-export const Demo: React.FC<{ music: boolean }> = () => {
+const Main: React.FC = () => {
+  let at = 0, n = 0;
+  return (
+    <AbsoluteFill>
+      <Backdrop />
+      <CardFrame>
+        {CUTS.main.map((c, i) => {
+          const start = at;
+          at += sec(c.len);
+          return (
+            <Sequence key={i} from={start} durationInFrames={sec(c.len)}>
+              <CardClip src={c.src} rate={c.rate} zoom={c.zoom ?? [1.0, 1.04]} focus={c.focus ?? [50, 50]} />
+            </Sequence>
+          );
+        })}
+      </CardFrame>
+      {(() => {
+        at = 0;
+        return CUTS.main.map((c, i) => {
+          const start = at;
+          at += sec(c.len);
+          if (c.head) n += 1;
+          return (
+            <Sequence key={i} from={start} durationInFrames={sec(c.len)}>
+              {c.head && <Head n={n} label={c.head} />}
+              {c.phrase && <Phrase {...c.phrase} hold={sec(c.phrase.hold ?? c.len - 0.6)} />}
+            </Sequence>
+          );
+        });
+      })()}
+    </AbsoluteFill>
+  );
+};
+
+export const Demo: React.FC<{ music: boolean }> = ({ music }) => {
   loadFonts();
   const t = layout();
-  const span = (a: string, b: string) => t[b] - t[a];
   return (
-    <AbsoluteFill style={{ background: C.paper }}>
-      <Sequence from={t.hook} durationInFrames={span('hook', 'title')}><Run cuts={CUTS.hook} /></Sequence>
-      <Sequence from={t.title} durationInFrames={TITLE_DURATION}><TitleMask src={CUTS.titlePlate[0].src} /></Sequence>
-      <Sequence from={t.main} durationInFrames={span('main', 'proof')}><Run cuts={CUTS.main} /></Sequence>
-      <Sequence from={t.proof} durationInFrames={span('proof', 'outro')}><Run cuts={CUTS.proof} /></Sequence>
-      <Sequence from={t.outro} durationInFrames={OUTRO_DURATION}><Outro /></Sequence>
+    <AbsoluteFill style={{ background: '#121317' }}>
+      {[Cold1, Cold2, Cold3].map((Card, i) => (
+        <Sequence key={i} from={i * COLD_CARD} durationInFrames={COLD_CARD}><Card /></Sequence>
+      ))}
+      <Sequence from={t.title} durationInFrames={TITLE2}><TitleCard /></Sequence>
+      <Sequence from={t.main} durationInFrames={t.proof - t.main}><Main /></Sequence>
+      <Sequence from={t.proof} durationInFrames={PROOF2}><Scoreboard /></Sequence>
+      <Sequence from={t.outro} durationInFrames={OUTRO_DURATION}><Outro dark /></Sequence>
+      {music && <Audio src={staticFile('music/bed.wav')} volume={0.55} />}
     </AbsoluteFill>
   );
 };

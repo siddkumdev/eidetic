@@ -30,7 +30,7 @@ addEventListener('DOMContentLoaded', () => {
 });`;
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--hide-scrollbars'] });
-const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.2 });
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
 await context.addInitScript(CURSOR);
 const page = await context.newPage();
 const cdp = await context.newCDPSession(page);
@@ -51,7 +51,7 @@ const mark = (name, text = '') => { events.push(`${now().toFixed(2)} ${name} ${t
 const wait = (s) => page.waitForTimeout(s * 1000);
 
 // ---- moving like a person ------------------------------------------------------------------------------------
-let mx = 800, my = 450;
+let mx = 640, my = 360;
 async function moveTo(x, y, ms = 700) {
   const steps = Math.max(8, Math.round(ms / 16));
   const sx = mx, sy = my;
@@ -92,83 +92,82 @@ await page.setContent('<body style="margin:0;background:#f5f4f0"></body>');
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
 await wait(0.5);
 
-// 1 hook: Priya's request draws itself
+// 1 Priya's request draws itself
 await page.goto(`${URL}/?ticket=AR-2051`);
 await page.waitForSelector('#figure svg');
 mark('route', 'Priya route starts drawing');
 await wait(6.5);
 
-// 3 the hidden half: isolate the held route
+// 2 the hidden half: isolate the held route
 mark('hover');
 const [hx, hy] = await linePoint('#figure .e[data-kind="held"] .edge');
 await moveTo(hx, hy, 900);
-await wait(3.2);
-await moveTo(1180, 640, 600);
-await wait(1.5);
+await wait(3.5);
+await moveTo(940, 520, 600);
 
-// 4 the query lights up as the route redraws
+// 3 the query lights up as the route redraws
 await click(page.locator('#result details.query summary'));
-await wait(0.8);
+await wait(0.6);
 await click(page.locator('#replay'));
 mark('replay');
 await wait(0.3);
 await page.evaluate(() => document.querySelector('#cypher').scrollIntoView({ behavior: 'smooth', block: 'end' }));
-await moveTo(1500, 700, 600);
-mark('query');
+await moveTo(1200, 600, 600);
 await wait(5.5);
-
-// 5 the fixes: point at each, the cut shows on the diagram
 await page.locator('#result details.query').evaluate((d) => { d.open = false; });
-await scrollTo('#figure', 'start');
-mark('fixes');
-const fixes = page.locator('#figure .fixes li');
-for (let i = 0; i < 3; i++) { await hover(fixes.nth(i), 650); await wait(1.9); }
-await moveTo(1450, 380, 500);
 
-// 6 memory
+// 4 memory, and what happened after the last approval
 await scrollTo('#beforeCard', 'center');
 mark('ledger');
-await hover(page.locator('#register li').nth(0).locator('.why'), 900);
-await wait(2.5);
+await hover(page.locator('#register li').nth(1).locator('.after'), 900);
+await wait(4);
 
-// 7 a person decides
+// 5 a person decides, citing the approval that went wrong
 mark('decide');
-await click(page.locator('#register .cite').first());
-await wait(0.6);
+await click(page.locator('#register .cite').nth(1));
+await wait(0.5);
 await click(page.locator('.seg label', { hasText: 'Deny' }));
 await click(page.locator('#reason'));
-await page.keyboard.type('Already creates suppliers through AP Processing', { delay: 38 });
-await wait(0.4);
+await page.keyboard.type('DEC-0001 ended in payments to a self-made supplier', { delay: 34 });
+await wait(0.3);
 await click(page.locator('#save'));
 await page.waitForSelector('#record .receipt');
 await scrollTo('#decideCard', 'center');
 mark('saved');
 await wait(3.5);
 
-// 8 the next reviewer
-await click(page.locator('#record .btn.primary'));
-await page.waitForFunction(() => document.querySelector('#rtitle')?.textContent.includes('Nikhil'));
-mark('next');
-await wait(5.5);
-await scrollTo('#beforeCard', 'center');
-mark('recall');
-await hover(page.locator('#register li.fresh'), 900);
-await wait(3.5);
-
-// 9 conflicts across the company
+// 6 the money that already moved
+await moveTo(1000, 40, 700);
 await click(page.locator('#scanBtn'));
-await wait(1.2);
+await wait(0.6);
 mark('scan');
-await click(page.locator('#scanList summary', { hasText: 'Ibrahim' }));
-mark('ibrahim');
-await wait(7.5);
+await wait(3.5);
+await click(page.locator('#usedList summary').first());
+mark('lena');
+await wait(6.5);
 
-// 10 the whole graph
-await moveTo(1300, 60, 700);
+// 7 who could have made this payment alone, on its day
+await click(page.locator('#usedList .paid button').nth(2));
+mark('lookback');
+await wait(1.2);
+await page.evaluate(() => document.querySelector('#usedList .who').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+await wait(4.5);
+
+// 8 rewind the whole company to a past day
+await scrollTo('#scanDate', 'center');
+await hover(page.locator('#scanDate'), 700);
+await page.locator('#scanDate').fill('2026-03-24');
+mark('rewind');
+await wait(1.0);
+await page.evaluate(() => document.querySelector('#scanList').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+await wait(4.5);
+
+// 9 the whole graph
+await moveTo(1150, 40, 700);
 await click(page.locator('#graphBtn'));
 mark('graph');
-await moveTo(1500, 820, 900);
-await wait(15);
+await moveTo(1200, 650, 900);
+await wait(14);
 mark('end');
 
 await cdp.send('Page.stopScreencast');
