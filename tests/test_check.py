@@ -241,3 +241,13 @@ class WhatIf(unittest.TestCase):
         from eidetic.check import search
         top = search(self.conn, "cover during leave")[0]
         self.assertEqual((top["decision"], top["relies_on"]), ("DEC-0002", ["DEC-0001"]))
+
+
+class HardEval(unittest.TestCase):
+    """Eidetic's answers to the forensic and what-if questions match a plain-Python key that never reads the graph."""
+
+    def test_graph_matches_truth(self):
+        from eidetic import hard
+        answers = hard.graph_answers()
+        self.assertEqual([q for q, r in answers.items() if not r["right"]], [])
+        self.assertEqual(len(answers), 13)

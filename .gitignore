@@ -10,3 +10,4 @@ video/public/
 video/out/
 video/run/
 node_modules/
+eval/out/agent-raw/

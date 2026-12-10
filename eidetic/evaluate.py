@@ -110,9 +110,9 @@ def read_reply(text):
         return None
 
 
-def ask_claude(side, case, role_name):
+def ask_claude(side, case, role_name, prompt=None):
     """One request in one fresh folder. The folder never holds the answer key or this package."""
-    prompt = PROMPT.read_text(encoding="utf-8").format(role=role_name, **case)
+    prompt = prompt or PROMPT.read_text(encoding="utf-8").format(role=role_name, **case)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         command = [shutil.which("claude"), "-p", "--model", MODEL, "--strict-mcp-config",
                    "--setting-sources", "project", "--disable-slash-commands",

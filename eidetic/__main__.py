@@ -81,6 +81,7 @@ def main(argv=None):
     measure.add_argument("--claude", choices=["files", "code"],
                          help="first ask Claude the requests not yet saved (needs Claude Code; uses your allowance)")
     measure.add_argument("--only", help="case ids, e.g. E10,E15")
+    measure.add_argument("--hard", action="store_true", help="the 13 forensic and what-if questions; writes eval/HARD.md")
     args = parser.parse_args(argv)
 
     if args.command == "generate":
@@ -129,6 +130,12 @@ def main(argv=None):
         from .site import build_site
         print(f"Wrote {build_site()}")
     elif args.command == "eval":
+        if args.hard:
+            from . import hard
+            if args.claude:
+                hard.run_claude(args.claude, args.only and args.only.split(","))
+            hard.report()
+            return 0
         if args.claude:
             run_claude(args.claude, args.only and args.only.split(","))
         report()
