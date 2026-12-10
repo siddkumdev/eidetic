@@ -119,12 +119,14 @@ const [hx, hy] = await svgPoint('#graph .limitHandle');
 await moveTo(hx, hy, 900);
 await page.mouse.down();
 mark('line');
-for (let y = hy; y < hy + 80; y += 1) {
-  await page.mouse.move(hx, y); mx = hx; my = y;
-  await page.waitForTimeout(30);
-  if ((await page.evaluate(() => window.eideticState.limit)) <= 4700) break;
-}
+const ty = await page.evaluate(() => {  // the page y of $4,700 on the strip's scale
+  const s = window.eideticState.limitScale, svg = document.getElementById('graph'), b = svg.getBoundingClientRect();
+  return b.top + s.y(4700) * b.height / svg.viewBox.baseVal.height;
+});
+await moveTo(hx, ty, 1600);
 await page.mouse.up();
+await wait(0.4);
+console.log('line at', await page.evaluate(() => window.eideticState.limit));
 await wait(4.5);
 
 // 4 rewrite history: what if DEC-0001 had been denied?
