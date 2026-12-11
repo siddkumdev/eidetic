@@ -3,6 +3,7 @@ import csv
 import shutil
 
 from . import db, queries, seal
+from .check import set_embeddings
 
 LABELS = ("Person", "Team", "Role", "Permission", "Risk", "Request", "Decision", "Vendor", "Payment")
 
@@ -88,8 +89,10 @@ def build(target=db.SEED, csv_dir=db.CSV_DIR, force=False):
         for label in LABELS:
             conn.execute(f"CREATE CONSTRAINT FOR (n:{label}) REQUIRE n.id IS UNIQUE")
         conn.execute(queries.SEARCH_INDEX)
+        conn.execute(queries.VECTOR_INDEX)
         conn.autocommit = False
         load(conn, tables)
+        set_embeddings(conn)
         seal.seal(conn)
         conn.commit()
         conn.flush()
@@ -107,11 +110,13 @@ def reset(work=db.WORK, seed=db.SEED, csv_dir=db.CSV_DIR):
     tables = read(csv_dir)
     conn = db.connect(work)
     try:
-        conn.execute(queries.SEARCH_INDEX)  # a working copy made before the index existed gets it now
+        conn.execute(queries.SEARCH_INDEX)  # a working copy made before the indexes existed gets them now
+        conn.execute(queries.VECTOR_INDEX)
         conn.autocommit = False
         try:
             conn.execute("MATCH (n) DETACH DELETE n")
             load(conn, tables)
+            set_embeddings(conn)
             seal.seal(conn)
             conn.commit()
         except Exception:

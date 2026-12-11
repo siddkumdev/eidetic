@@ -147,6 +147,7 @@ HELD_PERMS = f"""
 MATCH (p:Person {{id: $p}})-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(:Role)-[:GRANTS]->(x:Permission)
 WHERE {active('h')} RETURN collect(DISTINCT x.id) AS perms
 """
+META_ROLES = "MATCH (r:Role)-[:GRANTS]->(x:Permission) WHERE x.id IN $meta RETURN DISTINCT r.id AS id, r.name AS name ORDER BY id"
 META_HOLDERS = f"""
 MATCH (p:Person)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(:Role)-[:GRANTS]->(x:Permission)
 WHERE x.id IN $meta AND {active('h')} RETURN DISTINCT p.id AS id, p.name AS name ORDER BY id
@@ -228,11 +229,28 @@ ORDER BY source
 
 # --- Memory search: Relate's full-text index over decision reasons and conditions ---
 SEARCH_INDEX = "CREATE FULLTEXT INDEX decision_text IF NOT EXISTS FOR (d:Decision) ON EACH [d.reason, d.conditions]"
+# Hybrid: the vector index (hashed word and letter-trio vectors, check.embed: no model, no key) and the full-text index,
+# fused by reciprocal rank in Cypher. Relate 1.5.0 has COMBINE ... USING WRRF behind RELATE_PREVIEW=hybrid-search;
+# relate-wasm 1.6.0 rejects that preview, so the fusion is written out and runs the same in both. On these hashed vectors a
+# cosine score under 0.58 is noise (unrelated words reach 0.56), so weaker vector hits are dropped.
+VECTOR_INDEX = ("CREATE VECTOR INDEX decision_vec IF NOT EXISTS FOR (d:Decision) ON d.embedding "
+                "OPTIONS {indexConfig: {`vector.dimensions`: 256, `vector.similarity_function`: 'cosine'}}")
+DECISION_TEXT = "MATCH (d:Decision) RETURN d.id AS id, coalesce(d.reason, '') + ' ' + coalesce(d.conditions, '') AS text ORDER BY id"
+SET_EMBEDDINGS = "UNWIND $rows AS r MATCH (d:Decision {id: r.id}) SET d.embedding = r.v RETURN count(*) AS n"
 SEARCH = """
-MATCH (d:Decision) SEARCH d IN (FULLTEXT INDEX decision_text FOR $q LIMIT 8) SCORE AS score
+CALL () {
+  MATCH (d:Decision) SEARCH d IN (VECTOR INDEX decision_vec FOR $v LIMIT 8) SCORE AS s
+  WITH d, s WHERE s >= 0.58 ORDER BY s DESC, d.id WITH collect(d) AS hits
+  UNWIND range(0, size(hits) - 1) AS i RETURN hits[i] AS d, 1.0 / (61 + i) AS r, 'similar wording' AS how
+  UNION ALL
+  MATCH (d:Decision) SEARCH d IN (FULLTEXT INDEX decision_text FOR $q LIMIT 8) SCORE AS s
+  WITH d, s ORDER BY s DESC, d.id WITH collect(d) AS hits
+  UNWIND range(0, size(hits) - 1) AS i RETURN hits[i] AS d, 1.0 / (61 + i) AS r, 'the words' AS how
+}
+WITH d, sum(r) AS score, collect(how) AS found_by
 MATCH (d)-[:ON]->(q:Request)-[:BY]->(p:Person), (q)-[:FOR]->(r:Role)
 OPTIONAL MATCH (d)-[:CITES]->{1,6}(root:Decision)
-RETURN d.id AS decision, score, d.outcome AS outcome, d.reason AS reason, d.conditions AS conditions,
+RETURN d.id AS decision, score, found_by, d.outcome AS outcome, d.reason AS reason, d.conditions AS conditions,
   toString(d.decided_at) AS decided_at, p.name AS person, r.name AS role, collect(DISTINCT root.id) AS relies_on
 ORDER BY score DESC, decision
 """

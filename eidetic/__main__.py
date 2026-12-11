@@ -66,6 +66,11 @@ def main(argv=None):
     find_ = commands.add_parser("search", help="search past decisions' reasons and conditions (Relate full-text index)")
     find_.add_argument("text")
     find_.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    bench = commands.add_parser("benchmark", help="time Eidetic on generated companies of 300 to 10,000 people; writes eval/FRONTIER.md")
+    bench.add_argument("--sizes", default="300,1000,2500,5000,10000", help="comma-separated headcounts")
+    vault = commands.add_parser("vault", help="export the graph as a Markdown vault (one note per node, [[links]]) with relate clone")
+    vault.add_argument("folder", type=Path)
+    vault.add_argument("--store", type=Path, help="graph folder (default data/work)")
     sealed = commands.add_parser("verify", help="check every decision's seal: was anything edited outside Eidetic?")
     sealed.add_argument("--store", type=Path, help="graph folder (default data/work)")
     bring = commands.add_parser("import", help="check a folder of Eidetic CSVs and build it as another world")
@@ -144,6 +149,51 @@ def main(argv=None):
         if args.claude:
             run_claude(args.claude, args.only and args.only.split(","))
         report()
+    elif args.command == "benchmark":
+        from .benchmark import main as bench_main
+        try:
+            sizes = [int(x) for x in args.sizes.split(",")]
+        except ValueError:
+            print("--sizes takes whole numbers, like 300,1000", file=sys.stderr)
+            return 2
+        if any(n < 300 for n in sizes):
+            print("--sizes: each company needs at least 300 people (the planted cases)", file=sys.stderr)
+            return 2
+        print(f"Wrote {bench_main(sizes)}")
+    elif args.command == "vault":
+        import shutil
+        import subprocess
+        store = args.store or db.WORK
+        if not args.store and not store.exists():
+            reset()
+        relate_cli = shutil.which("relate")
+        if not relate_cli:
+            print("eidetic vault needs the relate program (pip does not include it): install it from https://relatedb.ai", file=sys.stderr)
+            return 2
+        if args.folder.exists() and any(args.folder.iterdir()):
+            print(f"{args.folder} is not empty; pick a new folder", file=sys.stderr)
+            return 2
+        if args.folder.exists():
+            args.folder.rmdir()  # relate clone makes the folder itself
+        import tempfile
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # a copy without the search vectors: 256 numbers per note
+            copy = Path(tmp, "copy")
+            run = subprocess.run([relate_cli, "clone", str(store), str(copy)], capture_output=True, text=True)
+            if run.returncode:
+                print(f"relate clone failed: {(run.stderr or run.stdout).strip()[-400:]}", file=sys.stderr)
+                return 2
+            conn = db.connect(copy)
+            try:
+                conn.execute("MATCH (d:Decision) REMOVE d.embedding")
+                conn.flush()
+            finally:
+                conn.close()
+            run = subprocess.run([relate_cli, "clone", str(copy), str(args.folder), "--to-snapshot-format", "markdown"], capture_output=True, text=True)
+        if run.returncode:
+            print(f"relate clone failed: {(run.stderr or run.stdout).strip()[-400:]}", file=sys.stderr)
+            return 2
+        notes = sorted(args.folder.glob("*/*.md"))
+        print(f"Wrote {len(notes)} notes to {args.folder} (open it in Obsidian; links look like [[Person/Dana Whitfield]])")
     elif args.command == "reset":
         print(f"{db.WORK}: {reset()}")
     else:

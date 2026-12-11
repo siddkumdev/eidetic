@@ -14,6 +14,23 @@ const loadEngine = () => (engine ??= import(globalThis.EIDETIC_RELATE ?? CDN).ca
   return m.RelateDb;
 }));
 
+// check.embed: words and three-letter pieces hashed (FNV-1a) into 256 signed positions, then normalised
+function embed(text, dims = 256) {
+  const feats = [];
+  for (const w of text.toLowerCase().match(/[\p{L}\p{N}_]+/gu) || []) {
+    feats.push(w);
+    const padded = [..."#" + w + "#"];  // by code point, as Python slices a str
+    for (let i = 0; i + 3 <= padded.length; i++) feats.push(padded.slice(i, i + 3).join(""));
+  }
+  const v = new Array(dims).fill(0);
+  for (const f of feats) {
+    let h = 0x811c9dc5;
+    for (const byte of new TextEncoder().encode(f)) h = Math.imul(h ^ byte, 0x01000193) >>> 0;
+    v[h % dims] += (h >>> 16) & 1 ? 1 : -1;
+  }
+  const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
+  return v.map((x) => x / norm);
+}
 // SHA-256 of a string as hex, synchronously: crypto.subtle is async and the API answers in one call (seal.digest needs it)
 function sha256(text) {
   const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
@@ -54,6 +71,7 @@ export async function open(source) {
     return out;
   };
   const rows = (query, params) => envelope(query, params).rows;
+  const setEmbeddings = (only = null) => { const xs = rows(Q.DECISION_TEXT).filter((r) => !only || only.has(r.id)).map((r) => ({ id: r.id, v: embed(r.text) })); if (xs.length) rows(Q.SET_EMBEDDINGS, { rows: xs }); };
   // seal.chain / seal / verify
   const chain = () => { let prev = "0".repeat(64); return rows(Q.SEAL_FACTS).map((f) => [f, (prev = sealOf(prev, f))]); };
   const seal = (only = null) => { const xs = chain().filter(([f]) => !only || only.has(f.id)).map(([f, s]) => ({ id: f.id, seal: s })); if (xs.length) rows(Q.SEAL_SET, { rows: xs }); return xs.length; };
@@ -81,6 +99,8 @@ export async function open(source) {
     rows("DROP INDEX load_key");
   }
   rows(Q.SEARCH_INDEX);
+  rows(Q.VECTOR_INDEX);
+  if (data.tables) setEmbeddings();  // a dropped org, as build.build; a world file carries its vectors
   const loadMs = Math.round(performance.now() - started);
 
   const perms = () => Object.fromEntries(rows(Q.PERMISSIONS).map((p) => [p.id, { name: p.name, system: p.system }]));
@@ -510,6 +530,7 @@ export async function open(source) {
       if (risks.length) write(Q.TRIGGERS, { request: ids.request, ids: risks }, risks.length);
       if (cites.length) write(Q.CITES, { decision: ids.decision, ids: cites }, cites.length);
       if (outcome === "approved") write(Q.GRANT, params, 1);
+      setEmbeddings(new Set([ids.decision]));
       seal(new Set([ids.decision]));
       db.commit();
       return { ...ids, person, role, approver, outcome, expires, risks, cites };
@@ -556,7 +577,10 @@ export async function open(source) {
     else if (p.kind === "move") { ask = { person: p.person, role: p.role, asOf }; joins = [[p.person, p.team]]; }
     else throw new BadInput(`Unknown proposal '${p.kind}'`);
     const run = rehearse(ask, [], grants, joins);
-    return { verdict: run.new.length ? "blocked" : "allowed", proposal: p, new: run.new, conflicts: [run.before.conflicts, run.after.conflicts], ms: run.ms, rolled_back: true };
+    let climb = p.kind === "approve" && !run.new.length ? escalation(ask.person, asOf, ask.role) : null;  // decide.guard
+    climb = climb && climb.new.length ? climb : null;
+    return { verdict: run.new.length || climb ? "blocked" : "allowed", proposal: p, new: run.new, conflicts: [run.before.conflicts, run.after.conflicts], ms: run.ms, rolled_back: true,
+      ...(climb ? { escalation: climb } : {}) };
   }
 
   return function api(path, body) {
@@ -574,8 +598,9 @@ export async function open(source) {
       case "/api/cover": return cover(need("person"), need("role"), need("as_of"));
       case "/api/verify": return verify();
       case "/api/escalation": return escalations(ask.as_of || data.as_of);
+      case "/api/admin_roles": return rows(Q.META_ROLES, { meta: Object.keys(Q.META) });
       case "/api/taint": return rows(Q.TAINT, { asOf: ask.as_of || data.as_of });
-      case "/api/search": { const w = (need("q").toLowerCase().match(/[\p{L}\p{N}_]+[*~]?/gu) || []).join(" "); return w ? rows(Q.SEARCH, { q: w }) : []; }  // plain words, as check.words
+      case "/api/search": { const w = (need("q").toLowerCase().match(/[\p{L}\p{N}_]+[*~]?/gu) || []).join(" "); return w ? rows(Q.SEARCH, { q: w, v: embed(need("q")) }) : []; }  // plain words, as check.words
       case "/api/timeline": return timeline();
       case "/api/scan": return { ...scan(ask.as_of || data.as_of), query: Q.SCAN.trim() };
       case "/api/payment": return payment(need("id"));
@@ -611,6 +636,69 @@ const named = () => (new URLSearchParams(globalThis.location?.search).get("world
 export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json`);
 
 // ---- a dropped-in org: CSV text to rows, and every problem named by file and line (the same checks as worlds.problems)
+// aws.from_auth_details, line for line: `aws iam get-account-authorization-details` output as Eidetic tables, plus notes
+function policyActions(document) {
+  if (typeof document === "string") document = JSON.parse(decodeURIComponent(document));
+  let statements = document.Statement ?? [];
+  if (!Array.isArray(statements)) statements = [statements];
+  const allowed = []; let skipped = 0;
+  for (const s of statements) {
+    if (s.Effect !== "Allow" || "NotAction" in s) { skipped++; continue; }
+    const acts = s.Action ?? [];
+    allowed.push(...(typeof acts === "string" ? [acts] : acts));
+  }
+  return [allowed, skipped];
+}
+export function fromAwsAuth(doc, pairs) {
+  if (!doc || typeof doc !== "object" || !Array.isArray(doc.UserDetailList)) throw new Error("Not an AWS authorization-details file: it has no UserDetailList (run: aws iam get-account-authorization-details)");
+  const policies = {}, systems = {}, missing = new Set(), grants = [], members = [];
+  let skipped = 0;
+  for (const p of doc.Policies ?? []) {
+    const version = (p.PolicyVersionList ?? []).find((v) => v.IsDefaultVersion || v.VersionId === p.DefaultVersionId);
+    const [acts, s] = version ? policyActions(version.Document) : [[], 0];
+    policies[`POL:${p.PolicyName}`] = acts; systems[`POL:${p.PolicyName}`] = p.Arn ?? "AWS IAM managed policy"; skipped += s;
+  }
+  for (const [kind, items, nameKey] of [["U", doc.UserDetailList, "UserName"], ["G", doc.GroupDetailList ?? [], "GroupName"]]) {
+    for (const x of items) {
+      const holder = `${kind}:${x[nameKey]}`, since = (x.CreateDate || "1970-01-01").slice(0, 10);  // the file dates no attachment
+      for (const a of x.AttachedManagedPolicies ?? []) {
+        const role = `POL:${a.PolicyName}`;
+        if (!(role in policies)) { missing.add(a.PolicyName); policies[role] = []; systems[role] = a.PolicyArn ?? "AWS IAM managed policy"; }
+        grants.push([holder, role, since]);
+      }
+      for (const inline of [...(x.UserPolicyList ?? []), ...(x.GroupPolicyList ?? [])]) {
+        const role = `INL:${x[nameKey]}:${inline.PolicyName}`, [acts, s] = policyActions(inline.PolicyDocument);
+        policies[role] = acts; systems[role] = `inline policy of ${kind === "U" ? "user" : "group"} ${x[nameKey]}`; skipped += s;
+        grants.push([holder, role, since]);
+      }
+    }
+  }
+  const users = doc.UserDetailList.map((u) => u.UserName), groups = (doc.GroupDetailList ?? []).map((g) => g.GroupName);
+  for (const u of doc.UserDetailList) {
+    const mine = (u.GroupList ?? []).filter((g) => groups.includes(g)).map((g) => [`U:${u.UserName}`, `G:${g}`]);
+    members.push(...(mine.length ? mine : [[`U:${u.UserName}`, "ACCOUNT"]]));
+  }
+  const concrete = [...new Set([...Object.values(policies).flat().filter((a) => !a.includes("*")), ...pairs.flatMap((p) => [p[3], p[4]])])].sort(cmp);
+  const glob = (a) => new RegExp("^" + a.toLowerCase().replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
+  const expand = (a) => { const re = glob(a); return concrete.filter((c) => re.test(c.toLowerCase())); };
+  const roles = Object.keys(policies).sort(cmp);
+  const tables = {
+    people: users.map((u) => ({ id: `U:${u}`, name: u, title: "IAM user", dept: "AWS account" })),
+    teams: [{ id: "ACCOUNT", name: "AWS account", level: "0", parent_id: null }, ...groups.map((g) => ({ id: `G:${g}`, name: g, level: "1", parent_id: "ACCOUNT" }))],
+    memberships: members.map(([a, b]) => ({ person_id: a, team_id: b })),
+    permissions: concrete.map((c) => ({ id: c, name: c.split(":").slice(1).join(":") || c, system: c.split(":")[0] })),
+    roles: roles.map((r) => ({ id: r, name: r.slice(r.indexOf(":") + 1), system: systems[r], owner_id: null })),
+    role_permissions: roles.flatMap((r) => [...new Set(policies[r].flatMap(expand))].sort(cmp).map((c) => ({ role_id: r, permission_id: c }))),
+    grants: grants.map(([h, r, s]) => ({ holder_id: h, role_id: r, since: s, expires: null })),
+    risks: pairs.map(([id, name, why, a, b]) => ({ id, name, why, severity: "high", perm_a: a, perm_b: b })),
+  };
+  const n = doc.RoleDetailList?.length ?? 0, notes = [...(n ? [`${n} IAM ${n === 1 ? "role" : "roles"} left out (Eidetic checks users and groups)`] : []),
+    "each policy attachment is dated by its user's or group's creation date: the file has no attachment dates",
+    ...(skipped ? [`${skipped} Deny or NotAction ${skipped === 1 ? "statement" : "statements"} skipped, so access may be overstated, never hidden`] : []),
+    ...(missing.size ? [`no document for ${[...missing].sort(cmp).join(", ")} in the file: treated as granting nothing`] : [])];
+  return { tables, notes };
+}
+
 export function parseCsv(text) {
   const rows = [];
   let row = [], cell = "", quoted = false;

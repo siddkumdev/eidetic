@@ -86,3 +86,31 @@ class CheckCommand(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VaultCommand(unittest.TestCase):
+    def run_main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_vault(self):
+        """A Markdown vault through relate clone, without the search vectors; a clear message when the CLI is missing."""
+        import shutil
+        from unittest import mock
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            store = Path(tmp, "seed")
+            build(store)
+            with mock.patch("shutil.which", return_value=None):
+                code, _, err = self.run_main("vault", str(Path(tmp, "v0")), "--store", str(store))
+            self.assertEqual((code, "relatedb.ai" in err), (2, True))
+            if not shutil.which("relate"):
+                self.skipTest("the relate program is not installed")
+            code, out, err = self.run_main("vault", str(Path(tmp, "v")), "--store", str(store))
+            self.assertEqual(code, 0, err)
+            note = Path(tmp, "v", "Decision", "DEC-0002.md").read_text(encoding="utf-8")
+            self.assertIn("[[Decision/DEC-0001]]", note)
+            self.assertIn("seal:", note)
+            self.assertNotIn("embedding", note)
+            self.assertEqual(self.run_main("vault", str(Path(tmp, "v")), "--store", str(store))[0], 2)  # not empty

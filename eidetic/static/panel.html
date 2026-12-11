@@ -67,6 +67,7 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .verdict > b { font: 700 11px/1.2 var(--mono); letter-spacing: .14em; border: 2px solid currentColor; padding: 3px 8px; white-space: nowrap; flex: none; }
 .verdict.red > b { color: var(--red); } .verdict.green > b { color: var(--green); } .verdict.plain > b { color: var(--dim); } .verdict.amber > b { color: var(--amber); }
 .verdict .then { color: var(--red); }
+@media (max-width: 1279px) { .verdict { flex-wrap: wrap; } .verdict > span { flex: 1 1 60%; } }  /* two buttons: let them drop below the sentence, not squeeze it */
 .verdict button { background: none; border: 1px solid var(--rule2); padding: 2px 8px; font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--engrave); white-space: nowrap; margin-left: 6px; }
 #ticket .ask { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ticket .ask b { font-weight: 700; }

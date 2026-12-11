@@ -24,7 +24,7 @@ Run commands from the project folder. Say only what the command or query returne
 - **What a change would do:** `python -m eidetic whatif "<person>" "<role>" --cut member:<person-or-team-id>:<team-id>` (or `grant:<holder-id>:<role-id>`, `perm:<role-id>:<permission>`, `--grant <holder-id>:<role-id>`). It makes the change in a transaction, measures who loses or gains what and which risks remain, then rolls back. Nothing is saved; say so.
 - **A precedent that went wrong:** `python -m eidetic taint` lists approvals whose grantee later paid a supplier they set up, and every decision that cited them. If a past decision you are about to mention is in a chain, say so plainly.
 - **Was a decision edited?** `python -m eidetic verify` checks every decision's seal.
-- **Past reasons in words:** `python -m eidetic search "<words>"` searches decision reasons and conditions with Relate's full-text index.
+- **Past reasons in words:** `python -m eidetic search "<words>"` searches decision reasons and conditions with Relate's vector and full-text indexes together (so "approval" also finds "approvals"); each hit says what found it.
 
 These read only. Never present a what-if as a change that was made.
 

@@ -346,6 +346,10 @@ class Escalation(unittest.TestCase):
             self.assertTrue(all(f["rounds"] == [["okta.groups.manage"]] and "RISK-06" in f["reached"] for f in found))
             self.assertEqual(check(conn, "Priya Nair", "ROLE-IT-ADMIN", AS_OF)["escalation"]["new"], ["RISK-03", "RISK-06"])
             self.assertNotIn("escalation", check(conn, "Priya Nair", "ROLE-PAY-APPROVER", AS_OF))
+            from eidetic.decide import guard
+            g = guard(conn, {"kind": "approve", "person": "P-0219", "role": "ROLE-IT-ADMIN", "approver": "P-0247",
+                             "reason": "Admin rights to cover the request", "expires": "2026-12-24"}, AS_OF)
+            self.assertEqual((g["verdict"], g["new"], g["escalation"]["new"]), ("blocked", [], ["RISK-03", "RISK-06"]))
             self.assertEqual(scan_rows(conn, AS_OF), before)
         finally:
             conn.close()

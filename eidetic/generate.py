@@ -210,7 +210,7 @@ LAST = ("Adeyemi Baker Bianchi Chen Costa Dubois Evans Farah Garcia Gupta Hansen
         "Larsen Mbeki Moreno Nasser Olsen Park Patel Quiroga Rossi Silva Singh Tanaka Usman Vargas Walsh").split()
 
 
-def build_rows(seed=42):
+def build_rows(seed=42, headcount=HEADCOUNT):
     rng = random.Random(seed)
     teams = [{"id": "T-001", "name": COMPANY, "level": 0, "parent_id": ""}]
     team_id = {COMPANY: "T-001"}
@@ -233,8 +233,10 @@ def build_rows(seed=42):
     placed += [(case[2], title(case[3][0], n), case[3]) for n, case in enumerate(SCENARIOS)]
     taken = {name for name, _, _ in placed}
     pool = [f"{a} {b}" for a in FIRST for b in LAST if f"{a} {b}" not in taken]
+    for n in range(2, 2 + headcount // max(1, len(pool))):  # benchmark sizes need more names: "Aisha Adeyemi 2", ...
+        pool += [f"{a} {b} {n}" for a in FIRST for b in LAST]
     leaves = list(leaf_dept)
-    for index, name in enumerate(rng.sample(pool, HEADCOUNT - len(placed))):
+    for index, name in enumerate(rng.sample(pool, headcount - len(placed))):
         leaf = leaves[index % len(leaves)]
         placed.append((name, title(leaf, index // len(leaves)), [leaf]))
     rng.shuffle(placed)

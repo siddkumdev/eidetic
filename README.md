@@ -176,11 +176,12 @@ that must never both be pulled. The words on it are plain English; only the look
   world, where no 3 changes are enough, that is a proved 12-change plan. **Rehearse another change** grants the
   role to a whole team, or moves the person to another team, and lists every new forbidden pair it would
   create anywhere in the company.
-- **Can grant themselves more:** some permissions change access itself (`okta.groups.manage`, AWS
+- **Indirect escalation reach (via group or policy admin rights):** some permissions change access itself (`okta.groups.manage`, AWS
   `iam:AddUserToGroup`, `iam:AttachUserPolicy`, `iam:PutUserPolicy`). Eidetic has each holder use them on
   their own access, round after round, inside a rolled-back transaction, and lists the forbidden pairs that
   reaches. A static check cannot see these: on Harbourline all 10 IT admins could reach RISK-03 and RISK-06;
-  on AWS, `privesc10` gets there in two steps. It is a worst case on purpose (any team, any existing policy).
+  on AWS, `privesc10` gets there in two steps. It is a worst case on purpose (any team, any existing policy),
+  so the panel labels it as reach, not a conflict held today.
 - **Sealed decisions:** every decision carries a SHA-256 seal over its facts and the seal before it,
   stored in the graph (Relate's Cypher has no hash function, so Python and the page compute it).
   `python -m eidetic verify` names the first decision edited outside Eidetic, and prints the chain head. On a
@@ -195,8 +196,8 @@ that must never both be pulled. The words on it are plain English; only the look
   have caught; payers who bunched three or more payments to one supplier just under the line are named.
   At $4,700 it catches all six of Lena's payments, and in this invented data no other payment.
 - **Precedents**: past decisions on the same forbidden pair, with who decided and why. A red thread
-  follows `CITES` from the approval that went wrong to every decision that relied on it. Search runs on
-  Relate's full-text index. **What if this had been denied?** turns a past approval into a denial inside a
+  follows `CITES` from the approval that went wrong to every decision that relied on it. Search fuses
+  Relate's vector index and full-text index in one Cypher query (see below). **What if this had been denied?** turns a past approval into a denial inside a
   rolled-back transaction and replays the year: which payments one person could no longer have made alone,
   which decisions stop resting on a bad precedent, and today's conflicts (often unchanged, and it says so).
 - **Who can cover**: who else in the division could take the role. Each name is proved by granting the
@@ -205,13 +206,17 @@ that must never both be pulled. The words on it are plain English; only the look
   moved, and **Solve** for the whole company.
 - **Agent**: a scripted agent's proposals (labelled as scripted), each checked for real before anything is
   saved: by the same rules `decide` enforces, then inside a rolled-back transaction that scans the whole
-  company. A blind approval is refused, a team-wide workaround is blocked (16 new forbidden pairs), and the
-  first safe cover found by Eidetic is allowed but still needs a person to sign.
+  company. A blind approval is refused, a team-wide workaround is blocked (16 new forbidden pairs), asking
+  for IT Admin instead is blocked by the rolled-back self-grant climb (no forbidden pair today, but its Okta
+  group rights reach two), and the first safe cover found by Eidetic is allowed but still needs a person to sign.
 - **Decide**: approve or deny with a reason, conditions and expiry. It goes into the graph with what it
   cites, and the working paper downloads as Markdown or JSON for the ticket.
 - **Cypher** (backtick key): any read-only Cypher, with `PROFILE`, plus the queries from
   [docs/explore.md](docs/explore.md).
 - **Tour** walks through all of it in seven steps; every step has its own link (`?step=3`).
+- **Copy proof link** (next to Reset, once you rehearse something): the address then carries the request,
+  the date, the pulled switches, the other change, the rewrite and the $ line. Whoever opens it gets the
+  same rehearsal, re-run in a fresh rolled-back transaction in their own tab.
 
 Every number on the panel comes from Relate, and every rehearsal is rolled back: the tests check that the
 in-browser database answers exactly as the untouched Python store after all of them. Solve, the line,
@@ -249,6 +254,15 @@ DEC-0001: Lena Fischer then paid Brightwater Freight Services, a supplier Lena F
   relied on it: DEC-0003 -> DEC-0002 -> DEC-0001
 ```
 
+**Search by meaning, with no model and no key.** Each decision's reason and conditions get a 256-number
+vector made by hashing its words and three-letter pieces (`check.embed`, the same 25 lines in Python and
+the page), stored in a Relate vector index. One Cypher query runs `SEARCH … VECTOR INDEX` and
+`SEARCH … FULLTEXT INDEX`, fuses the two rankings (reciprocal rank fusion, written out in Cypher) and
+returns each hit with what found it, so "approval" also finds "approvals" and "approver". Relate 1.5.0 in
+Python has this fusion built in (`COMBINE … USING WRRF`), but only behind `RELATE_PREVIEW=hybrid-search`;
+relate-wasm 1.6.0 refuses that flag ("unknown preview feature 'hybrid-search'") and the `COMBINE` source,
+so Eidetic writes the fusion out and both engines return the same hits.
+
 `whatif` takes `--cut member:…`, `grant:…`, `perm:…` and `--grant HOLDER:ROLE`, any number of each,
 and reports who loses or gains which permissions across the company. It runs on a read-only
 connection: Relate lets a read-only connection write inside a transaction but refuses to commit it.
@@ -266,6 +280,17 @@ Limits, also shown in the panel: actions only (resources and conditions are igno
 principals and single-permission escalations are left out; three-permission methods are cut to their
 first two permissions; the Terraform has no dates, so every grant is dated to the repo's last commit;
 the inbox requests are hypothetical.
+
+**Your own AWS account, in the browser.** Run `aws iam get-account-authorization-details > auth.json`
+and drop the file onto the live demo: it is mapped to the same tables in the tab (users, groups,
+managed and inline policies; default policy versions; wildcards expanded) and nothing is uploaded. The
+page says what it left out: IAM roles, Deny and NotAction statements (skipping them can only overstate
+access), and attachment dates (each attachment is dated by its holder's creation date).
+[docs/examples/aws-iam-sample.json](docs/examples/aws-iam-sample.json) is a small invented account to try:
+four conflicts and one admin with indirect reach. After Company Solve, **Download the remediation steps**
+writes the proved plan as `aws iam` commands (detach a policy, delete an inline policy, leave a group; a
+permission inside a policy becomes a commented step to publish a new policy version), for a person to
+review and run.
 
 ## Bring your own org
 
@@ -380,6 +405,19 @@ So the case for the graph here is not that a strong model gets these wrong. It i
 the same answer every time, offline, in under a second, for no tokens; that `decide` refuses an approval
 with no expiry or conditions in code, not by asking nicely; and that each decision and what it relied on
 is written back into the graph, so the next check sees it.
+
+## At 10,000 people
+
+`python -m eidetic benchmark` builds generated companies of 300 to 10,000 people and times Eidetic's own
+queries in Relate, and in relate-wasm when Node is installed; it writes [eval/FRONTIER.md](eval/FRONTIER.md).
+On this machine one request check took 17 ms at 10,000 people (25 ms in the browser engine) and the
+whole-company scan 3.2 s (10.9 s). Loading 10,000 people into the browser took 225 s until the loader got a
+temporary index; it now takes 1.3 s, and today's demo loads in about 0.2 s. These companies have only one or
+two conflicts each, so this measures scale, not a hard optimisation; no language model was run at this size.
+
+`python -m eidetic vault my-vault` writes the graph as a Markdown vault with Relate's own
+`relate clone --to-snapshot-format markdown`: one note per person, team, role, decision and payment, with
+`[[links]]` (open it in Obsidian). It needs the `relate` program from [relatedb.ai](https://relatedb.ai).
 
 ## Where the data lives
 - `data/seed/` is the committed store. `data/seed/graph.json` holds the graph.

@@ -126,3 +126,72 @@ def inbox(conn, as_of, size=8):
            "clear": "Hypothetical request; it completes no escalation pair for this user."}
     return [[f"IAM-{100 + i}", u.split(":", 1)[1], p, as_of,
              f"{why[kind]} It grants: {', '.join(sorted(grants.get(p, [])))}."] for i, (u, p, kind) in enumerate(picked[:size])]
+
+
+def policy_actions(document):
+    """Allow actions of one policy document (a dict, or the URL-encoded JSON string IAM sometimes returns), and how many
+    Deny or NotAction statements were skipped: skipping them can only overstate access, never hide it."""
+    from urllib.parse import unquote
+    import json
+    if isinstance(document, str):
+        document = json.loads(unquote(document))
+    statements = document.get("Statement", [])
+    statements = [statements] if isinstance(statements, dict) else statements
+    allowed, skipped = [], 0
+    for s in statements:
+        if s.get("Effect") != "Allow" or "NotAction" in s:
+            skipped += 1
+            continue
+        acts = s.get("Action", [])
+        allowed += [acts] if isinstance(acts, str) else list(acts)
+    return allowed, skipped
+
+
+def from_auth_details(doc):
+    """`aws iam get-account-authorization-details` output as Eidetic tables, plus notes on what was left out.
+    api.js fromAwsAuth() is the same, so the file can be dropped onto the page. Raises ValueError for other files."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("UserDetailList"), list):
+        raise ValueError("Not an AWS authorization-details file: it has no UserDetailList (run: aws iam get-account-authorization-details)")
+    policies, systems, skipped, missing = {}, {}, 0, set()
+    for p in doc.get("Policies", []):
+        version = next((v for v in p.get("PolicyVersionList", []) if v.get("IsDefaultVersion") or v.get("VersionId") == p.get("DefaultVersionId")), None)
+        acts, s = policy_actions(version["Document"]) if version else ([], 0)
+        policies[f"POL:{p['PolicyName']}"], systems[f"POL:{p['PolicyName']}"], skipped = acts, p.get("Arn", "AWS IAM managed policy"), skipped + s
+    grants, members = [], []
+    for kind, items, name_key in (("U", doc["UserDetailList"], "UserName"), ("G", doc.get("GroupDetailList", []), "GroupName")):
+        for x in items:
+            holder, since = f"{kind}:{x[name_key]}", (x.get("CreateDate") or "1970-01-01")[:10]  # the file dates no attachment
+            for a in x.get("AttachedManagedPolicies", []):
+                role = f"POL:{a['PolicyName']}"
+                if role not in policies:
+                    missing.add(a["PolicyName"])
+                    policies[role], systems[role] = [], a.get("PolicyArn", "AWS IAM managed policy")
+                grants.append((holder, role, since))
+            for inline in x.get("UserPolicyList", []) + x.get("GroupPolicyList", []):
+                role = f"INL:{x[name_key]}:{inline['PolicyName']}"
+                acts, s = policy_actions(inline["PolicyDocument"])
+                policies[role], systems[role], skipped = acts, f"inline policy of {'user' if kind == 'U' else 'group'} {x[name_key]}", skipped + s
+                grants.append((holder, role, since))
+    users = [u["UserName"] for u in doc["UserDetailList"]]
+    groups = [g["GroupName"] for g in doc.get("GroupDetailList", [])]
+    for u in doc["UserDetailList"]:
+        members += [(f"U:{u['UserName']}", f"G:{g}") for g in u.get("GroupList", []) if g in groups] or [(f"U:{u['UserName']}", "ACCOUNT")]
+    concrete = sorted({a for acts in policies.values() for a in acts if "*" not in a} | {p for *_, a, b in PAIRS for p in (a, b)})
+    expand = lambda a: [c for c in concrete if fnmatch.fnmatchcase(c.lower(), a.lower())]
+    tables = {
+        "people": [{"id": f"U:{u}", "name": u, "title": "IAM user", "dept": "AWS account"} for u in users],
+        "teams": [{"id": "ACCOUNT", "name": "AWS account", "level": "0", "parent_id": None}]
+                 + [{"id": f"G:{g}", "name": g, "level": "1", "parent_id": "ACCOUNT"} for g in groups],
+        "memberships": [{"person_id": a, "team_id": b} for a, b in members],
+        "permissions": [{"id": c, "name": c.split(":", 1)[-1], "system": c.split(":", 1)[0]} for c in concrete],
+        "roles": [{"id": r, "name": r.split(":", 1)[1], "system": systems[r], "owner_id": None} for r in sorted(policies)],
+        "role_permissions": [{"role_id": r, "permission_id": c} for r in sorted(policies) for c in sorted({c for a in policies[r] for c in expand(a)})],
+        "grants": [{"holder_id": h, "role_id": r, "since": s, "expires": None} for h, r, s in grants],
+        "risks": [{"id": i, "name": n, "why": w, "severity": "high", "perm_a": a, "perm_b": b} for i, n, w, a, b in PAIRS],
+    }
+    n = len(doc.get("RoleDetailList") or [])
+    notes = [f"{n} IAM {'role' if n == 1 else 'roles'} left out (Eidetic checks users and groups)"] if n else []
+    notes += ["each policy attachment is dated by its user's or group's creation date: the file has no attachment dates"]
+    notes += [f"{skipped} Deny or NotAction {'statement' if skipped == 1 else 'statements'} skipped, so access may be overstated, never hidden"] if skipped else []
+    notes += [f"no document for {', '.join(sorted(missing))} in the file: treated as granting nothing"] if missing else []
+    return tables, notes

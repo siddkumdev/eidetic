@@ -27,14 +27,16 @@ world comes from a public lab repo.
   denied? Relate makes that change in a transaction, replays the year and rolls back. In Precedents, every
   past approval has the same button.
 - **[The agent firewall](https://siddkumdev.github.io/eidetic/demo/?step=5)**: a scripted agent (labelled
-  as such) proposes three ways to get the work done. Each is checked for real: a blind approval is refused
-  by a rule, a team-wide workaround is blocked by a rolled-back scan of the company, and a safe cover is
-  allowed but waits for a person.
+  as such) proposes four ways to get the work done. Each is checked for real: a blind approval is refused
+  by a rule, a team-wide workaround is blocked by a rolled-back scan of the company, asking for IT Admin
+  instead is blocked because using its Okta group rights on Priya's own access reaches forbidden pairs, and
+  a safe cover is allowed but waits for a person.
 - **[Company audit](https://siddkumdev.github.io/eidetic/demo/?ticket=AR-2051&tab=survey)**: who holds both
   halves today, and Solve for the whole company: an exact search proves the cheapest plan of any size, and
   Relate makes it in a rolled-back transaction (on the AWS world, 12 changes where no 3 are enough). Below
-  it, who could grant themselves a forbidden pair through a permission that changes access itself
-  (`okta.groups.manage`, IAM attach/put policy). Drag across the payment strip to move the date. The Decide
+  it, the indirect escalation reach: who could grant themselves a forbidden pair through a permission that
+  changes access itself (`okta.groups.manage`, IAM attach/put policy), tried in rolled-back transactions.
+  After Solve, **Download the remediation steps** gives the plan as `aws iam` commands on the AWS world. Drag across the payment strip to move the date. The Decide
   drawer shows every decision's SHA-256 seal checked; `python -m eidetic verify` does the same.
 - **[Cypher](https://siddkumdev.github.io/eidetic/demo/?ticket=AR-2051&tab=console)**: any read-only
   Cypher, `PROFILE` included, and the queries from [docs/explore.md](docs/explore.md).
@@ -43,6 +45,13 @@ world comes from a public lab repo.
   privilege-escalation pairs as the forbidden pairs. Its limits are in the README.
 - **Your own org**: drop the CSV files from [docs/example-org](docs/example-org) onto the page. They are
   checked and loaded into a Relate database in the tab.
+- **Your own AWS account**: drop the JSON from `aws iam get-account-authorization-details`, or
+  [docs/examples/aws-iam-sample.json](docs/examples/aws-iam-sample.json) (invented), onto the page. Nothing
+  is uploaded; the page lists what it left out.
+- **Copy proof link**: after pulling a switch or rewriting a decision, the button next to Reset puts the
+  whole rehearsal in the address. Open it in another browser to see the same proof re-run there.
+- **Precedents search**: try "approval" or "covering". Relate's vector and full-text indexes are fused in one
+  Cypher query, and each hit says which found it.
 
 ## 15 minutes
 
@@ -61,6 +70,8 @@ python -m unittest
 - **The same queries in the browser**: [eidetic/static/api.js](eidetic/static/api.js). A test runs both
   runtimes and compares every answer, then checks the browser's database is unchanged after every
   rolled-back call.
+- **At 10,000 people**: [eval/FRONTIER.md](eval/FRONTIER.md), written by `python -m eidetic benchmark`
+  (Relate and relate-wasm timings on generated companies; no model claims).
 - **Is it right?** [eval/RESULTS.md](eval/RESULTS.md) (24 requests, against Claude reading the files and
   Claude with code: Claude reading the files missed 2) and [eval/HARD.md](eval/HARD.md) (13 forensic and
   what-if questions: all three setups got all 13; Eidetic in under half a second with no tokens, Claude in 16–19 s and

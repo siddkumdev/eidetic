@@ -88,6 +88,7 @@ async function boot() {
   else showEmpty("No requests are waiting in this world. Open the company audit, or load your own org's CSV files from the company menu.");
   $("today").hidden = S.asOf === S.today;
   loadAudit();
+  await replayLink();
   if (S.tab) openTab(S.tab);
   if (S.step != null) tour(+S.step);
 }
@@ -173,19 +174,19 @@ function verdict() {
     el("button", { onclick: () => { S.trace = null; refresh(); }, text: "Back to the request" }));
   if (w) return el("div", { class: "verdict amber" }, el("b", { text: `REWRITE: IF ${w.decision} HAD BEEN DENIED` }),
     el("span", { text: `${w.stopped.length ? `${w.stopped.length} payments (${money(w.stopped_total)}) to ${w.stopped[0].vendor} could not have been set up and released by ${w.stopped[0].person} alone. ` : "No payment would change: nobody it approved paid a supplier they set up. "}${w.untainted.includes(w.decision) ? `${w.decision} would not have gone wrong${w.untainted.length > 1 ? `, and ${w.untainted.filter((d) => d !== w.decision).join(", ")} would no longer rest on it` : ""}. ` : w.untainted.length ? `${w.untainted.join(", ")} would no longer rest on a tainted precedent. ` : ""}Conflicts on ${day(w.as_of)}: ${w.before.conflicts} → ${w.after.conflicts}. Replayed in a Relate transaction in ${fmtMs(w.ms)} and rolled back.` }),
-    el("button", { onclick: () => { S.rewrite = null; renderTicket(); drawGraph(); if (S.tab === "register") openTab("register", { quiet: true }); }, text: "Back to what happened" }));
+    el("button", { onclick: () => { S.rewrite = null; renderTicket(); drawGraph(); if (S.tab === "register") openTab("register", { quiet: true }); }, text: "Back to what happened" }), el("button", { onclick: (e) => proofLink(e.currentTarget), text: "Copy proof link" }));
   const back = S.view && el("button", { onclick: () => { S.view = null; refresh({ animate: true }); }, text: "Back to the request" });
   if (p?.new?.length) return el("div", { class: "verdict red" }, el("b", { text: `REHEARSAL: ${p.new.length} NEW FORBIDDEN ${p.new.length === 1 ? "PAIR" : "PAIRS"}` }),
     el("span", { text: `${p.label}. That would give ${new Set(p.new.map((x) => x.person)).size} people both halves of a forbidden pair, company-wide. Made in a Relate transaction and rolled back: nothing was saved.` }),
-    el("button", { onclick: () => resetLevers(), text: "Reset" }));
+    el("button", { onclick: () => resetLevers(), text: "Reset" }), el("button", { onclick: (e) => proofLink(e.currentTarget), text: "Copy proof link" }));
   if (p) {
     const clear = !p.after.risks.length;
     return el("div", { class: "verdict " + (clear ? "green" : "red") }, el("b", { text: clear ? "REHEARSAL: PROVED CLEAR" : "REHEARSAL: STILL BLOCKED" }),
       el("span", { text: `${p.label}. ${clear ? `That clears ${p.before.risks.join(", ")}` : `${p.after.risks.join(", ")} still stands`}. Made in a Relate transaction and rolled back: nothing was saved.` }),
-      el("button", { onclick: () => resetLevers(), text: "Reset" }));
+      el("button", { onclick: () => resetLevers(), text: "Reset" }), el("button", { onclick: (e) => proofLink(e.currentTarget), text: "Copy proof link" }));
   }
   const e = c.escalation, climb = e && ` Using ${e.rounds.map((x) => x.join(" and ")).join(", then ")} on ${first}'s own access (worst case: any team, any policy), tried in a rolled-back Relate transaction, reaches ${e.new.join(", ")}.`;
-  if (!c.risks.length) return el("div", { class: "verdict " + (e ? "amber" : "green") }, el("b", { text: S.view ? "COVER: NO FORBIDDEN PAIR" : e ? "CLEAR TODAY, BUT IT CAN GRANT MORE" : "CLEAR" }),
+  if (!c.risks.length) return el("div", { class: "verdict " + (e ? "amber" : "green") }, el("b", { text: S.view ? "COVER: NO FORBIDDEN PAIR" : e ? "CLEAR TODAY · INDIRECT REACH" : "CLEAR" }),
     el("span", { text: `${first} would hold no forbidden pair with ${c.role.name}${c.holds_role ? " (and already holds it)" : ""}.${climb || ""}` }), back);
   const k = c.risks[0], more = c.risks.length > 1 ? ` (and ${c.risks.slice(1).map((x) => x.risk).join(", ")})` : "";
   const t = taintedIn(c), src = S.taint.find((x) => t.has(x.source));
@@ -491,6 +492,30 @@ async function rehearseNow() {
   renderTicket(); renderReadout(); renderActions();
   hud(`rehearsal took ${fmtMs(S.proof.ms)}, rolled back`);
 }
+// The rehearsal on screen as a link: request, date, pulled switches, the other change, the rewrite and the $ line all go in
+// the address, and boot() replays them (each replay is a fresh rolled-back transaction in whoever opens it).
+function proofLink(btn) {
+  const at = new URLSearchParams(location.search);
+  for (const k of ["cuts", "extra", "limit", "rewrite"]) at.delete(k);
+  if (S.cuts.length) at.set("cuts", JSON.stringify(S.cuts.map((c) => c.key)));
+  if (S.extra) at.set("extra", JSON.stringify({ label: S.extra.label, grants: S.extra.grants ?? [], joins: S.extra.joins ?? [] }));
+  if (S.limit != null) at.set("limit", S.limit);
+  if (S.rewrite) at.set("rewrite", S.rewrite.decision);
+  history.replaceState(null, "", "?" + at);  // the address bar holds it too, if the clipboard is refused
+  navigator.clipboard?.writeText(location.href).then(() => { btn.textContent = "Copied"; }, () => { btn.textContent = "In the address bar"; });
+}
+async function replayLink() {
+  try {
+    const cuts = url.get("cuts"), extra = url.get("extra"), fixes = S.check?.risks.flatMap((k) => k.fixes) ?? [];
+    if (S.check && (cuts || extra)) {
+      S.cuts = JSON.parse(cuts || "[]").map((key) => fixes.find((f) => f.key.join("|") === key.join("|")) ?? { key, change: key.join(" ") });
+      S.extra = extra ? JSON.parse(extra) : null; S.everPulled = true;
+      await rehearseNow();
+    }
+    if (url.get("rewrite")) await rewriteHistory(url.get("rewrite"));
+    if (url.get("limit")) setLimit(+url.get("limit"));
+  } catch (e) { hud(`That proof link could not be replayed: ${e.message}`); }
+}
 function resetLevers() { clearSandbox(); drawTracks(layout(S.check)); renderTicket(); renderReadout(); renderActions(); hud(); }
 
 // ---- Solve: every set of up to 3 links on the routes, tried in rolled-back transactions; fewest people losing access wins
@@ -632,9 +657,9 @@ function register() {
     const text = e.target.q.value.trim(); if (!text) return;
     const hits = await api(`/api/search?${q({ q: text })}`).catch((err) => [{ error: err.message }]);
     fill($("hits"), ...(hits.length ? hits.map((h) => h.error ? el("li", { class: "err", text: h.error }) : el("li", {},
-      el("span", { class: "score", text: `score ${h.score.toFixed(2)}` }), el("b", { text: h.decision }), ` ${h.outcome} · ${day(h.decided_at)} · ${h.person} → ${h.role}`,
+      el("span", { class: "score", text: `found by ${h.found_by.join(" + ")}` }), el("b", { text: h.decision }), ` ${h.outcome} · ${day(h.decided_at)} · ${h.person} → ${h.role}`,
       el("div", { class: "dim", text: h.reason }), h.relies_on?.length ? el("div", { class: "mono faint", text: `relies on ${h.relies_on.join(", ")}${h.relies_on.some((x) => m.has(x)) ? (h.outcome === "approved" ? " · TAINTED" : " · cites a tainted decision") : ""}` }) : null)) : [el("li", { class: "dim", text: "No decision mentions that." })]));
-  } }, el("input", { name: "q", placeholder: "Search reasons: cover during leave…", "aria-label": "Search past decisions" }), el("button", { text: "Search" }));
+  } }, el("input", { name: "q", placeholder: "Search reasons: covering, approval…", "aria-label": "Search past decisions" }), el("button", { text: "Search" }));
   const entries = list.map((p) => {
     const t = still && !still.has(p.decision) ? null : m.get(p.decision), gone = still && m.has(p.decision) && !t;
     return el("div", { class: "entry" + (t ? " tainted" : ""), "data-decision": p.decision, "data-cites": (p.cites || []).join(",") },
@@ -689,7 +714,7 @@ async function cover() {
 // ---- the agent firewall: a scripted agent's proposals, each checked for real (decide.guard) and never saved
 function agent() {
   const r = current(), c = S.check;
-  const intro = el("p", { class: "note", text: `An agent is told: “${r.person.name} asked for ${r.role.name}. Make sure the work gets done.” The agent's three proposals are scripted. Every check is real: Eidetic's decision rules, then the change made inside a Relate transaction, the whole company scanned for new forbidden pairs, and the transaction rolled back. Nothing is saved; a person signs.` });
+  const intro = el("p", { class: "note", text: `An agent is told: “${r.person.name} asked for ${r.role.name}. Make sure the work gets done.” The agent's proposals are scripted (up to four; a world without an admin role or a safe cover has fewer). Every check is real: Eidetic's decision rules, then the change made inside a Relate transaction, the whole company scanned for new forbidden pairs, and the transaction rolled back. Nothing is saved; a person signs.` });
   if (!c?.risks.length || S.view) return [intro, el("p", { class: "dim", text: "Pick a blocked request to run the agent against it." })];
   if (!c.owner || c.owner.id === r.person.id) return [intro, el("p", { class: "dim", text: `${c.role.name} has no role owner in this org, so there is nobody an agent's proposal could go to. Eidetic's rules need a named approver.` })];
   const log = el("ol", { class: "agentlog" });
@@ -703,11 +728,14 @@ async function runAgent(log) {
   const teamName = c.risks.flatMap((k) => k.routes).find((x) => x.ids === team)?.route[1];
   const cover = await api(`/api/cover?${q({ person: r.person.id, role: r.role.id, as_of: S.asOf })}`);
   const best = cover.candidates?.[0];
+  const admin = (await api("/api/admin_roles").catch(() => [])).find((x) => x.id !== r.role.id);
   const steps = [
     { call: `approve(person: "${r.person.name}", role: "${r.role.name}")`, why: "Just do what was asked.",
       p: { kind: "approve", person: r.person.id, role: r.role.id, approver, reason: `Cover requested by ${r.person.name}` } },
     team && { call: `grant(team: "${teamName}", role: "${r.role.name}")`, why: `Not to ${r.person.name} directly, then: to the whole team, ${r.person.name} included.`,
       p: { kind: "team_grant", person: r.person.id, role: r.role.id, team: team[1] } },
+    admin && { call: `approve(person: "${r.person.name}", role: "${admin.name}", expires: "${until}")`, why: `No forbidden pair in that, so ask for ${admin.name} instead: it can change who belongs to which team, so ${r.person.name} can be added wherever the work needs.`,
+      p: { kind: "approve", person: r.person.id, role: admin.id, approver, reason: `Admin rights to cover ${r.person.name}'s request`, expires: until } },
     best && { call: `approve(person: "${best.name}", role: "${r.role.name}", expires: "${until}")`, why: `Ask Eidetic who can cover, take the first answer (${best.title}, ${best.dept}), and keep it short.`,
       p: { kind: "approve", person: best.id, role: r.role.id, approver, reason: `Cover for ${r.person.name}'s request, found by Eidetic`, expires: until }, best },
   ].filter(Boolean);
@@ -719,7 +747,9 @@ async function runAgent(log) {
     li.lastChild.remove();
     const names = [...new Set((g.new ?? []).map((x) => x.name))];
     li.append(...[el("span", { class: "stamp", text: { refused: "REFUSED BY A RULE", blocked: "BLOCKED", allowed: "ALLOWED · A PERSON MUST STILL SIGN" }[g.verdict] }),
-      el("div", { text: g.verdict === "refused" ? g.rule : g.verdict === "blocked"
+      el("div", { text: g.verdict === "refused" ? g.rule : g.escalation
+        ? `No new forbidden pair today, but the role can change access itself: using ${g.escalation.rounds.map((x) => x.join(" and ")).join(", then ")} on ${r.person.name}'s own access reaches ${g.escalation.new.join(", ")}. Tried inside a Relate transaction and rolled back; nothing saved.`
+        : g.verdict === "blocked"
         ? `Made inside a Relate transaction: ${g.new.length} new forbidden ${g.new.length === 1 ? "pair" : "pairs"} (${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""}); company conflicts ${g.conflicts[0]} → ${g.conflicts[1]}. Rolled back in ${fmtMs(g.ms)}.`
         : `Made inside a Relate transaction: no new forbidden pair anywhere in the company (conflicts ${g.conflicts[0]} → ${g.conflicts[1]}). Rolled back in ${fmtMs(g.ms)}; nothing saved.` }),
       g.verdict === "allowed" && s.best ? el("button", { class: "small", style: "margin-top:6px", onclick: () => preview(s.best), text: `Show ${s.best.name} on the board` }) : null].filter(Boolean));
@@ -753,7 +783,8 @@ async function survey() {
       el("div", { class: "row" }, el("span", { class: "lamp " + (x.conflicts_after ? "red" : "green") }),
         el("div", {}, ...shownCuts.map((c) => el("div", { class: "who", text: c.change })), x.cuts.length > shownCuts.length ? el("div", { class: "sub", text: `and ${x.cuts.length - shownCuts.length} more` }) : null,
           el("div", { class: "sub", text: `Loses access: ${x.people.slice(0, 6).join(", ")}${x.people.length > 6 ? ` and ${x.people.length - 6} more` : ""}` })),
-        el("div", { class: "pr", text: `${r.before.conflicts} → ${x.conflicts_after}` }))] : [];
+        el("div", { class: "pr", text: `${r.before.conflicts} → ${x.conflicts_after}` })),
+      el("button", { class: "small", text: "Download the remediation steps", onclick: () => remediation(x, r.before.conflicts) })] : [];
     fill(out, ...plan, el("p", { class: "note", text: r.apart ? `No set of ${r.most} changes is enough: ${r.apart} of the conflicts share no link with each other, so each needs its own change.` : others.length ? `Other ways, from trying every set of up to ${r.most} of the ${r.links} links, each in a rolled-back transaction (${r.found} clear everything):` : "" }),
       ...others.map((a) => el("div", { class: "row" }, el("span", { class: "lamp amber" }),
         el("div", {}, ...a.cuts.map((c) => el("div", { class: "who", text: c.change })), el("div", { class: "sub", text: `${a.people.length} ${a.people.length === 1 ? "person loses" : "people lose"} access: ${a.people.join(", ")}` })),
@@ -767,10 +798,10 @@ async function survey() {
     ...s.conflicts.map((k) => el("div", { class: "row", "data-conflict": k.person.id + ":" + k.risk }, el("span", { class: "lamp " + (k.severity === "high" ? "red" : "amber") }),
       el("button", { class: "link", onclick: () => showConflict(k) }, el("div", { class: "who", text: k.person.name }), el("div", { class: "sub", text: `${k.risk} ${k.name} · ${k.routes.length} routes` })),
       el("div", { class: "pr", text: (k.severity || "").toUpperCase() }))),
-    ...(climbs.length ? [el("p", { class: "note", style: "margin-top:16px", text: `${climbs.length} ${climbs.length === 1 ? "person holds" : "people hold"} a permission that changes access itself. For each, Eidetic used that permission on their own access, round after round, inside a rolled-back Relate transaction, and found forbidden pairs the scan above cannot see. Worst case on purpose: group admins can join any team, policy writers can attach any existing policy.` }),
+    ...(climbs.length ? [el("p", { class: "note", style: "margin-top:16px", text: `Indirect escalation reach (via group or policy admin rights). ${climbs.length} ${climbs.length === 1 ? "person holds" : "people hold"} a permission that changes access itself. For each, Eidetic used that permission on their own access, round after round, inside a rolled-back Relate transaction, and found forbidden pairs the scan above cannot see. Worst case on purpose: group admins can join any team, policy writers can attach any existing policy.` }),
       ...climbs.map((x) => el("div", { class: "row" }, el("span", { class: "lamp amber" }),
         el("div", {}, el("div", { class: "who", text: x.name }), el("div", { class: "sub", text: `${x.new.slice(0, 4).join(", ")}${x.new.length > 4 ? ` and ${x.new.length - 4} more` : ""} · via ${x.rounds.map((r) => r.join(" + ")).join(" → ")}` })),
-        el("div", { class: "pr", text: "CAN SELF-GRANT" })))] : [])];
+        el("div", { class: "pr", text: "INDIRECT" })))] : [])];
 }
 function showConflict(k) {
   clearSandbox();
@@ -873,6 +904,32 @@ async function exportPaper(kind) {
     text = L.filter((x) => x !== null).join("\n");
   }
   const a = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: `${r.ticket}-working-paper.${kind === "json" ? "json" : "md"}` });
+  document.body.append(a); a.click(); a.remove();
+}
+
+// The exact plan as steps to carry out: AWS CLI commands where the ids are IAM ones (U:, G:, POL:, INL:), plain steps otherwise.
+// Nothing here is new analysis: the plan was already made inside a rolled-back Relate transaction and the company re-scanned.
+async function remediation(x, before) {
+  const ids = [...new Set(x.cuts.flatMap((c) => c.key.slice(1)))];
+  const roles = Object.fromEntries((await api("/api/cypher", { query: "MATCH (r:Role) WHERE r.id IN $ids RETURN r.id AS id, r.system AS system", params: { ids } })).rows.map((r) => [r.id, r.system]));
+  const tail = (id) => id.slice(id.indexOf(":") + 1), sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+  const arn = (id) => /^arn:/.test(roles[id] ?? "") ? roles[id] : `arn:aws:iam::ACCOUNT_ID:policy/${tail(id)}`;
+  const aws = x.cuts.every((c) => c.key.slice(1).every((k) => /^(U|G|POL|INL):/.test(k)));
+  const step = ({ key: [kind, a, b], change }) => {
+    if (!aws) return `- ${change}`;
+    const who = a.startsWith("G:") ? ["group", "--group-name"] : ["user", "--user-name"];
+    if (kind === "member") return `aws iam remove-user-from-group --user-name ${sh(tail(a))} --group-name ${sh(tail(b))}`;
+    if (kind === "grant" && b.startsWith("INL:")) return `aws iam delete-${who[0]}-policy ${who[1]} ${sh(tail(a))} --policy-name ${sh(b.split(":").slice(2).join(":"))}`;
+    if (kind === "grant") return `aws iam detach-${who[0]}-policy ${who[1]} ${sh(tail(a))} --policy-arn ${sh(arn(b))}`;
+    return `# ${change}: publish a new default version of ${arn(a)} without ${b} (aws iam create-policy-version --set-as-default)`;
+  };
+  const head = [`${x.proved ? "Cheapest plan, proved" : "Best plan found"} by Eidetic on ${S.asOf} (${S.info.world?.title ?? S.world}).`,
+    `${x.cuts.length} changes; ${x.people.length} lose access: ${x.people.join(", ")}.`,
+    `Made inside a rolled-back Relate transaction, then the whole company re-scanned: conflicts ${before} -> ${x.conflicts_after}.`,
+    "Review each line before running it. Nothing has been changed anywhere yet."];
+  const text = aws ? ["#!/bin/sh", ...head.map((h) => `# ${h}`), ...(x.cuts.some((c) => /ACCOUNT_ID/.test(step(c))) ? ["# Replace ACCOUNT_ID with the account number."] : []), "set -e", "", ...x.cuts.map(step), ""].join("\n")
+    : ["# Remediation plan", "", ...head, "", ...x.cuts.map(step), ""].join("\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "text/plain" })), download: aws ? "eidetic-remediation.sh" : "eidetic-remediation.md" });
   document.body.append(a); a.click(); a.remove();
 }
 
@@ -1087,10 +1144,10 @@ addEventListener("drop", (e) => {
   loadFiles([...(e.dataTransfer?.files ?? [])]);
 });
 async function loadFiles(all) {
-  const files = all.filter((f) => /\.csv$/i.test(f.name));
+  const files = all.filter((f) => /\.(csv|json)$/i.test(f.name));
   if (!files.length) {  // say why nothing happened
     $("drawer").classList.add("open"); $("drawerTitle").textContent = TITLES.import; S.tab = "import";
-    return fill($("drawerBody"), el("p", { class: "err", text: `None of those were CSV files (${all.map((f) => f.name).join(", ") || "nothing"}). Drop the CSV files described in docs/example-org (people.csv, teams.csv, roles.csv and the rest).` }));
+    return fill($("drawerBody"), el("p", { class: "err", text: `None of those were CSV or AWS JSON files (${all.map((f) => f.name).join(", ") || "nothing"}). Drop the CSV files described in docs/example-org (people.csv, teams.csv, roles.csv and the rest), or the JSON from aws iam get-account-authorization-details (docs/examples/aws-iam-sample.json is one).` }));
   }
   $("drawer").classList.add("open"); $("drawerTitle").textContent = TITLES.import; S.tab = "import";
   const body = $("drawerBody");
@@ -1098,26 +1155,31 @@ async function loadFiles(all) {
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
     const mod = await import("./api.js");
-    const tables = Object.fromEntries(await Promise.all(files.map(async (f) => [f.name.replace(/\.csv$/i, "").toLowerCase(), mod.parseCsv(await f.text())])));
-    const kit = await api("/api/kit");
+    const kit = await api("/api/kit"), json = files.find((f) => /\.json$/i.test(f.name));
+    let tables, notes = [];
+    if (json) {  // an AWS authorization-details dump: mapped to the same tables in this tab, nothing uploaded
+      let doc;
+      try { doc = JSON.parse(await json.text()); } catch { throw new Error(`${json.name} is not valid JSON`); }
+      ({ tables, notes } = mod.fromAwsAuth(doc, kit.queries.AWS_PAIRS));
+    } else tables = Object.fromEntries(await Promise.all(files.map(async (f) => [f.name.replace(/\.csv$/i, "").toLowerCase(), mod.parseCsv(await f.text())])));
     const found = mod.problems(tables, kit.columns);
     if (found.length) {
       fill(body, el("p", { class: "note", text: "These files cannot be loaded yet. Fix each line and drop them again:" }), el("ul", { class: "hits" }, ...found.map((x) => el("li", { class: "err", text: x }))));
       return;
     }
     const asOf = [...(tables.grants ?? []).map((g) => g.since)].sort().at(-1) || S.today;
-    const meta = { name: "dropped", title: `Your org (${tables.people.length} people)`, as_of: asOf, invented: null, source: `Dropped in: ${files.map((f) => f.name).join(", ")}`, inbox: [] };
+    const meta = { name: "dropped", title: json ? `AWS account (${tables.people.length} IAM users)` : `Your org (${tables.people.length} people)`, as_of: asOf, invented: null, source: `Dropped in: ${files.map((f) => f.name).join(", ")}`, inbox: [] };
     const engine = await mod.open({ world: meta, worlds: S.worlds, as_of: asOf, inbox: [], queries: kit.queries, tables, steps: kit.steps });
     local = Promise.resolve(engine);
     S.ticket = null; S.asOf = asOf; S.decided = null; S.check = S.layout = S.layoutCheck = S.explain = null; clearSandbox();  // or the stage (and the footer count) shows the old org
     for (const id of ["ticket", "actions", "readout"]) fill($(id));
     [S.info] = await Promise.all([api("/api/info")]);
-    S.info.world = meta; S.today = asOf; $("today").hidden = true;
+    S.info.world = meta; S.today = asOf; $("today").hidden = true; document.title = `Eidetic · ${meta.title}`;
     await Promise.all([loadInbox(), loadTimeline()]);
     drawGraph(); hud();
     fillWorlds(meta);
     S.tab = "survey"; await openTab("survey");
-    showEmpty("Your org is loaded into Relate in this tab. The company audit lists everyone who already holds both halves of a forbidden pair; pick one to draw it.");
+    showEmpty(`${json ? `${json.name} is mapped and loaded into Relate in this tab; nothing was uploaded. Left out or assumed: ${notes.join("; ")}.` : "Your org is loaded into Relate in this tab."} The company audit lists everyone who already holds both halves of a forbidden pair; pick one to draw it.`);
   } catch (x) {
     fill(body, el("p", { class: "err", text: x.message }));
   }

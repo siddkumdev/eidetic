@@ -593,9 +593,34 @@ def words(text):
     return " ".join(re.findall(r"\w+[*~]?", text.lower()))
 
 
+def embed(text, dims=256):
+    """A decision's text as a fixed vector, with no model and no key: each word and each three-letter piece of a word
+    (so 'approver' and 'approval' overlap) is hashed (FNV-1a) to a position and a sign. api.js embed() is the same."""
+    feats = []
+    for w in re.findall(r"\w+", text.lower()):
+        feats.append(w)
+        padded = f"#{w}#"
+        feats += [padded[i:i + 3] for i in range(len(padded) - 2)]
+    v = [0.0] * dims
+    for f in feats:
+        h = 0x811C9DC5
+        for byte in f.encode("utf-8"):
+            h = ((h ^ byte) * 0x01000193) & 0xFFFFFFFF
+        v[h % dims] += 1.0 if (h >> 16) & 1 else -1.0
+    norm = sum(x * x for x in v) ** 0.5 or 1.0
+    return [x / norm for x in v]
+
+
+def set_embeddings(conn, only=None):
+    """Store embed(reason + conditions) on every decision (only: just these ids)."""
+    rows = [{"id": r["id"], "v": embed(r["text"])} for r in db.rows(conn, queries.DECISION_TEXT) if only is None or r["id"] in only]
+    if rows:
+        db.rows(conn, queries.SET_EMBEDDINGS, {"rows": rows})
+
+
 def search(conn, text):
     q = words(text)
-    return db.rows(conn, queries.SEARCH, {"q": q}) if q else []
+    return db.rows(conn, queries.SEARCH, {"q": q, "v": embed(text)}) if q else []
 
 
 def timeline(conn):

@@ -107,7 +107,8 @@ class BrowserView(Served):
         self.assertEqual(s, 200)
         self.assertTrue(cover["candidates"] and cover["candidates"][0]["proof"]["conflicts"] == 0)
         self.assertEqual(get("/api/taint?as_of=2026-12-10")[1][0]["total"], 29375)
-        self.assertEqual(get("/api/search?q=leave")[1][0]["decision"], "DEC-0002")
+        self.assertEqual({h["decision"] for h in get("/api/search?q=leave")[1][:2]}, {"DEC-0001", "DEC-0002"})  # both reasons say leave
+        self.assertIn("DEC-0010", [h["decision"] for h in get("/api/search?q=approval")[1]])  # "approvals": letter pieces, not the full-text index
         self.assertEqual(len(get("/api/timeline")[1]["payments"]), 214)
         self.assertEqual(get("/api/info")[1]["relate"], "relate-db 1.5.0")
         before = self.call("GET", "/api/check?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10")[1]
@@ -196,7 +197,8 @@ class Parity(Served):
                  ("/api/payment?id=PAY-0043", None), ("/api/payment?id=PAY-0001", None),
                  ("/api/taint?as_of=2026-12-10", None), ("/api/taint?as_of=2026-04-01", None),
                  ("/api/search?q=leave", None), ("/api/search?q=second+approver", None), ("/api/search?q=cove~1", None),
-                 ("/api/search?q=%22leave%22+AND+(cover)", None), ("/api/search?q=%3A*%3F~%5E%5B%5D%7B%7D%2F%5C", None), ("/api/search?q=NOT+leave", None)]
+                 ("/api/search?q=%22leave%22+AND+(cover)", None), ("/api/search?q=%3A*%3F~%5E%5B%5D%7B%7D%2F%5C", None), ("/api/search?q=NOT+leave", None),
+                 ("/api/search?q=approval", None), ("/api/search?q=covering", None), ("/api/search?q=zzz+qqq", None), ("/api/search?q=Gr%C3%B6%C3%9Fe+%C3%A9migr%C3%A9", None)]
         calls += [("/api/check?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX]
         calls += [("/api/check?" + q(person=c["person_id"], role=c["role_id"], as_of=c["as_of"]), None) for c in cases]
         calls += [("/api/cover?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX[:4]]
@@ -210,7 +212,8 @@ class Parity(Served):
                   {"kind": "approve", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28", "conditions": "Second approver over 5000"},
                   {"kind": "team_grant", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-004"},
                   {"kind": "approve", "person": "P-0099", "role": "ROLE-PAY-APPROVER", "approver": "P-0247", "reason": "Cover for Omar while on leave", "expires": "2026-12-28"},
-                  {"kind": "move", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-002"}):
+                  {"kind": "move", "person": "P-0219", "role": "ROLE-PAY-APPROVER", "team": "T-002"},
+                  {"kind": "approve", "person": "P-0219", "role": "ROLE-IT-ADMIN", "approver": "P-0247", "reason": "Admin rights to cover the request", "expires": "2026-12-24"}):
             calls.append(("/api/guard", {"proposal": g, "as_of": "2026-12-10"}))
         calls += [("/api/trace?decision=DEC-0001&as_of=2026-12-10", None), ("/api/trace?decision=DEC-0001&as_of=2026-03-25", None), ("/api/trace?decision=DEC-0002&as_of=2026-12-10", None)]
         calls += [("/api/rewrite?decision=DEC-0001&as_of=2026-12-10", None), ("/api/rewrite?decision=DEC-0002&as_of=2026-12-10", None),
@@ -220,7 +223,7 @@ class Parity(Served):
                   ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "joins": [["P-0219", "T-001"]], "cuts": [["member", "P-0219", "T-004"]]})]
         # the browser keeps one database for every call: after all those rolled-back rewrites, guards and what-ifs it must
         # still answer exactly as the untouched Python store does ("rolled back, nothing saved" on screen depends on it)
-        calls += [("/api/verify", None), ("/api/escalation?as_of=2026-12-10", None), ("/api/check?person=Priya+Nair&role=ROLE-IT-ADMIN&as_of=2026-12-10", None)]
+        calls += [("/api/admin_roles", None), ("/api/verify", None), ("/api/escalation?as_of=2026-12-10", None), ("/api/check?person=Priya+Nair&role=ROLE-IT-ADMIN&as_of=2026-12-10", None)]
         calls += [("/api/taint?as_of=2026-12-10", None), ("/api/scan?as_of=2026-12-10", None),
                   ("/api/cypher", {"query": "MATCH (d:Decision) RETURN d.outcome AS outcome, count(d) AS n ORDER BY outcome"}),
                   ("/api/cypher", {"query": "MATCH ()-[h:HAS_ROLE]->() RETURN count(h) AS n, count(h.decision_id) AS from_decisions"}),
@@ -326,6 +329,28 @@ class Dropped(unittest.TestCase):
                                  encoding="utf-8", timeout=300)
         self.assertEqual(run.returncode, 0, run.stderr)
         return json.loads(run.stdout)
+
+    def test_aws_dump(self):
+        """An `aws iam get-account-authorization-details` file maps to the same tables in both engines and answers as worked out by hand."""
+        from eidetic import aws
+        doc = json.loads(Path(db.ROOT, "docs", "examples", "aws-iam-sample.json").read_text(encoding="utf-8"))
+        tables, notes = aws.from_auth_details(doc)
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp, "job.json")
+            job.write_text(json.dumps({"aws": doc, "kit": web.kit(), "as_of": "2026-12-11", "calls": [
+                ["/api/scan?as_of=2026-12-11", None], ["/api/escalation?as_of=2026-12-11", None], ["/api/solve?as_of=2026-12-11", None]]}), encoding="utf-8")
+            import subprocess
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "dropped.mjs")), str(job)], capture_output=True, text=True, encoding="utf-8", timeout=300)
+        out = json.loads(run.stdout)
+        self.assertEqual((out["aws"]["tables"], out["aws"]["notes"], out["problems"]), (tables, notes, []))
+        scan, climbs, solved = (a["ok"] for a in out["answers"])
+        # alice: inline PassRole + dev-deploy's CreateFunction, and dev-deploy alone (Update + Invoke); bob: ops' PassRole + RunInstances;
+        # dan: PassRole + CodeBuild; carol and frank: nothing; the Deny on frank's policy cannot add access
+        self.assertEqual(sorted((c["person"]["name"], c["risk"]) for c in scan["conflicts"]),
+                         [("alice-dev", "ESC-02"), ("alice-dev", "ESC-11"), ("bob-ops", "ESC-01"), ("dan-ci", "ESC-06")])
+        self.assertEqual([(c["name"], "ESC-01" in c["new"]) for c in climbs], [("erin-admin", True)])  # AddUserToGroup: can join ops
+        self.assertEqual((len(solved["exact"]["cuts"]), solved["exact"]["conflicts_after"], solved["exact"]["proved"]), (2, 0, True))
+        self.assertRaises(ValueError, aws.from_auth_details, {"Users": []})
 
     def test_same_checks_and_answers(self):
         from eidetic.build import read

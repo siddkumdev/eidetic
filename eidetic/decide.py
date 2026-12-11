@@ -2,7 +2,7 @@
 from datetime import date
 
 from . import db, seal
-from .check import BadInput, check, find, rehearse
+from .check import BadInput, check, escalation, find, rehearse, set_embeddings
 
 MAX_DAYS = 365
 
@@ -88,6 +88,7 @@ def decide(conn, person_text, role_text, *, outcome, reason, approver_text, as_o
             write(conn, CITES, {"decision": ids["decision"], "ids": cites}, len(cites))
         if outcome == "approved":
             write(conn, GRANT, params, 1)
+        set_embeddings(conn, {ids["decision"]})
         seal.seal(conn, {ids["decision"]})
         conn.commit()
     except Exception:
@@ -120,5 +121,9 @@ def guard(conn, proposal, as_of):
     else:
         raise BadInput(f"Unknown proposal '{kind}'")
     run = rehearse(conn, ask, grants=grants, joins=joins)
-    return {"verdict": "blocked" if run["new"] else "allowed", "proposal": proposal, "new": run["new"],
-            "conflicts": [run["before"]["conflicts"], run["after"]["conflicts"]], "ms": run["ms"], "rolled_back": True}
+    # an approval that adds no forbidden pair today can still hand over a right to change access: climb it, rolled back
+    climb = escalation(conn, ask["person"], as_of, ask["role"]) if kind == "approve" and not run["new"] else None
+    climb = climb if climb and climb["new"] else None
+    return {"verdict": "blocked" if run["new"] or climb else "allowed", "proposal": proposal, "new": run["new"],
+            "conflicts": [run["before"]["conflicts"], run["after"]["conflicts"]], "ms": run["ms"], "rolled_back": True,
+            **({"escalation": climb} if climb else {})}

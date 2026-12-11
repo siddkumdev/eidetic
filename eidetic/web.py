@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import db, queries
 from .check import BadInput, check, cover, limit, payment, profile, rehearse, rewrite, scan, search, solve, taint, escalations, timeline, trace
-from . import seal, worlds
+from . import aws, seal, worlds
 from .decide import decide, guard
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
 
@@ -92,6 +92,7 @@ def kit():
     found |= {k: getattr(decide_mod, k) for k in ("SAVE", "TRIGGERS", "CITES", "GRANT")}
     found["LABELS"] = list(build.LABELS)
     found |= {"SEAL_FACTS": seal.FACTS, "SEAL_SET": seal.SET}
+    found["AWS_PAIRS"] = [list(x) for x in aws.PAIRS]
     return {"columns": worlds.COLUMNS, "steps": build.STEPS, "queries": found}
 
 
@@ -212,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, get(lambda c: db.rows(c, queries.TEAMS)))
             elif url.path == "/api/verify":
                 self.send(200, get(lambda c: seal.verify(c)))
+            elif url.path == "/api/admin_roles":
+                self.send(200, get(lambda c: db.rows(c, queries.META_ROLES, {"meta": list(queries.META)})))
             elif url.path == "/api/escalation":
                 self.send(200, get(lambda c, w: escalations(c, ask.get("as_of") or w["as_of"])))
             elif url.path == "/api/taint":

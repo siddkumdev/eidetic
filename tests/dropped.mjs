@@ -10,9 +10,10 @@ globalThis.EIDETIC_WASM = fs.readFileSync(pkg.replace(/relate\.js$/, "relate_bg.
 globalThis.EIDETIC_NO_AUTOSTART = true;
 const mod = await import(pathToFileURL(local("../eidetic/static/api.js")).href);
 const job = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-const tables = Object.fromEntries(Object.entries(job.csv).map(([k, v]) => [k, mod.parseCsv(v)]));
+const aws = job.aws ? mod.fromAwsAuth(job.aws, job.kit.queries.AWS_PAIRS) : null;  // an AWS authorization-details dump instead of CSVs
+const tables = aws ? aws.tables : Object.fromEntries(Object.entries(job.csv).map(([k, v]) => [k, mod.parseCsv(v)]));
 const problems = mod.problems(tables, job.kit.columns);
-const out = { problems, answers: [] };
+const out = { problems, answers: [], ...(aws ? { aws } : {}) };
 if (!problems.length) {
   const meta = { name: "dropped", title: "Dropped", as_of: job.as_of, inbox: [] };
   const api = await mod.open({ world: meta, worlds: [], as_of: job.as_of, inbox: [], queries: job.kit.queries, tables, steps: job.kit.steps });

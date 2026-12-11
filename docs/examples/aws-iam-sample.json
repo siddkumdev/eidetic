@@ -1,0 +1,53 @@
+{
+  "UserDetailList": [
+    {"UserName": "alice-dev", "UserId": "AIDAEXAMPLE000000001", "Arn": "arn:aws:iam::111122223333:user/alice-dev", "CreateDate": "2026-03-02T09:14:00Z",
+     "GroupList": ["developers"], "AttachedManagedPolicies": [],
+     "UserPolicyList": [{"PolicyName": "pass-app-role", "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "iam:PassRole", "Resource": "arn:aws:iam::111122223333:role/app-runtime"}]}}]},
+    {"UserName": "bob-ops", "UserId": "AIDAEXAMPLE000000002", "Arn": "arn:aws:iam::111122223333:user/bob-ops", "CreateDate": "2026-01-19T11:02:00Z",
+     "GroupList": ["ops"], "AttachedManagedPolicies": [], "UserPolicyList": []},
+    {"UserName": "carol-data", "UserId": "AIDAEXAMPLE000000003", "Arn": "arn:aws:iam::111122223333:user/carol-data", "CreateDate": "2026-05-07T08:40:00Z",
+     "GroupList": ["data-science"], "AttachedManagedPolicies": [], "UserPolicyList": []},
+    {"UserName": "dan-ci", "UserId": "AIDAEXAMPLE000000004", "Arn": "arn:aws:iam::111122223333:user/dan-ci", "CreateDate": "2026-02-11T16:20:00Z",
+     "GroupList": [], "AttachedManagedPolicies": [{"PolicyName": "ci-build", "PolicyArn": "arn:aws:iam::111122223333:policy/ci-build"},
+                                                  {"PolicyName": "pass-app-roles", "PolicyArn": "arn:aws:iam::111122223333:policy/pass-app-roles"}], "UserPolicyList": []},
+    {"UserName": "erin-admin", "UserId": "AIDAEXAMPLE000000005", "Arn": "arn:aws:iam::111122223333:user/erin-admin", "CreateDate": "2025-11-28T10:05:00Z",
+     "GroupList": ["admins"], "AttachedManagedPolicies": [], "UserPolicyList": []},
+    {"UserName": "frank-audit", "UserId": "AIDAEXAMPLE000000006", "Arn": "arn:aws:iam::111122223333:user/frank-audit", "CreateDate": "2026-06-30T13:45:00Z",
+     "GroupList": [], "AttachedManagedPolicies": [{"PolicyName": "read-only-audit", "PolicyArn": "arn:aws:iam::111122223333:policy/read-only-audit"}], "UserPolicyList": []}
+  ],
+  "GroupDetailList": [
+    {"GroupName": "developers", "GroupId": "AGPAEXAMPLE000000001", "Arn": "arn:aws:iam::111122223333:group/developers", "CreateDate": "2025-10-01T09:00:00Z",
+     "GroupPolicyList": [], "AttachedManagedPolicies": [{"PolicyName": "dev-deploy", "PolicyArn": "arn:aws:iam::111122223333:policy/dev-deploy"}]},
+    {"GroupName": "ops", "GroupId": "AGPAEXAMPLE000000002", "Arn": "arn:aws:iam::111122223333:group/ops", "CreateDate": "2025-10-01T09:00:00Z",
+     "GroupPolicyList": [], "AttachedManagedPolicies": [{"PolicyName": "ec2-operator", "PolicyArn": "arn:aws:iam::111122223333:policy/ec2-operator"},
+                                                       {"PolicyName": "pass-app-roles", "PolicyArn": "arn:aws:iam::111122223333:policy/pass-app-roles"}]},
+    {"GroupName": "data-science", "GroupId": "AGPAEXAMPLE000000003", "Arn": "arn:aws:iam::111122223333:group/data-science", "CreateDate": "2025-10-01T09:00:00Z",
+     "GroupPolicyList": [{"PolicyName": "notebooks", "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["sagemaker:CreateNotebookInstance", "sagemaker:Describe*"], "Resource": "*"}]}}],
+     "AttachedManagedPolicies": []},
+    {"GroupName": "admins", "GroupId": "AGPAEXAMPLE000000004", "Arn": "arn:aws:iam::111122223333:group/admins", "CreateDate": "2025-10-01T09:00:00Z",
+     "GroupPolicyList": [], "AttachedManagedPolicies": [{"PolicyName": "group-admin", "PolicyArn": "arn:aws:iam::111122223333:policy/group-admin"}]}
+  ],
+  "RoleDetailList": [
+    {"RoleName": "app-runtime", "RoleId": "AROAEXAMPLE000000001", "Arn": "arn:aws:iam::111122223333:role/app-runtime", "CreateDate": "2025-10-01T09:00:00Z",
+     "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+     "RolePolicyList": [], "AttachedManagedPolicies": []}
+  ],
+  "Policies": [
+    {"PolicyName": "dev-deploy", "Arn": "arn:aws:iam::111122223333:policy/dev-deploy", "DefaultVersionId": "v2", "AttachmentCount": 1,
+     "PolicyVersionList": [
+       {"VersionId": "v2", "IsDefaultVersion": true, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["lambda:CreateFunction", "lambda:UpdateFunctionCode", "lambda:InvokeFunction", "lambda:Get*"], "Resource": "*"}]}},
+       {"VersionId": "v1", "IsDefaultVersion": false, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "lambda:*", "Resource": "*"}]}}]},
+    {"PolicyName": "ec2-operator", "Arn": "arn:aws:iam::111122223333:policy/ec2-operator", "DefaultVersionId": "v1", "AttachmentCount": 1,
+     "PolicyVersionList": [{"VersionId": "v1", "IsDefaultVersion": true, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["ec2:RunInstances", "ec2:Describe*"], "Resource": "*"}]}}]},
+    {"PolicyName": "pass-app-roles", "Arn": "arn:aws:iam::111122223333:policy/pass-app-roles", "DefaultVersionId": "v1", "AttachmentCount": 2,
+     "PolicyVersionList": [{"VersionId": "v1", "IsDefaultVersion": true, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "iam:PassRole", "Resource": "arn:aws:iam::111122223333:role/*"}]}}]},
+    {"PolicyName": "ci-build", "Arn": "arn:aws:iam::111122223333:policy/ci-build", "DefaultVersionId": "v1", "AttachmentCount": 1,
+     "PolicyVersionList": [{"VersionId": "v1", "IsDefaultVersion": true, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["codebuild:CreateProject", "codebuild:StartBuild"], "Resource": "*"}]}}]},
+    {"PolicyName": "group-admin", "Arn": "arn:aws:iam::111122223333:policy/group-admin", "DefaultVersionId": "v1", "AttachmentCount": 1,
+     "PolicyVersionList": [{"VersionId": "v1", "IsDefaultVersion": true, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["iam:AddUserToGroup", "iam:GetGroup"], "Resource": "*"}]}}]},
+    {"PolicyName": "read-only-audit", "Arn": "arn:aws:iam::111122223333:policy/read-only-audit", "DefaultVersionId": "v1", "AttachmentCount": 1,
+     "PolicyVersionList": [{"VersionId": "v1", "IsDefaultVersion": true, "Document": {"Version": "2012-10-17", "Statement": [
+       {"Effect": "Allow", "Action": ["iam:Get*", "iam:List*", "s3:GetObject"], "Resource": "*"},
+       {"Effect": "Deny", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::payroll-exports/*"}]}}]}
+  ]
+}
