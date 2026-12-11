@@ -40,8 +40,16 @@ function remember() {
   if (S.asOf && S.asOf !== S.today) q.set("as_of", S.asOf);
   if (S.tab) q.set("tab", S.tab);
   if (S.step) q.set("step", S.step);
-  history.replaceState(null, "", "?" + q.toString());
+  // a new request or world is a new page for Back and Forward; tabs, dates and tour steps only update the address
+  const was = new URLSearchParams(location.search), moved = was.get("ticket") && S.ticket && (was.get("ticket") !== S.ticket || (was.get("world") || "harbourline") !== S.world);
+  history[moved ? "pushState" : "replaceState"](null, "", "?" + q.toString());
 }
+addEventListener("popstate", () => {  // Back or Forward: show that request; reload only for another world (decisions here live in this tab)
+  if (local) return;  // a dropped-in org lives only in this tab: never reload it away
+  const at = new URLSearchParams(location.search), ticket = at.get("ticket");
+  if ((at.get("world") || "harbourline") !== S.world || !S.inbox?.some((r) => r.ticket === ticket)) return location.reload();
+  if (ticket !== S.ticket) select(ticket);
+});
 
 let local = null;  // an org dropped into this tab: its own relate-wasm database
 async function api(path, body) {
@@ -61,10 +69,12 @@ const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)
 
 // ---- boot
 async function boot() {
+  if (window.EIDETIC_API) $("loading").textContent = "Loading Relate into this tab: relate-wasm 1.6.0, about 9.5 MB the first time…";
   try {
     [S.info, S.worlds] = await Promise.all([api("/api/info"), api("/api/worlds")]);
   } catch (e) {
-    $("loading").textContent = "Could not load: " + e.message;
+    $("loading").textContent = "Could not load. " + e.message;
+    $("loading").classList.add("err");
     return;
   }
   const w = S.info.world;
@@ -93,7 +103,7 @@ async function loadInbox() {
   fill($("queue"), ...S.inbox.map((r) => {
     const state = r.decision ? r.decision.outcome : r.risks.length ? `blocked: ${r.risks.join(", ")}` : "clear";
     return el("option", { value: r.ticket, selected: r.ticket === S.ticket, text: `${r.person.name} → ${r.role.name} (${state})` });
-  }));
+  }), S.inbox.length ? null : el("option", { value: "", disabled: true, selected: true, text: "No waiting requests: use the company audit" }));  // a dropped org has none
 }
 $("queue").onchange = (e) => select(e.target.value, { animate: true });
 const step = (d) => { const i = S.inbox.findIndex((r) => r.ticket === S.ticket), r = S.inbox[(i + d + S.inbox.length) % S.inbox.length]; if (r) select(r.ticket, { animate: true }); };
@@ -204,6 +214,16 @@ function tracksOf(check) {
   return out;
 }
 
+// when the routes and the proof boxes cannot both fit (a narrow window with a drawer open), the page grows by the
+// shortfall and scrolls, rather than the boxes covering the routes
+let extra = 0;
+function fitPage(need, have) {
+  const want = Math.max(0, Math.ceil(need - (have - extra)));
+  if (Math.abs(want - extra) <= 4) return;
+  extra = want;
+  $("app").style.height = extra ? `${Math.max(innerHeight, 760) + extra}px` : "";
+  document.documentElement.style.overflowY = document.body.style.overflowY = extra ? "auto" : "";
+}
 function layout(check, size = $("stage").getBoundingClientRect()) {
   const zoom = Math.max(1, size.width / 1280);  // lay out at 1280 wide at most: a bigger stage scales the drawing up, not out
   const W = Math.max(size.width / zoom, 640), H = Math.max(size.height / zoom, 260);
@@ -211,9 +231,13 @@ function layout(check, size = $("stage").getBoundingClientRect()) {
   const risks = [...new Set(tracks.map((t) => t.risk))];
   // lanes: grouped by risk, held routes before the request, routes that share a start kept together
   tracks.sort((a, b) => risks.indexOf(a.risk) - risks.indexOf(b.risk) || (a.kind === "ask") - (b.kind === "ask") || a.ids.join(">").localeCompare(b.ids.join(">")));
-  const top = 70, bottom = 74, gaps = risks.length - 1;
-  const lane = Math.min(72, (H - top - bottom) / Math.max(1, tracks.length - 1 + gaps * 0.6));
+  // leave room for the proof boxes along the bottom, so on a short screen they sit under the routes, not over them
+  // and below the legend, which wraps to two rows on a narrow stage; lanes never closer than their labels need
+  const legend = $("legend"), top = Math.max(70, ((legend?.offsetTop ?? 0) + (legend?.offsetHeight ?? 0) + 34) / zoom);
+  const bottom = Math.max(74, (($("readout")?.offsetHeight ?? 0) + 44) / zoom), gaps = risks.length - 1;
+  const lane = Math.max(62, Math.min(72, (H - top - bottom) / Math.max(1, tracks.length - 1 + gaps * 0.6)));
   let y = top + Math.max(0, (H - top - bottom - lane * (tracks.length - 1 + gaps * 0.6)) / 2), prev = null;
+  fitPage((top + bottom + 62 * (tracks.length - 1 + gaps * 0.6)) * zoom, size.height);
   for (const t of tracks) { if (prev != null && t.risk !== prev) y += lane * 0.6; t.y = y; y += lane; prev = t.risk; }
   const right = Math.min(W - 230, W * 0.8), x0 = 70, xP = right - 120, xL = right;
   const mids = Math.max(1, ...tracks.map((t) => t.ids.length - (t.risk ? 2 : 1)));
@@ -398,7 +422,7 @@ function drawTracks(L, { animate = false } = {}) {
     const mx = (start + s.b.x) / 2, my = s.b.y + 10 + Math.min(20, L.lane * 0.3);  // below the track, midway between nodes, clear of the next lane
     const pulled = S.cuts.some((c) => c.key.join("|") === id);
     const lever = sv("g", { class: "lever" + (pulled ? " pulled" : ""), tabindex: 0, role: "button", "data-lever": id, "aria-pressed": String(!!pulled),
-      "aria-label": `Cut switch: ${f.change}. ${f.effect}. ${f.removes ? `Clears ${f.risk} on its own` : `Not enough on its own`}.`, transform: `translate(${mx},${my - 30})`,
+      "aria-label": `CUT? switch: ${f.change}. ${f.effect}. ${f.removes ? `Clears ${f.risk} on its own` : `Not enough on its own`}.`, transform: `translate(${mx},${my - 30})`,
       onclick: () => pull(f), onkeydown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pull(f)),
       onpointerenter: (e) => hover(e, f), onpointerleave: () => hover(), onfocus: (e) => hover(e, f), onblur: () => hover() },
       sv("rect", { class: "hit", x: -16, y: -16, width: 32, height: 44 }),
@@ -428,6 +452,11 @@ new ResizeObserver(([e]) => {
   const size = `${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`;
   if (size !== lastSize && S.layout) { lastSize = size; drawTracks(layout(S.layoutCheck ?? S.check)); }
 }).observe($("stage"));
+let lastReadout = 0;  // and when the proof boxes grow or shrink, since the layout keeps clear of them
+new ResizeObserver(([e]) => {
+  const h = Math.round(e.contentRect.height);
+  if (Math.abs(h - lastReadout) > 4 && S.layout && !S.trace) { lastReadout = h; drawTracks(layout(S.layoutCheck ?? S.check)); }  // the trace keeps its own layout
+}).observe($("readout"));
 
 function hover(e, f) {
   const card = $("hovercard");
@@ -525,8 +554,7 @@ function renderActions() {
     S.extra ? el("option", { value: "none", text: "Undo that change" }) : null);
   fill($("actions"),
     el("button", { class: "act green", "data-act": "solve", onclick: runSolve, title: "Try every set of up to 3 links on these routes in rolled-back transactions; pick the one that takes access from the fewest people" }, el("i"), el("span", { text: "Solve: fewest people affected" })),
-    pick,
-    S.cuts.length || S.extra ? el("button", { class: "act", onclick: resetLevers }, el("i"), el("span", { text: "Reset all switches" })) : null);
+    pick);  // Reset sits in the verdict line above; a third button here would cover the lock on short screens
 }
 
 // ---- tainted precedents: decisions whose grantee later paid a supplier they set up, and every decision citing them
@@ -603,7 +631,7 @@ function register() {
     const hits = await api(`/api/search?${q({ q: text })}`).catch((err) => [{ error: err.message }]);
     fill($("hits"), ...(hits.length ? hits.map((h) => h.error ? el("li", { class: "err", text: h.error }) : el("li", {},
       el("span", { class: "score", text: `score ${h.score.toFixed(2)}` }), el("b", { text: h.decision }), ` ${h.outcome} · ${day(h.decided_at)} · ${h.person} → ${h.role}`,
-      el("div", { class: "dim", text: h.reason }), h.relies_on?.length ? el("div", { class: "mono faint", text: `relies on ${h.relies_on.join(", ")}${h.relies_on.some((x) => m.has(x)) ? " · TAINTED" : ""}` }) : null)) : [el("li", { class: "dim", text: "No decision mentions that." })]));
+      el("div", { class: "dim", text: h.reason }), h.relies_on?.length ? el("div", { class: "mono faint", text: `relies on ${h.relies_on.join(", ")}${h.relies_on.some((x) => m.has(x)) ? (h.outcome === "approved" ? " · TAINTED" : " · cites a tainted decision") : ""}` }) : null)) : [el("li", { class: "dim", text: "No decision mentions that." })]));
   } }, el("input", { name: "q", placeholder: "Search reasons: cover during leave…", "aria-label": "Search past decisions" }), el("button", { text: "Search" }));
   const entries = list.map((p) => {
     const t = still && !still.has(p.decision) ? null : m.get(p.decision), gone = still && m.has(p.decision) && !t;
@@ -615,14 +643,14 @@ function register() {
       p.conditions && el("div", { class: "cond", text: `on condition: ${p.conditions}` }),
       p.approver && el("div", { class: "sig", text: `— ${p.approver}, for ${p.person} (${p.role})` }),
       t?.source && el("div", { class: "taint", text: `WENT WRONG: while it was in force, ${t.t.name} paid ${money(t.t.total)} to ${t.t.vendor}, a supplier ${t.t.name} set up. ${t.t.payments} payments, the largest ${money(t.t.largest)}.` }),
-      t && !t.source && el("div", { class: "taint", text: `TAINTED: relies on ${t.via.slice(t.via.indexOf(p.decision) + 1).join(" → ")} through CITES` }),
+      t && !t.source && el("div", { class: "taint", text: `${p.outcome === "approved" ? "TAINTED: relies on" : "CITES A TAINTED DECISION:"} ${t.via.slice(t.via.indexOf(p.decision) + 1).join(" → ")}${p.outcome === "approved" ? " through CITES" : ""}` }),
       p.cites?.length ? el("div", { class: "cite", text: `relied on ${p.cites.join(", ")}` }) : null,
       gone ? el("div", { class: "cite", style: "color:var(--amber)", text: `In the rewrite: ${p.decision === S.rewrite.decision ? "denied, so the grant never existed" : "no longer rests on a tainted precedent"}` }) : null,
       p.outcome === "approved" && p.decided_at <= S.asOf && S.rewrite?.decision !== p.decision ? el("button", { class: "small", style: "margin-top:6px", onclick: () => rewriteHistory(p.decision), text: "What if this had been denied?" }) : null);
   });
   return [el("p", { class: "note", text: "Past decisions on the same forbidden pair, newest first. A red thread follows CITES from a decision that went wrong to every decision that relied on it." }),
     search, el("ul", { class: "hits", id: "hits" }),
-    entries.length ? entries : el("p", { class: "dim", text: "No past decisions on this risk." })];
+    entries.length ? entries : el("p", { class: "dim", text: S.check?.risks.length ? "No past decisions on this forbidden pair." : "This request completes no forbidden pair, so there are no precedents to weigh. Search all past decisions above." })];
 }
 
 new ResizeObserver(() => S.tab === "register" && drawThread()).observe($("drawerBody"));
@@ -644,7 +672,8 @@ async function cover() {
   const r = current();
   S.cover ??= await api(`/api/cover?${q({ person: r.person.id, role: r.role.id, as_of: S.asOf })}`);
   const c = S.cover;
-  if (!c.candidates.length) return el("p", { class: "dim", text: `Nobody in ${r.person.name}'s part of the company can take ${r.role.name} without a forbidden pair.` });
+  const toxic = S.check?.risks.filter((k) => k.toxic_role).map((k) => k.risk) ?? [];  // the role holds both halves itself: nobody can take it safely
+  if (!c.candidates.length) return el("p", { class: "dim", text: toxic.length ? `Nobody can take ${r.role.name} without a forbidden pair: the role holds both halves of ${toxic.join(", ")} by itself. Split the role first; Solve shows which permission to move.` : `Nobody in ${r.person.name}'s part of the company can take ${r.role.name} without a forbidden pair.` });
   return [el("p", { class: "note", text: `${c.candidates.length} people in ${r.person.name}'s part of the company could take ${r.role.name} on ${day(c.as_of)} with no new forbidden pair. Each was proved: Relate granted the role inside a transaction, re-scanned that person, and rolled back. ${r.person.name}'s own team comes first. Click a name to draw it.` }),
     ...c.candidates.slice(0, 24).map((x) => el("div", { class: "row", "data-cover": x.id },
       el("span", { class: "lamp green" }),
@@ -758,9 +787,12 @@ function sign() {
       const saved = await api("/api/decide", { person: c.person.id, role: c.role.id, outcome, reason: f.reason.value, approver: f.approver.value,
         as_of: S.asOf, expires: outcome === "approved" ? f.expires.value || null : null, conditions: outcome === "approved" ? f.conditions.value || null : null,
         cites: [...f.querySelectorAll("input[name=cite]:checked")].map((x) => x.value), note: r.ticket });
-      S.decided = { ticket: r.ticket, decision: { ...saved, outcome, approver: f.approver.value, decided_at: S.asOf, reason: f.reason.value }, saved };
+      S.decided = { ticket: r.ticket, decision: { ...saved, outcome, approver: f.approver.value, decided_at: S.asOf, reason: f.reason.value,
+        expires: outcome === "approved" ? f.expires.value || null : null, conditions: outcome === "approved" ? f.conditions.value.trim() || null : null,
+        cites: [...f.querySelectorAll("input[name=cite]:checked")].map((x) => x.value) }, saved };
       await loadInbox(); await loadTimeline();
-      renderTicket(); renderActions(); openTab("sign");
+      S.cover = null;  // the new decision changes the check, its precedents, the company audit and who can cover
+      await Promise.all([refresh(), loadAudit()]); openTab("sign");
     } catch (x) { err.textContent = x.message; }
   } },
     el("p", { class: "note", text: c.risks.length ? `This request is blocked by ${c.risks.map((k) => k.risk).join(", ")}. Eidetic never decides: a person does.` : "No forbidden pair. Eidetic never decides: a person does." }),
@@ -779,7 +811,7 @@ function sign() {
       el("label", { for: "conditions", text: "Conditions" }), el("input", { id: "conditions", name: "conditions", placeholder: "e.g. second approver on every payment" })),
     precedents.length ? el("div", { class: "cites" }, el("label", { text: "Relied on" }), ...precedents.map((p) => el("label", {},
       el("input", { type: "checkbox", name: "cite", value: p.decision }), `${p.decision} · ${p.outcome} · ${day(p.decided_at)}`,
-      m.has(p.decision) ? el("span", { class: "mono", style: "color:var(--red)", text: " TAINTED" }) : null))) : null,
+      m.has(p.decision) ? el("span", { class: "mono", style: "color:var(--red)", text: p.outcome === "approved" ? " TAINTED" : " CITES A TAINTED DECISION" }) : null))) : null,
     el("div", { class: "err", role: "alert" }),
     el("button", { class: "go", type: "submit", text: "Save the decision to the graph" }), paper);
   return form;
@@ -795,11 +827,12 @@ async function exportPaper(kind) {
     as_of: S.asOf, request: { person: c.person, role: c.role, justification: r.justification, requested: r.requested, owner: c.owner },
     risks: c.risks.map((k) => ({ risk: k.risk, name: k.name, why: k.why, severity: k.severity, routes: k.routes.map((x) => x.route), would_gain: k.would_gain,
       fixes: k.fixes.map((f) => ({ change: f.change, effect: f.effect, removes: f.removes, proof: f.proof })),
-      precedents: k.precedents.map((p) => ({ decision: p.decision, outcome: p.outcome, decided_at: p.decided_at, reason: p.reason, approver: p.approver, tainted: m.has(p.decision) })) })),
+      precedents: [...k.precedents].sort((a, b) => b.decided_at.localeCompare(a.decided_at) || b.decision.localeCompare(a.decision)).map((p) => ({ decision: p.decision, outcome: p.outcome, decided_at: p.decided_at, reason: p.reason, approver: p.approver, tainted: m.has(p.decision) })) })),
     tainted: S.taint, lever: S.proof ? { change: S.proof.label, before: S.proof.before, after: S.proof.after, ms: S.proof.ms, rolled_back: S.proof.rolled_back } : null,
     safe_cover: S.cover?.candidates.slice(0, 10).map((x) => ({ name: x.name, title: x.title, proof: x.proof })) ?? [],
     decision: decided ?? null, query_profile: S.explain ? { median_ms: S.explain.median_ms, runs: S.explain.runs, steps: S.explain.steps.length } : null,
   };
+  const md = (s) => String(s).replace(/[<>&]/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[ch]);  // typed text stays text in any Markdown viewer
   let text, type = "text/markdown";
   if (kind === "json") { text = JSON.stringify(paper, null, 2); type = "application/json"; }
   else {
@@ -812,12 +845,14 @@ async function exportPaper(kind) {
       L.push(`## ${k.risk} ${k.name} (${k.severity})`, "", k.why, "", "Routes found in the graph:", ...k.routes.map((x) => `- ${x.join(" → ")}`),
         k.would_gain.length ? `- The role would add: ${k.would_gain.join(", ")}` : "", "", "Fixes, each proved in a rolled-back Relate transaction:",
         ...k.fixes.map((f) => `- ${f.removes ? "Removes it" : "Not alone"}: ${f.change}. ${f.effect} (${fmtMs(f.proof.ms)}, rolled back: ${f.proof.rolled_back})`), "",
-        "Past decisions:", ...(k.precedents.length ? k.precedents.map((p) => `- ${p.decision} ${p.outcome} ${p.decided_at} by ${p.approver}: “${p.reason}”${p.tainted ? " — TAINTED" : ""}`) : ["- none"]), "");
+        "Past decisions, newest first:", ...(k.precedents.length ? k.precedents.map((p) => `- ${p.decision} ${p.outcome} ${p.decided_at} by ${p.approver}: “${md(p.reason)}”${p.tainted ? (p.outcome === "approved" ? " — TAINTED" : " — cites a tainted decision") : ""}`) : ["- none"]), "");
     }
     for (const t of S.taint) L.push(`**Tainted precedent:** ${t.source}. ${t.name} paid ${money(t.total)} to ${t.vendor} (a supplier ${t.name} set up) in ${t.payments} payments, the largest ${money(t.largest)}. Relied on through CITES: ${t.chains.map((x) => x.join(" → ")).join("; ")}.`, "");
     if (paper.lever) L.push(`**Rehearsed cut:** ${paper.lever.change}. Risks ${paper.lever.before.risks.join(", ") || "none"} → ${paper.lever.after.risks.join(", ") || "none"}; company conflicts ${paper.lever.before.conflicts} → ${paper.lever.after.conflicts}. ${fmtMs(paper.lever.ms)}, rolled back: ${paper.lever.rolled_back}.`, "");
     if (paper.safe_cover.length) L.push("**Safe cover** (granted in a rolled-back transaction, 0 new locks):", ...paper.safe_cover.map((x) => `- ${x.name}, ${x.title}`), "");
-    L.push("## Decision", "", decided ? `${decided.outcome.toUpperCase()} by ${decided.approver ?? ""}${decided.decided_at ? ` on ${decided.decided_at}` : ""}. ${decided.reason ? `“${decided.reason}”` : ""}${decided.decision ? ` Saved as ${decided.decision}.` : ""}` : "Not yet signed.", "",
+    L.push("## Decision", "", ...(decided ? [`${decided.outcome.toUpperCase()} by ${md(decided.approver ?? "")}${decided.decided_at ? ` on ${decided.decided_at}` : ""}.${decided.decision ? ` Saved as ${decided.decision}.` : ""}`, "",
+      decided.reason ? `- Reason: “${md(decided.reason)}”` : null, decided.outcome === "approved" ? `- Expires: ${decided.expires ?? "not recorded"}` : null,
+      decided.outcome === "approved" ? `- Conditions: ${decided.conditions ? md(decided.conditions) : "none"}` : null, decided.cites?.length ? `- Relied on: ${decided.cites.join(", ")}` : null] : ["Not yet signed."]), "",
       `_Generated by Eidetic. Every route, proof and number above came from the graph; nothing was saved by the rehearsals._`);
     text = L.filter((x) => x !== null).join("\n");
   }
@@ -833,14 +868,14 @@ function drawGraph() {
   const t = S.timeline ?? { payments: [], decisions: [], vendors: [], grants: [] };
   const dates = [S.today, S.asOf, ...t.payments.map((p) => p.paid_at), ...t.decisions.map((d) => d.decided_at)].filter(Boolean).sort();
   const lo = addDays(dates[0].slice(0, 8) + "01", 0), hi = addDays(S.today, 21);
-  const L = 120, R = W - 24, top = 30, bot = H - 22;
+  const L = 132, R = W - 24, top = 30, bot = H - 22;  // room on the left for the date hint and the line's tag
   const x = (iso) => L + ((dnum(iso) - dnum(lo)) / (dnum(hi) - dnum(lo))) * (R - L);
   S.graphX = { lo, hi, L, R };
   const max = Math.max(10000, ...t.payments.map((p) => p.amount));
   const y = (a) => bot - (Math.log10(Math.max(a, 1000)) - 3) / (Math.log10(max) - 3) * (bot - top - 8);
   const kids = [sv("line", { class: "axis", x1: L, x2: R, y1: bot, y2: bot })];
   for (let d = lo; d <= hi; d = addDays(d.slice(0, 8) + "28", 7).slice(0, 8) + "01") kids.push(sv("line", { class: "axis", x1: x(d), x2: x(d), y1: bot, y2: bot + 4 }), sv("text", { x: x(d) + 3, y: bot + 14, text: MONTHS[+d.slice(5, 7) - 1].toUpperCase() }));
-  kids.push(sv("text", { x: 16, y: top + 4, text: "PAYMENTS" }), sv("text", { x: 16, y: top + 17, text: t.payments.length ? `${t.payments.length}, BY SIZE` : "NONE IN THIS WORLD" }),
+  kids.push(sv("text", { x: 16, y: top, text: "PAYMENTS" }), sv("text", { x: 16, y: top + 13, text: t.payments.length ? `${t.payments.length}, BY SIZE` : "NONE IN THIS WORLD" }),
     sv("text", { x: 16, y: bot + 14, style: "fill:var(--amber)", text: "◀ DRAG: DATE ▶" }));
   // the decisions relevant to this request, as the windows they were in force
   const relevant = new Set(S.check ? decisionsFor(S.check).map((d) => d.decision) : []), m = taintMap();
@@ -865,8 +900,8 @@ function drawGraph() {
       ...(second ? [sv("text", { x: R - 4, y: yl - 4, "text-anchor": "end", style: "fill:var(--amber)", text: second })] : []),
       sv("g", { class: "limitHandle", tabindex: 0, role: "slider", "aria-label": `Second-approver line: ${money(at)}. Drag up or down, or use the arrow keys.`, "aria-valuenow": at },
         sv("line", { x1: L, x2: R, y1: yl, y2: yl, stroke: "transparent", "stroke-width": 12 }),
-        sv("rect", { x: L - 58, y: yl - 8, width: 56, height: 16, fill: "var(--panel)", stroke: "var(--amber)" }),
-        sv("text", { x: L - 30, y: yl + 4, "text-anchor": "middle", style: "fill:var(--amber)", text: `⇕ ${money(at)}` })));
+        sv("rect", { x: L - 70, y: yl - 9, width: 68, height: 18, fill: "var(--panel)", stroke: "var(--amber)" }),
+        sv("text", { x: L - 36, y: yl + 4, "text-anchor": "middle", style: "fill:var(--amber)", text: `⇕ ${money(at)}` })));
   }
   for (const v of t.vendors) {
     const self = t.payments.filter((p) => p.vendor === v.id && p.self_paid);
@@ -884,7 +919,7 @@ function drawGraph() {
   for (const p of t.payments) kids.push(sv("line", { class: "tick" + (p.self_paid ? " self" : "") + (p.paid_at > S.asOf ? " later" : ""), x1: x(p.paid_at), x2: x(p.paid_at), y1: y(p.amount) - 4, y2: y(p.amount) + 4 },
     sv("title", { text: `${p.id} ${day(p.paid_at)} ${money(p.amount)} to ${p.vendor_name}, run by ${p.payer_name}${p.self_paid ? " — a supplier they set up" : ""}` })));
   const cx = x(S.asOf);
-  kids.push(sv("line", { class: "cursor", x1: cx, x2: cx, y1: 4, y2: bot }), sv("text", { class: "cursorLabel", x: cx + 4, y: top - 4, text: day(S.asOf).toUpperCase() }));
+  kids.push(sv("line", { class: "cursor", x1: cx, x2: cx, y1: 4, y2: bot }), sv("text", { class: "cursorLabel", x: cx > R - 100 ? cx - 4 : cx + 4, y: top - 4, "text-anchor": cx > R - 100 ? "end" : "start", text: day(S.asOf).toUpperCase() }));
   kids.sort((a, b) => (a.tagName === "text") - (b.tagName === "text") || (a.classList?.contains("limitHandle") ?? false) - (b.classList?.contains("limitHandle") ?? false));  // labels, then the handle, last
   fill(svg, ...kids);
 }
@@ -896,7 +931,9 @@ async function setLimit(amount) {
   const cond = S.taint.map((s) => (S.check?.risks ?? []).flatMap((k) => k.precedents).find((p) => p.decision === s.source)?.conditions ?? "").join(" ");
   const original = +(cond.match(/over \$?([\d,]+)/)?.[1] ?? "").replace(/,/g, "");
   if (!original) return;
-  S.limit = Math.max(1000, Math.min(20000, amount));
+  // keep the line (and its tag) between the strip's labels: about $1,000 to $20,000, depending on the strip's height
+  const s = S.limitScale, lo = s ? Math.ceil(s.inv(s.bot - 18) / 50) * 50 : 1000, hi = s ? Math.floor(s.inv(s.top + 30) / 50) * 50 : 20000;
+  S.limit = Math.max(Math.max(1000, lo), Math.min(Math.min(20000, hi), amount));
   const keep = !!document.activeElement?.closest?.(".limitHandle");
   const redraw = () => { drawGraph(); if (keep) document.querySelector("#graph .limitHandle")?.focus(); };  // the strip is rebuilt; keep the keyboard on the handle
   redraw();
@@ -1020,7 +1057,7 @@ async function tour(n) {
   fill(box, el("p", { text: STEPS[n].text }), el("div", { class: "ctl" },
     n > 0 ? el("button", { class: "ghost", onclick: () => tour(n - 1), text: "Back" }) : null,
     el("button", { onclick: () => tour(n + 1), "data-tour": "next", text: n === STEPS.length - 1 ? "Explore" : "Next" }),
-    el("button", { class: "ghost", onclick: () => tour(null), text: "Skip" }), el("span", { class: "n", text: `${n + 1} / ${STEPS.length}` })));
+    el("button", { class: "ghost", onclick: async () => { tour(null); await base(); }, text: "Skip" }), el("span", { class: "n", text: `${n + 1} / ${STEPS.length}` })));
   await STEPS[n].go();
 }
 
@@ -1035,13 +1072,16 @@ addEventListener("drop", (e) => {
 });
 async function loadFiles(all) {
   const files = all.filter((f) => /\.csv$/i.test(f.name));
-  if (!files.length) return;
+  if (!files.length) {  // say why nothing happened
+    $("drawer").classList.add("open"); $("drawerTitle").textContent = TITLES.import; S.tab = "import";
+    return fill($("drawerBody"), el("p", { class: "err", text: `None of those were CSV files (${all.map((f) => f.name).join(", ") || "nothing"}). Drop the CSV files described in docs/example-org (people.csv, teams.csv, roles.csv and the rest).` }));
+  }
   $("drawer").classList.add("open"); $("drawerTitle").textContent = TITLES.import; S.tab = "import";
   const body = $("drawerBody");
   fill(body, el("p", { class: "note", text: `Reading ${files.length} files…` }));
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
-    const mod = await import("./api.js?v=5ef5e973db");
+    const mod = await import("./api.js?v=7b7a2060c0");
     const tables = Object.fromEntries(await Promise.all(files.map(async (f) => [f.name.replace(/\.csv$/i, "").toLowerCase(), mod.parseCsv(await f.text())])));
     const kit = await api("/api/kit");
     const found = mod.problems(tables, kit.columns);

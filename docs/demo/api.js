@@ -7,14 +7,16 @@ const CDN = "https://cdn.jsdelivr.net/npm/@relate/relate-wasm@1.6.0/relate.js";
 class BadInput extends Error {}
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);  // Python's string order, not the locale's
 let engine;
-const loadEngine = () => (engine ??= import(globalThis.EIDETIC_RELATE ?? CDN).then(async (m) => {
+const loadEngine = () => (engine ??= import(globalThis.EIDETIC_RELATE ?? CDN).catch(() => {
+  throw new Error("Relate (relate-wasm 1.6.0, about 9.5 MB) could not be downloaded from cdn.jsdelivr.net. Check the connection or any blocker and reload, or run Eidetic locally: pip install -r requirements.txt, then python -m eidetic ui.");
+}).then(async (m) => {
   await m.default(globalThis.EIDETIC_WASM ? { module_or_path: globalThis.EIDETIC_WASM } : undefined);
   return m.RelateDb;
 }));
 
 // One world: a fresh in-memory Relate database loaded from `source` (a URL or the parsed JSON).
 export async function open(source) {
-  const [data, RelateDb] = await Promise.all([typeof source === "string" ? fetch(source).then((r) => r.json()) : source, loadEngine()]);
+  const [data, RelateDb] = await Promise.all([typeof source === "string" ? fetch(source).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`No world called '${named()}' on this site. Open the page without ?world= for Harbourline Supplies.`)))) : source, loadEngine()]);
   const db = new RelateDb();
   const Q = data.queries;
   const envelope = (query, params) => {
@@ -134,7 +136,7 @@ export async function open(source) {
     const loseText = (lose, what, nobody) => !lose.length ? nobody
       : `${lose.length} ${lose.length === 1 ? "person loses" : "people lose"} ${what}: ${people(lose)}`;
     for (const risk of risks) {
-      const keys = risk.would_gain.map((perm) => ["perm", role.id, perm]);  // change the role itself
+      const keys = risk.toxic_role ? risk.would_gain.map((perm) => ["perm", role.id, perm]) : [];  // the role itself only when risky by itself
       for (const route of risk.routes) {
         const ids = route.ids;  // person, teams..., role, permission
         if (ids.length > 3) keys.push(["member", ids[0], ids[1]]);
@@ -215,7 +217,7 @@ export async function open(source) {
     let keys, cleared, before;
     if (ask) {
       const found = check(ask.person, ask.role, asOf, false);
-      keys = found.risks.flatMap((r) => [...r.would_gain.map((p) => ["perm", ask.role, p]), ...r.routes.flatMap((x) => routeKeys(x.ids))]);
+      keys = found.risks.flatMap((r) => [...(r.toxic_role ? r.would_gain.map((p) => ["perm", ask.role, p]) : []), ...r.routes.flatMap((x) => routeKeys(x.ids))]);
       cleared = () => !rows(Q.RISK_IDS, ask)[0].risks.length;
       before = { risks: found.risks.map((r) => r.risk).sort(cmp) };
     } else {
@@ -343,9 +345,9 @@ export async function open(source) {
     const expires = b.expires || null, asOf = b.as_of;
     if (!["approved", "denied"].includes(outcome)) throw new BadInput("Outcome must be approved or denied.");
     if (reason.length < 10) throw new BadInput("Give a reason of at least 10 characters.");
-    if (outcome === "denied" && expires) throw new BadInput("A denial has no expiry; leave --expires out.");
+    if (outcome === "denied" && expires) throw new BadInput("A denial has no expiry date.");
     if (outcome === "approved") {
-      if (!expires) throw new BadInput("An approval needs an expiry date (--expires).");
+      if (!expires) throw new BadInput("An approval needs an expiry date.");
       const days = (Date.parse(expires) - Date.parse(asOf)) / 86400000;
       if (!(days > 0 && days <= 365)) throw new BadInput(`Expiry must be after ${asOf} and at most 365 days later.`);
     }
@@ -357,7 +359,7 @@ export async function open(source) {
     const known = new Set(rows("MATCH (d:Decision) WHERE d.id IN $ids AND d.decided_at <= date($asOf) RETURN d.id AS id", { ids: cites, asOf }).map((r) => r.id));
     const missing = cites.filter((c) => !known.has(c));
     if (missing.length) throw new BadInput(`No decision on or before ${asOf}: ${missing.join(", ")}`);
-    if (outcome === "approved" && risks.length && !conditions) throw new BadInput(`This approval creates ${risks.join(", ")}; state the conditions (--conditions).`);
+    if (outcome === "approved" && risks.length && !conditions) throw new BadInput(`This approval creates ${risks.join(", ")}; state the conditions it is approved on.`);
     return { person, role, approver, risks, cites, reason, conditions, outcome, expires, asOf };
   }
   function decide(b) {
@@ -434,7 +436,7 @@ export async function open(source) {
       case "/api/check": return withQuery(check(need("person"), need("role"), need("as_of")));
       case "/api/cover": return cover(need("person"), need("role"), need("as_of"));
       case "/api/taint": return rows(Q.TAINT, { asOf: ask.as_of || data.as_of });
-      case "/api/search": return rows(Q.SEARCH, { q: need("q") });
+      case "/api/search": { const w = (need("q").toLowerCase().match(/[\p{L}\p{N}_]+[*~]?/gu) || []).join(" "); return w ? rows(Q.SEARCH, { q: w }) : []; }  // plain words, as check.words
       case "/api/timeline": return timeline();
       case "/api/scan": return { ...scan(ask.as_of || data.as_of), query: Q.SCAN.trim() };
       case "/api/payment": return payment(need("id"));
@@ -467,7 +469,7 @@ export async function open(source) {
 }
 
 const named = () => (new URLSearchParams(globalThis.location?.search).get("world") || "harbourline").replace(/[^a-z0-9-]/g, "");
-export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json?v=5ef5e973db`);
+export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json?v=7b7a2060c0`);
 
 // ---- a dropped-in org: CSV text to rows, and every problem named by file and line (the same checks as worlds.problems)
 export function parseCsv(text) {

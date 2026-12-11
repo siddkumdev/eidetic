@@ -1,5 +1,8 @@
 # Voice-over: 104 seconds
 
+Not used: the final video (`out/demo-master.mp4`) has music and sound effects but no voice. This is kept as a script
+for anyone who wants to narrate the demo live.
+
 Read it over `out/demo.mp4` (the version without voice). Times are where each line starts; the
 words on screen are close to these lines but shorter, so the voice can run a little ahead. Calm and
 plain, like explaining a case to a colleague; about 150 words a minute. Pause where you see a gap.

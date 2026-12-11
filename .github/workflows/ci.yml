@@ -7,14 +7,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]  # Relate's Linux build needs glibc 2.39
+        os: [ubuntu-24.04, windows-latest]  # Relate's Linux build needs glibc 2.39
         python: ["3.11", "3.13", "3.14"]
+        include:
+          - os: macos-latest  # one macOS job: GitHub's macOS runners are scarce and a queued job times out
+            python: "3.13"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    # a macOS runner that never arrives is GitHub's capacity, not a failing test
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      # the browser build's parity tests run api.js on the pinned relate-wasm (package.json); without Node they are skipped
+      - uses: actions/setup-node@v7
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
+        with:
+          node-version: 24
+      - run: npm ci
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
       - run: pip install -r requirements.txt
       - run: python -m unittest -v
       - run: python -m eidetic check "Priya Nair" "Payment Approver"

@@ -241,6 +241,26 @@ class WhatIf(unittest.TestCase):
         from eidetic.check import search
         top = search(self.conn, "cover during leave")[0]
         self.assertEqual((top["decision"], top["relies_on"]), ("DEC-0002", ["DEC-0001"]))
+        # what a person types is searched as plain words: no parser error, whatever the characters
+        for text in [':*?~^"\'()[]{}/\\ AND OR NOT - +', "   ", "", "NOT", "' MATCH (n) DETACH DELETE n //", "12"]:
+            search(self.conn, text)
+        self.assertEqual(search(self.conn, '"leave"')[0]["decision"], search(self.conn, "leave")[0]["decision"])
+
+    def test_words(self):
+        from eidetic.check import words
+        self.assertEqual(words('Cover AND (leave) "OR" cove* lea~ -x +y'), "cover and leave or cove* lea~ x y")
+        self.assertEqual(words(":*?~^"), "")
+
+    def test_solve_keeps_the_requested_access(self):
+        """Solve never answers a request by removing what was asked for, unless the role is risky by itself."""
+        from eidetic.check import solve
+        ask = lambda person, role: solve(self.conn, AS_OF, {"person": person, "role": role, "asOf": AS_OF})
+        for person, role in (("P-0219", "ROLE-PAY-APPROVER"), ("Nikhil Das", "ROLE-PAY-APPROVER"), ("Olga Petrov", "ROLE-CONTROLLER")):
+            found = ask(person, role)
+            self.assertTrue(found["answers"], person)
+            self.assertFalse([c for a in found["answers"] for c in a["cuts"] if c["key"][:2] == ["perm", role]], person)
+        toxic = ask("Quinn Parker", "ROLE-AP-SUPERUSER")  # AP Superuser holds both halves of RISK-01 by itself
+        self.assertTrue(all(c["key"][:2] == ["perm", "ROLE-AP-SUPERUSER"] for a in toxic["answers"] for c in a["cuts"]))
 
 
 class HardEval(unittest.TestCase):

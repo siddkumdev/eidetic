@@ -242,7 +242,8 @@ def check_truth(data, q):
                 keys.add(("grant", path[-1], role))
                 keys |= {("perm", role, x) for x in permissions.get(role, set()) & in_pair}
         if q["person"]:
-            keys |= {("perm", q["role"], x) for x in permissions[q["role"]] & in_pair}
+            if any({k["perm_a"], k["perm_b"]} <= permissions[q["role"]] for k in data["risks"]):  # the role itself only when risky by itself
+                keys |= {("perm", q["role"], x) for x in permissions[q["role"]] & in_pair}
             clear = lambda d: not solve(d, q["person"], q["role"], q["as_of"])
         else:
             pairs = [{k["perm_a"], k["perm_b"]} for k in data["risks"]]
@@ -377,6 +378,9 @@ def report():
     lines = ["# Hard eval: forensic and what-if questions", "",
              "Written by `python -m eidetic eval --hard`. Each answer is compared with a plain-Python answer key that "
              "never touches the graph (eidetic/hard.py, `truth`).", "",
+             "Claude can answer these too: in the run below, reading the files, it got them all. What the graph adds is "
+             "the same answer every time, offline, in under a second, for no tokens, with every what-if proved in a "
+             "rolled-back Relate transaction and every decision written back where the next check reads it.", "",
              "| Question | Kind | " + " | ".join(names[s] for s in sides) + " |", "|---|---|" + "---|" * len(sides)]
     for q in QUESTIONS:
         cells = []

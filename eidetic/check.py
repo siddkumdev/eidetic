@@ -1,6 +1,7 @@
 """What would this role combine with, and how was that decided before? Reads only."""
 import difflib
 import itertools
+import re
 import time
 
 from . import db, queries
@@ -126,7 +127,8 @@ def add_fixes(conn, risks, role, ask):
 
     tried = {}
     for risk in risks:
-        keys = [("perm", role["id"], perm) for perm in risk["would_gain"]]  # change the role itself
+        # change the role itself only when it is risky by itself: otherwise that removes the very access requested
+        keys = [("perm", role["id"], perm) for perm in risk["would_gain"]] if risk["toxic_role"] else []
         for route in risk["routes"]:
             ids = route["ids"]  # person, teams..., role, permission
             if len(ids) > 3:
@@ -355,7 +357,7 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
     started = time.perf_counter()
     if ask:
         found = check(conn, ask["person"], ask["role"], as_of, fixes=False)
-        keys = [k for r in found["risks"] for k in [("perm", ask["role"], p) for p in r["would_gain"]]
+        keys = [k for r in found["risks"] for k in ([("perm", ask["role"], p) for p in r["would_gain"]] if r["toxic_role"] else [])
                 + [k for route in r["routes"] for k in route_keys(route["ids"])]]
         cleared = lambda c: not db.rows(c, queries.RISK_IDS, ask)[0]["risks"]
         before = {"risks": sorted(r["risk"] for r in found["risks"])}
@@ -454,8 +456,15 @@ def taint(conn, as_of):
     return db.rows(conn, queries.TAINT, {"asOf": as_of})
 
 
+def words(text):
+    """What a person typed, as plain search words: quotes, brackets and AND/OR/NOT would be full-text syntax.
+    A trailing * (prefix) or ~ (fuzzy) is kept; lower case keeps 'and' or 'not' a word, not an operator."""
+    return " ".join(re.findall(r"\w+[*~]?", text.lower()))
+
+
 def search(conn, text):
-    return db.rows(conn, queries.SEARCH, {"q": text})
+    q = words(text)
+    return db.rows(conn, queries.SEARCH, {"q": q}) if q else []
 
 
 def timeline(conn):

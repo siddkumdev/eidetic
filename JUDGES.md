@@ -59,7 +59,7 @@ python -m unittest
   rolled-back call.
 - **Is it right?** [eval/RESULTS.md](eval/RESULTS.md) (24 requests, against Claude reading the files and
   Claude with code: Claude reading the files missed 2) and [eval/HARD.md](eval/HARD.md) (13 forensic and
-  what-if questions: all three setups got all 13; Eidetic in 0.42 s with no tokens, Claude in 16–19 s and
+  what-if questions: all three setups got all 13; Eidetic in under half a second with no tokens, Claude in 16–19 s and
   28,000–63,000 tokens). Solve, the line, Trace, the rewrite and the agent's verdicts are checked against
   keys computed in plain Python without the graph (`eidetic/hard.py`, run by the tests).
 - **With an agent**: [eval/agent_incident.md](eval/agent_incident.md) is a real Claude Code run through

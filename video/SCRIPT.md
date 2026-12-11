@@ -1,7 +1,7 @@
 # Eidetic demo video: script
 
-104 s (the limit is 2:00). 1920×1080, 30 fps, an original score (`score.py`) and signal-box sound effects (`sfx.py`) mixed and mastered to -14 LUFS (`mix.py`), and room for a
-voice-over (`VOICEOVER.md`). All app footage is the live demo build (relate-wasm in the tab) driven by
+104 s (the limit is 2:00). 1920×1080, 30 fps, an original score (`score.py`) and signal-box sound effects (`sfx.py`) mixed and mastered to -14 LUFS (`mix.py`). The final cut has no voice-over;
+`VOICEOVER.md` is kept as a reading script only. All app footage is the live demo build (relate-wasm in the tab) driven by
 `record.mjs`, which moves a visible cursor and clicks like a person would. The panel sits as a card on a
 dark backdrop, the whole panel always in frame; each beat's line is a subtitle under the card, never over it.
 

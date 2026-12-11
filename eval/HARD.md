@@ -2,6 +2,8 @@
 
 Written by `python -m eidetic eval --hard`. Each answer is compared with a plain-Python answer key that never touches the graph (eidetic/hard.py, `truth`).
 
+Claude can answer these too: in the run below, reading the files, it got them all. What the graph adds is the same answer every time, offline, in under a second, for no tokens, with every what-if proved in a rolled-back Relate transaction and every decision written back where the next check reads it.
+
 | Question | Kind | Eidetic (graph) | Claude reading the files | Claude with files and code |
 |---|---|---|---|---|
 | H01 | taint | right | right (9 s) | right (19 s) |
@@ -18,7 +20,7 @@ Written by `python -m eidetic eval --hard`. Each answer is compared with a plain
 | H12 | cut | right | right (10 s) | right (23 s) |
 | H13 | cut | right | right (16 s) | right (29 s) |
 | **Right** | | **13/13** | **13/13** | **13/13** |
-| Average seconds | | 0.42 | 16 | 19 |
+| Average seconds | | 0.14 | 16 | 19 |
 | Average tokens | | 0 | 28,193 | 63,431 |
 
 ## The questions

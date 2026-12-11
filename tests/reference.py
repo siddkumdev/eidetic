@@ -34,7 +34,7 @@ def reference_fixes(conn, risks, role, as_of):
 
     for risk in risks:
         fixes = {}
-        if True:  # taking a gained permission out of the requested role itself
+        if risk["toxic_role"]:  # out of the requested role itself, only when it is risky by itself
             for perm in risk["would_gain"]:
                 lose = losers({"reaches": lambda ids, p=perm: p in gives.get(ids[-1], ()),
                                "through": lambda ids: ids[-1] == role["id"]})

@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+import urllib.parse
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -122,7 +123,15 @@ class BrowserView(Served):
         self.assertEqual((s, json.loads(data)["rows"]), (200, [{"n": 300}]))
         s, data = self.call("POST", "/api/cypher", {"query": "MATCH (p:Person) DETACH DELETE p"})
         self.assertEqual(s, 400, data)
+        self.assertIn("read-only", json.loads(data)["error"])
         self.assertEqual(json.loads(self.call("POST", "/api/cypher", {"query": "MATCH (p:Person) RETURN count(p) AS n"})[1])["rows"], [{"n": 300}])
+        # nodes and relationships come back as plain objects, as the browser build returns them
+        s, data = self.call("POST", "/api/cypher", {"query": "MATCH (p:Person {id: 'P-0219'})-[r:MEMBER_OF]->(t:Team) RETURN p, r, t LIMIT 1"})
+        self.assertEqual(s, 200, data)
+        row = json.loads(data)["rows"][0]
+        self.assertEqual((row["p"]["kind"], row["p"]["properties"]["name"], row["r"]["kind"], row["r"]["type"]), ("node", "Priya Nair", "relationship", "MEMBER_OF"))
+        for text in ['*', '" OR', "NOT", "   "]:  # typed punctuation is never a parser error
+            self.assertEqual(self.call("GET", "/api/search?q=" + urllib.parse.quote(text))[0], 200, text)
         self.assertEqual(self.call("GET", "/api.js")[0], 200)
 
     def test_other_sites_are_refused(self):
@@ -186,7 +195,8 @@ class Parity(Served):
                  ("/api/scan?as_of=2026-12-10", None), ("/api/scan?as_of=2026-03-24", None),
                  ("/api/payment?id=PAY-0043", None), ("/api/payment?id=PAY-0001", None),
                  ("/api/taint?as_of=2026-12-10", None), ("/api/taint?as_of=2026-04-01", None),
-                 ("/api/search?q=leave", None), ("/api/search?q=second+approver", None), ("/api/search?q=cove~1", None)]
+                 ("/api/search?q=leave", None), ("/api/search?q=second+approver", None), ("/api/search?q=cove~1", None),
+                 ("/api/search?q=%22leave%22+AND+(cover)", None), ("/api/search?q=%3A*%3F~%5E%5B%5D%7B%7D%2F%5C", None), ("/api/search?q=NOT+leave", None)]
         calls += [("/api/check?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX]
         calls += [("/api/check?" + q(person=c["person_id"], role=c["role_id"], as_of=c["as_of"]), None) for c in cases]
         calls += [("/api/cover?" + q(person=p, role=f"ROLE-{r}", as_of="2026-12-10"), None) for _, p, r, *_ in INBOX[:4]]

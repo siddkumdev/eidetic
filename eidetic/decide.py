@@ -43,10 +43,10 @@ def rules(conn, person_text, role_text, *, outcome, reason, approver_text, as_of
     if len(reason) < 10:
         raise BadInput("Give a reason of at least 10 characters.")
     if outcome == "denied" and expires:
-        raise BadInput("A denial has no expiry; leave --expires out.")
+        raise BadInput("A denial has no expiry date.")
     if outcome == "approved":
         if not expires:
-            raise BadInput("An approval needs an expiry date (--expires).")
+            raise BadInput("An approval needs an expiry date.")
         if not 0 < (date.fromisoformat(expires) - date.fromisoformat(as_of)).days <= MAX_DAYS:
             raise BadInput(f"Expiry must be after {as_of} and at most {MAX_DAYS} days later.")
     cites = sorted({c.strip().upper() for c in cites if c.strip()})
@@ -64,7 +64,7 @@ def rules(conn, person_text, role_text, *, outcome, reason, approver_text, as_of
     if set(cites) - known:
         raise BadInput(f"No decision on or before {as_of}: {', '.join(sorted(set(cites) - known))}")
     if outcome == "approved" and risks and not conditions:
-        raise BadInput(f"This approval creates {', '.join(risks)}; state the conditions (--conditions).")
+        raise BadInput(f"This approval creates {', '.join(risks)}; state the conditions it is approved on.")
     return {"person": person, "role": role, "approver": approver, "risks": risks, "cites": cites, "reason": reason, "conditions": conditions}
 
 

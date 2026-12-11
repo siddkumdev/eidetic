@@ -8,6 +8,11 @@ os.environ["RELATE_SNAPSHOT_FORMAT"] = "json"  # data/seed/graph.json stays read
 
 import relate  # noqa: E402
 
+# relate-db 1.6.0 refuses even rolled-back writes on a read-only store, and every what-if, fix and Solve is one
+TESTED = "1.5.0"
+WRONG_VERSION = (f"Eidetic needs relate-db {TESTED}; this Python has {getattr(relate, '__version__', 'an unknown version')}. "
+                 "Run: pip install -r requirements.txt") if getattr(relate, "__version__", TESTED) != TESTED else None
+
 ROOT = Path(__file__).resolve().parent.parent
 CSV_DIR = ROOT / "data" / "csv"
 SEED = ROOT / "data" / "seed"

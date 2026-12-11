@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eidetic</title>
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&display=swap">
 <style>
+/* every typeface ships with the page (SIL OFL, fonts/OFL-*.txt), so it looks the same offline */
+@font-face { font-family: "B612"; src: url(fonts/b612-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "B612"; src: url(fonts/b612-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "B612 Mono"; src: url(fonts/b612-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "B612 Mono"; src: url(fonts/b612-mono-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url(fonts/newsreader-latin-400-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "IBM Plex Sans"; src: url(fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 :root {
@@ -30,7 +33,9 @@ button { cursor: pointer; }
 .faint { color: var(--faint); }
 
 /* the frame: header, stage + drawer, strip, HUD; nothing scrolls but the drawers */
-#app { display: grid; grid-template-rows: auto auto 1fr auto auto; grid-template-columns: minmax(0, 1fr); height: 100vh; width: 100vw; }
+#app { display: grid; grid-template-rows: auto auto 1fr auto auto; grid-template-columns: minmax(0, 1fr); height: 100vh; width: 100%; }
+/* a short window (a laptop browser with tabs and bookmarks): the page scrolls a little rather than the proof boxes covering the routes */
+@media (max-height: 759px) { html, body { overflow-y: auto; } #app { height: 760px; } }
 header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); min-height: 46px; }
 .plate { padding: 7px 16px; border-right: 1px solid var(--rule); display: flex; flex-direction: column; justify-content: center; }
 .plate b { font: 700 15px/1 var(--sans); letter-spacing: .22em; }
@@ -38,12 +43,18 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .plate select { max-width: 230px; }
 .plate select, .pick select { background: var(--panel2); border: 1px solid var(--rule2); padding: 3px 6px; font: 11px/1.3 var(--mono); color: var(--engrave); letter-spacing: .04em; margin-top: 4px; cursor: pointer; max-width: 100%; }
 .plate select option { background: var(--panel); color: var(--engrave); }
-.pick { flex: 1; min-width: 0; padding: 7px 16px; display: flex; flex-direction: column; justify-content: center; font: 10px var(--mono); letter-spacing: .12em; color: var(--dim); }
+.pick { flex: 1; min-width: 0; padding: 7px 16px; display: flex; flex-direction: column; justify-content: center; font: 10.5px var(--mono); letter-spacing: .12em; color: var(--dim); }
 .pick select { font-size: 12.5px; padding: 4px 8px; }
 .pick .nav { display: flex; gap: 4px; align-items: center; }
 .pick .nav select { flex: 1; min-width: 0; }
 .pick .nav button { background: var(--panel2); border: 1px solid var(--rule2); margin-top: 4px; padding: 3px 8px; font: 11px var(--mono); color: var(--dim); }
 .tabs { display: flex; border-left: 1px solid var(--rule); }
+@media (max-width: 1100px) {  /* a narrow window: the tabs take their own row instead of running off the edge */
+  header { flex-wrap: wrap; }
+  .pick { min-width: 260px; }
+  .tabs { flex-basis: 100%; border-left: 0; border-top: 1px solid var(--rule); min-height: 32px; }
+  .tabs button { flex: 1; padding: 0 6px; }
+}
 .tabs button { background: none; border: 0; border-left: 1px solid var(--rule); padding: 0 11px; font: 11px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
 .tabs button .n { color: var(--red); margin-left: 4px; }
 .tabs button:first-child { border-left: 0; }
@@ -66,7 +77,7 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #stage { position: relative; min-width: 0; min-height: 0; background-image: linear-gradient(var(--tile) 1px, transparent 1px), linear-gradient(90deg, var(--tile) 1px, transparent 1px); background-size: 24px 24px; background-position: -1px -1px; }
 #tracks { position: absolute; inset: 0; width: 100%; height: 100%; }
 #tracks text { fill: var(--engrave); font-family: var(--sans); }
-#tracks .kind { fill: var(--faint); font: 9px var(--mono); letter-spacing: .12em; }
+#tracks .kind { fill: var(--faint); font: 10.5px var(--mono); letter-spacing: .12em; }
 #tracks .seg { fill: none; stroke-width: 5; stroke-linecap: square; }
 #tracks .seg.held { stroke: var(--engrave); }
 #tracks .seg.ask { stroke: var(--amber); }
@@ -79,19 +90,19 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #tracks .lever line { stroke: var(--engrave); stroke-width: 3; stroke-linecap: round; transition: transform .25s; transform-box: fill-box; }
 #tracks .lever:hover rect.body, #tracks .lever:focus rect.body { stroke: var(--amber); }
 #tracks .lever.pulled rect.body { stroke: var(--amber); fill: #2a2412; }
-#tracks .lever text { font: 700 9px var(--mono); fill: var(--amber); letter-spacing: .12em; }
+#tracks .lever text { font: 700 10.5px var(--mono); fill: var(--amber); letter-spacing: .12em; }
 #tracks .lever rect.hit { fill: transparent; }
 #tracks .lever:hover line, #tracks .lever:focus line { stroke: var(--amber); }
 #tracks .tr-edge { fill: none; stroke: var(--red); stroke-width: 3; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw .9s ease-out forwards; }
 #tracks .tr-edge.cites { stroke-dasharray: 6 5; stroke-dashoffset: 0; animation: fadein .6s ease-out both; }
-#tracks .tr-edge-label { font: 700 9px var(--mono); letter-spacing: .12em; fill: var(--red); animation: fadein .5s ease-out both; }
+#tracks .tr-edge-label { font: 700 10.5px var(--mono); letter-spacing: .12em; fill: var(--red); animation: fadein .5s ease-out both; }
 #tracks .tr-step { cursor: pointer; animation: fadein .5s ease-out both; }
 #tracks .tr-step:focus { outline: none; }
 #tracks .tr-step.on .tr-title, #tracks .tr-step:focus .tr-title { fill: var(--amber); }
 #tracks .tr-dot { fill: var(--panel); stroke: var(--engrave); stroke-width: 2; }
 #tracks .tr-dot.red { stroke: var(--red); fill: #2a1414; }
 #tracks .tr-title { font: 600 13px var(--sans); fill: var(--engrave); }
-#tracks .tr-sub { font: 10px var(--mono); fill: var(--dim); }
+#tracks .tr-sub { font: 10.5px var(--mono); fill: var(--dim); }
 #tracks .limit { stroke: var(--amber); stroke-dasharray: 4 4; }
 .agentlog { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 10px; }
 .agentlog li { border: 1px solid var(--rule2); padding: 8px 10px; font: 11px/1.5 var(--mono); }
@@ -106,7 +117,7 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #tracks .tr-edge, #tracks .tr-edge-label, #tracks .tr-step { animation: none; stroke-dashoffset: 0; } }
-#legend { position: absolute; left: 18px; right: 340px; top: 12px;  /* stops short of the Solve column (#actions), wrapping instead of running under it */ display: flex; gap: 16px; font: 10px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; pointer-events: none; flex-wrap: wrap; }
+#legend { position: absolute; left: 18px; right: 340px; top: 12px;  /* stops short of the Solve column (#actions), wrapping instead of running under it */ display: flex; gap: 16px; font: 10.5px var(--mono); letter-spacing: .08em; color: var(--dim); text-transform: uppercase; pointer-events: none; flex-wrap: wrap; }
 #legend span { display: flex; gap: 6px; align-items: center; }
 #legend i { display: inline-block; width: 18px; height: 4px; }
 #legend i.d { width: 9px; height: 9px; transform: rotate(45deg); background: var(--red); }
@@ -114,16 +125,17 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 #hovercard { position: absolute; z-index: 3; pointer-events: none; background: var(--panel); border: 1px solid var(--amber); padding: 7px 10px; font: 11px/1.5 var(--mono); max-width: 360px; display: none; }
 #hovercard.on { display: block; }
 #hovercard b { color: var(--amber); letter-spacing: .1em; }
-#stage .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: italic 18px var(--hand); text-align: center; padding: 40px; }
+#stage .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: 15px/1.5 var(--sans); text-align: center; padding: 40px; }
 #readout { position: absolute; left: 18px; bottom: 14px; right: 18px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; flex-wrap: wrap; }
 #readout > * { pointer-events: auto; }
 .proof { background: var(--panel); border: 1px solid var(--rule2); padding: 8px 12px; font: 11px/1.5 var(--mono); max-width: 620px; }
+#readout > .proof { flex: 1 1 360px; max-width: 620px; }  /* side by side when there is room: shorter, so the routes stay visible */
 .proof b { letter-spacing: .1em; }
 .proof.green { border-color: var(--green); }
 .proof.green b { color: var(--green); }
 .proof.red { border-color: var(--red); }
 .proof.red b { color: var(--red); }
-.proof button { background: none; border: 1px solid var(--rule2); padding: 2px 8px; margin-left: 8px; font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.proof button { background: none; border: 1px solid var(--rule2); padding: 2px 8px; margin-left: 8px; font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 #actions { position: absolute; right: 18px; top: 14px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .act { background: var(--panel); border: 1px solid var(--engrave); padding: 7px 12px; font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; text-align: left; display: flex; gap: 8px; align-items: center; }
 .act i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid currentColor; flex: none; }
@@ -131,11 +143,17 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .act.green i { background: var(--green); }
 .act:disabled { opacity: .6; cursor: default; }
 #actions select { background: var(--panel); border: 1px solid var(--rule2); padding: 6px 8px; font: 11px var(--mono); color: var(--engrave); max-width: 300px; }
-.proof button { background: none; border: 1px solid var(--rule2); padding: 1px 7px; margin: 3px 6px 0 0; font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.proof button { background: none; border: 1px solid var(--rule2); padding: 1px 7px; margin: 3px 6px 0 0; font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .proof button[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
 
 #drawer { width: 0; overflow: hidden; border-left: 1px solid var(--rule); background: var(--panel); transition: width .2s; display: flex; flex-direction: column; min-height: 0; }
 #drawer.open { width: min(430px, 38vw); }
+@media (max-width: 1100px) {  /* a narrow window: the drawer opens under the routes, which keep the full width; the page scrolls */
+  #middle { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  #drawer, #drawer.open { width: auto; border-left: 0; transition: none; }
+  #drawer { height: 0; }
+  #drawer.open { height: 420px; border-top: 1px solid var(--rule); }
+}
 #drawer .head { padding: 10px 16px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: baseline; }
 #drawer .head b { font: 700 12px var(--mono); letter-spacing: .16em; }
 #drawer .head button { background: none; border: 0; color: var(--dim); font: 16px var(--mono); }
@@ -162,7 +180,7 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .search button, .small { background: var(--panel2); border: 1px solid var(--rule2); padding: 5px 10px; font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .hits { margin: 0 0 12px; padding: 0; list-style: none; font-size: 12px; }
 .hits li { padding: 5px 0; border-bottom: 1px solid var(--rule); }
-.hits .score { font: 10px var(--mono); color: var(--faint); float: right; }
+.hits .score { font: 10.5px var(--mono); color: var(--faint); float: right; }
 
 /* safe cover and survey lists */
 .row { padding: 8px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: start; }
@@ -177,8 +195,8 @@ header { display: flex; align-items: stretch; border-bottom: 1px solid var(--rul
 .row button.link:hover .who { text-decoration: underline; }
 
 /* the sign-off form */
-form.sign label { display: block; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin: 10px 0 4px; }
-form.sign input, form.sign textarea { width: 100%; background: var(--panel2); border: 1px solid var(--rule2); padding: 7px 9px; font: italic 15px var(--hand); }
+form.sign label { display: block; font: 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin: 10px 0 4px; }
+form.sign input, form.sign textarea { width: 100%; background: var(--panel2); border: 1px solid var(--rule2); padding: 7px 9px; font: 13.5px/1.4 var(--sans); }  /* typed text upright: italics are for what people said */
 form.sign textarea { min-height: 56px; resize: vertical; }
 .outcome { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .outcome button { background: var(--panel2); border: 1px solid var(--rule2); padding: 10px; font: 700 12px var(--mono); letter-spacing: .14em; }
@@ -192,7 +210,7 @@ form.sign .cites input { width: auto; flex: none; }
 /* the train graph: payments against time; and the HUD */
 #strip { position: relative; height: 128px; border-top: 1px solid var(--rule); }
 #graph { position: absolute; inset: 0; width: 100%; height: 100%; cursor: ew-resize; touch-action: none; user-select: none; }
-#graph text { fill: var(--dim); font: 9.5px var(--mono); letter-spacing: .06em; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+#graph text { fill: var(--dim); font: 10.5px var(--mono); letter-spacing: .06em; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 #graph .axis { stroke: var(--rule2); }
 #graph .tick { stroke: var(--engrave); stroke-width: 1.5; }
 #graph .tick.self { stroke: var(--red); stroke-width: 2.5; }
@@ -219,7 +237,7 @@ footer button { background: none; border: 1px solid var(--rule2); padding: 3px 8
 #console nav { border-right: 1px solid var(--rule); overflow-y: auto; padding: 8px 0; }
 #console nav button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 12px; font: 11.5px/1.3 var(--sans); color: var(--dim); }
 #console nav button:hover { color: var(--engrave); background: var(--panel2); }
-#console nav .h { padding: 4px 12px; font: 10px var(--mono); letter-spacing: .12em; color: var(--faint); }
+#console nav .h { padding: 4px 12px; font: 10.5px var(--mono); letter-spacing: .12em; color: var(--faint); }
 #console .work { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; }
 #console textarea { background: transparent; border: 0; border-bottom: 1px solid var(--rule); padding: 10px 14px; font: 12px/1.5 var(--mono); height: 120px; resize: none; color: var(--engrave); }
 #console .bar { display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid var(--rule); font: 10.5px var(--mono); color: var(--dim); }
@@ -231,8 +249,8 @@ footer button { background: none; border: 1px solid var(--rule2); padding: 3px 8
 /* the guided tour */
 #tour { position: absolute; left: 18px; bottom: 14px; max-width: min(640px, 60%); background: var(--engrave); color: var(--ink); padding: 10px 14px; z-index: 6; display: none; grid-template-columns: 1fr; gap: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
 #tour.on { display: grid; }
-#tour p { margin: 0; font: italic 16px/1.35 var(--hand); }
-#tour .ctl { display: flex; gap: 8px; align-items: center; font: 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+#tour p { margin: 0; font: 14px/1.5 var(--sans); }
+#tour .ctl { display: flex; gap: 8px; align-items: center; font: 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 #tour button { background: var(--ink); color: var(--engrave); border: 0; padding: 4px 10px; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 #tour button.ghost { background: none; color: var(--ink); border: 1px solid var(--ink); }
 #tour .n { margin-left: auto; }
@@ -241,6 +259,7 @@ footer button { background: none; border: 1px solid var(--rule2); padding: 3px 8
 #drop.on { display: grid; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--panel); z-index: 30; font: 11px var(--mono); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
 #loading.gone { display: none; }
+#loading.err { text-transform: none; letter-spacing: 0; font: 14px/1.6 var(--sans); color: var(--engrave); padding: 0 24px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -265,7 +284,7 @@ footer button { background: none; border: 1px solid var(--rule2); padding: 3px 8
   <section id="middle">
     <div id="stage">
       <svg id="tracks" role="img" aria-label="Access routes"></svg>
-      <div id="legend"><span><i style="background:var(--engrave)"></i>Access already held</span><span><i style="background:var(--amber)"></i>What the role would add</span><span><i class="d"></i>Forbidden pair</span><span><i class="s"></i>Cut switch: test removing a link</span></div>
+      <div id="legend"><span><i style="background:var(--engrave)"></i>Access already held</span><span><i style="background:var(--amber)"></i>What the role would add</span><span><i class="d"></i>Forbidden pair</span><span><i class="s"></i>CUT? switch: test removing a link</span></div>
       <div id="actions"></div>
       <div id="hovercard" role="tooltip"></div>
       <div id="tour" role="dialog" aria-live="polite"></div>

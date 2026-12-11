@@ -54,6 +54,14 @@ class CheckCommand(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Result: 0 risks found.", text)
 
+    def test_wrong_relate_version_is_refused(self):
+        from unittest import mock
+        with mock.patch.object(db, "WRONG_VERSION", "Eidetic needs relate-db 1.5.0; this Python has 1.6.0."):
+            code, text, err = self.run_check("Priya Nair", "Payment Approver")
+        self.assertEqual((code, text), (2, ""))
+        self.assertIn("relate-db 1.5.0", err)
+        self.assertIsNone(db.WRONG_VERSION)  # and the pinned version is the one installed here
+
     def test_unknown_names_are_refused_with_a_hint(self):
         code, out, err = self.run_check("Priya Nayr", "Payment Approver")
         self.assertEqual((code, out), (2, ""))

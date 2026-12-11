@@ -36,6 +36,12 @@ inherited through nested teams, and keeps every decision, who made it and why, i
 The reviewer still decides; Eidetic never recommends an outcome. Built for the Relate by Neo4j
 Hackathon (December 2026).
 
+**Why not paste the CSVs into Claude?** On our [hard eval](eval/HARD.md) Claude got all 13 questions right
+from the raw files, so the graph is not here because a model fails. It is here because a check that runs on every
+request has to be the same every time, offline, in under half a second, for no tokens; because the rules
+(an approval needs an expiry and conditions) are enforced in code; and because each decision is written back,
+so the next check, and Claude through the Relate MCP server, read the same memory.
+
 ## How it uses Relate
 
 **Mode: directory, saved as JSON** (Python, `relate-db`). The live demo also runs in-memory in the
@@ -93,8 +99,6 @@ RISK  RISK-01 Fake supplier  (high)
       Route: Priya Nair -> AP Processing -> Accounts Payable -> Vendor Admin -> FK01
 
 WAYS TO REMOVE RISK-01
-  removes it  Take F110 out of the Payment Approver role
-               1 person loses F110: Arjun Mehta
   removes it  Take Priya Nair out of AP Processing
                Only Priya Nair, who loses every role that comes through AP Processing: AP Clerk, Vendor Admin
   removes it  Take Vendor Admin away from Accounts Payable
@@ -112,7 +116,7 @@ Add `--json` for machine-readable output.
 
 Each risk also lists the single changes that would remove it, and who else each change takes access
 from. A change counts only if every route runs through it, so for Olga, who reaches the risk through
-two teams, taking her out of one team is marked "not enough".
+two teams, taking Olga out of one team is marked "not enough".
 
 To find everyone who **already** holds both halves of a forbidden pair, across the whole company:
 
@@ -204,8 +208,8 @@ The [live demo](https://siddkumdev.github.io/eidetic/demo/) is the same panel bu
 `python -m eidetic site` into `docs/demo`: each world's graph as JSON, the queries from
 `eidetic/queries.py`, and `eidetic/static/api.js`, which answers the panel's calls on
 `@relate/relate-wasm` 1.6.0 (1.5.0 has no transactions, which the cut switches and every rehearsal need). Decisions recorded
-there last until you reload. It loads relate-wasm from jsDelivr and fonts (B612, Newsreader) from
-Google Fonts, so it needs an internet connection. The earlier page is still at `/classic`.
+there last until you reload. It loads relate-wasm (about 9.5 MB) from jsDelivr, so it needs an internet
+connection; the fonts ship with the page. The earlier page is still at `/classic`.
 
 The local panel uses only Python's standard library, works on `data/work` like the commands, and
 listens on 127.0.0.1 only. Use `--port` if 8457 is taken.
@@ -353,7 +357,7 @@ Claude allowance).
 across the whole company: which approvals went wrong and every decision relying on them, who held both
 halves on the day of a payment, who holds a forbidden pair on four dates, who could safely cover a role,
 and what three hypothetical cuts would change. Each answer is compared with a key computed in plain
-Python that never touches the graph. **All three setups got all 13 right**: Eidetic in 0.42 s on average with
+Python that never touches the graph. **All three setups got all 13 right**: Eidetic in under half a second on average with
 no model, Claude reading the files in 16 s and 28,000 tokens, Claude with code in 19 s and 63,000 tokens
 (one run each, so treat Claude's score as one sample). A test keeps Eidetic's answers equal to the key.
 
@@ -371,7 +375,7 @@ is written back into the graph, so the next check sees it.
 ## Tools
 
 Built during the hackathon with Relate 1.5.0 (Python), relate-wasm 1.6.0 (the live demo), the B612 and
-Newsreader typefaces, and, on the classic page, force-graph 1.52.1 and IBM Plex, with substantial help from Claude Code
+Newsreader typefaces (SIL Open Font License, bundled from Fontsource in `eidetic/static/fonts`), and, on the classic page, force-graph 1.52.1 and IBM Plex, with substantial help from Claude Code
 (Anthropic), which wrote much of the code under my direction.
 
 The demo video is real footage of the page, driven by `video/record.mjs` (Playwright) and edited

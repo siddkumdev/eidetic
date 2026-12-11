@@ -83,6 +83,9 @@ def main(argv=None):
     measure.add_argument("--only", help="case ids, e.g. E10,E15")
     measure.add_argument("--hard", action="store_true", help="the 13 forensic and what-if questions; writes eval/HARD.md")
     args = parser.parse_args(argv)
+    if db.WRONG_VERSION:
+        print(db.WRONG_VERSION, file=sys.stderr)
+        return 2
 
     if args.command == "generate":
         data = generate()
@@ -211,7 +214,10 @@ def main(argv=None):
                         print("  relied on it: " + " -> ".join(chain))
                 return 0
             if args.command == "search":
-                for r in search(conn, args.text):
+                found = search(conn, args.text)
+                if not found:
+                    print("No decision's reason or conditions mention that.")
+                for r in found:
                     print(f"{r['decision']} {r['outcome']:<8} {r['decided_at']}  {r['person']}, {r['role']}: \"{r['reason']}\""
                           + (f"  (relies on {', '.join(r['relies_on'])})" if r["relies_on"] else ""))
                 return 0

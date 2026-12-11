@@ -103,9 +103,24 @@ def explain(conn, ask):
     return profile(conn, query, params)
 
 
+def plain(value):
+    """Nodes, relationships and dates as JSON, shaped like relate-wasm's values so both consoles print the same."""
+    if hasattr(value, "labels"):
+        return {"kind": "node", "id": value.id, "labels": list(value.labels), "properties": dict(value.properties)}
+    if hasattr(value, "start_node"):
+        return {"kind": "relationship", "id": value.id, "type": value.type, "start": value.start, "end": value.end,
+                "properties": dict(value.properties)}
+    return str(value)
+
+
 def console(conn, query, params, limit=200):
     """Run one statement for the Cypher console, with Relate's own timings."""
-    cursor = conn.execute(query, params)
+    try:
+        cursor = conn.execute(query, params)
+    except Exception as error:
+        if "WriteOnReadOnly" in str(error):  # the same words as the browser build's console
+            raise BadInput("Refused: the terminal is read-only. Nothing was saved.") from None
+        raise
     rows = [dict(r) for r in cursor.fetchmany(limit + 1)] if cursor.description else []
     summary = cursor.consume()
     out = {"columns": [d[0] for d in cursor.description or []], "rows": rows[:limit], "more": len(rows) > limit,
@@ -127,7 +142,7 @@ def run(read_only, work, name=None):
 
 class Handler(BaseHTTPRequestHandler):
     def send(self, status, body, kind="application/json"):
-        data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+        data = body if isinstance(body, bytes) else json.dumps(body, default=plain).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))

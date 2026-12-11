@@ -24,7 +24,7 @@ The sample company's "today" is 10 December 2026. Queries that depend on dates u
 
 ## 1. Where does Priya's access really come from?
 
-Priya Nair was never given Vendor Admin. Her team's parent team was. This query walks up the team tree (`{0,5}` means zero to five `MEMBER_OF` steps) to every role she ends up with that is half of a forbidden pair.
+Priya Nair was never given Vendor Admin. The parent of Priya's team was. This query walks up the team tree (`{0,5}` means zero to five `MEMBER_OF` steps) to every role Priya ends up with that is half of a forbidden pair.
 
 ```cypher
 MATCH path = (p:Person {name: 'Priya Nair'})-[:MEMBER_OF]->{0,5}(holder)-[:HAS_ROLE]->(r:Role)
@@ -38,7 +38,7 @@ RETURN [n IN nodes(path) | n.name] AS route, perm.id AS permission, risk.id AS r
 
 ## 2. What would the request add?
 
-Priya has asked for Payment Approver. This query finds any forbidden pair where she already holds one half and the requested role gives the other.
+Priya has asked for Payment Approver. This query finds any forbidden pair where Priya already holds one half and the requested role gives the other.
 
 ```cypher
 MATCH (p:Person {name: 'Priya Nair'})-[:MEMBER_OF]->{0,5}(holder)-[:HAS_ROLE]->(:Role)
