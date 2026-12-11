@@ -632,7 +632,7 @@ export async function open(source) {
 }
 
 const named = () => (new URLSearchParams(globalThis.location?.search).get("world") || "harbourline").replace(/[^a-z0-9-]/g, "");
-export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json?v=7c3d70672a`);
+export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json?v=6431a98a99`);
 
 // ---- a dropped-in org: CSV text to rows, and every problem named by file and line (the same checks as worlds.problems)
 // aws.from_auth_details, line for line: `aws iam get-account-authorization-details` output as Eidetic tables, plus notes

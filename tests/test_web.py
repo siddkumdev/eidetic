@@ -1,6 +1,7 @@
 import hashlib
 import http.client
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -387,3 +388,32 @@ class Dropped(unittest.TestCase):
                 conn.close()
         self.assertEqual(canon(got["answers"][0]["ok"])["risks"], canon(json.loads(json.dumps(want_check, default=str)))["risks"])
         self.assertEqual(canon(got["answers"][1]["ok"])["conflicts"], canon(json.loads(json.dumps(want_scan, default=str)))["conflicts"])
+
+
+CHROME = os.environ.get("CHROME") or next((c for c in ("C:/Program Files/Google/Chrome/Application/chrome.exe",
+          "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome") if Path(c).exists()), None)
+
+
+@unittest.skipUnless(shutil.which("node") and CHROME and Path(db.ROOT, "video", "node_modules", "playwright-core").exists(),
+                     "needs Node, Chrome and `npm install` in video/ (playwright-core)")
+class Page(unittest.TestCase):
+    """docs/demo in Chrome: the tour's eight steps keep the proof on screen, the guide opens and closes, no console errors."""
+
+    def test_tour_and_guide(self):
+        import functools, subprocess
+        from http.server import SimpleHTTPRequestHandler
+        class Quiet(SimpleHTTPRequestHandler):
+            def log_message(self, *a): pass
+        handler = functools.partial(Quiet, directory=str(Path(db.ROOT, "docs")))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/demo/"
+            run = subprocess.run(["node", str(Path(db.ROOT, "tests", "ui.mjs")), url], capture_output=True, text=True,
+                                 encoding="utf-8", timeout=300, env={**os.environ, "CHROME": CHROME})
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        out = json.loads(run.stdout.strip().splitlines()[-1])
+        self.assertEqual(out, {"fails": [], "errors": []})

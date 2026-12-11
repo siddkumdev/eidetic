@@ -25,6 +25,7 @@ const clipMid = (s, n) => (s.length > n ? s.slice(0, Math.ceil(n * 0.4)) + "…"
 const fmtMs = (ms) => (ms == null ? "–" : ms < 10 ? `${ms.toFixed(2)} ms` : `${Math.round(ms)} ms`);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const bareStart = !location.search;  // read before the page writes its state into the address
 // ---- state, kept in the address so every view can be linked to (the tour, JUDGES.md and the video recorder use it)
 const url = new URLSearchParams(location.search);
 const S = {
@@ -91,12 +92,13 @@ async function boot() {
   await replayLink();
   if (S.tab) openTab(S.tab);
   if (S.step != null) tour(+S.step);
+  welcome();
 }
 
 function fillWorlds(dropped) {
   fill($("world"), ...S.worlds.map((x) => el("option", { value: x.name, selected: !dropped && x.name === S.world, text: `${x.title}${x.invented ? " (invented)" : x.invented === false ? " (real, public)" : ""}` })),
     dropped ? el("option", { value: "dropped", selected: true, text: `${dropped.title} (in this tab)` }) : null,
-    el("option", { value: "__files", text: "Load your own org (CSV files)…" }));
+    el("option", { value: "__files", text: "Load your own org (CSVs or AWS IAM JSON)…" }));
 }
 
 async function loadInbox() {
@@ -236,7 +238,8 @@ function layout(check, size = $("stage").getBoundingClientRect()) {
   tracks.sort((a, b) => risks.indexOf(a.risk) - risks.indexOf(b.risk) || (a.kind === "ask") - (b.kind === "ask") || a.ids.join(">").localeCompare(b.ids.join(">")));
   // leave room for the proof boxes along the bottom, so on a short screen they sit under the routes, not over them
   // and below the legend, which wraps to two rows on a narrow stage; lanes never closer than their labels need
-  const legend = $("legend"), top = Math.max(70, ((legend?.offsetTop ?? 0) + (legend?.offsetHeight ?? 0) + 34) / zoom);
+  const legend = $("legend"), card = $("tour"), toured = card?.classList.contains("on") ? card.offsetTop + card.offsetHeight + 30 : 0;
+  const top = Math.max(70, ((legend?.offsetTop ?? 0) + (legend?.offsetHeight ?? 0) + 34) / zoom, toured / zoom);
   const bottom = Math.max(74, (($("readout")?.offsetHeight ?? 0) + 44) / zoom), gaps = risks.length - 1;
   const lane = Math.max(62, Math.min(72, (H - top - bottom) / Math.max(1, tracks.length - 1 + gaps * 0.6)));
   let y = top + Math.max(0, (H - top - bottom - lane * (tracks.length - 1 + gaps * 0.6)) / 2), prev = null;
@@ -313,7 +316,7 @@ function drawTrace(still = false) {
   const t = S.trace, W = Math.max(640, svg.clientWidth / zoom), H = Math.max(360, svg.clientHeight / zoom);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   // one row, read left to right like the year it happened in
-  const steps = traceSteps(t), colW = W / steps.length, rowY = Math.min(80, H * 0.2);
+  const steps = traceSteps(t), colW = W / steps.length, rowY = Math.max(Math.min(80, H * 0.2), $("tour").classList.contains("on") ? ($("tour").offsetTop + $("tour").offsetHeight + 40) / zoom : 0);
   steps.forEach((s, i) => { s.x = colW * (i + 0.5); s.y = rowY; });
   const g = [];
   const wrap = (text, w) => { const out = [], words = String(text).split(" "); let line = "";
@@ -460,6 +463,11 @@ new ResizeObserver(([e]) => {
   const h = Math.round(e.contentRect.height);
   if (Math.abs(h - lastReadout) > 4 && S.layout && !S.trace) { lastReadout = h; drawTracks(layout(S.layoutCheck ?? S.check)); }  // the trace keeps its own layout
 }).observe($("readout"));
+let lastTour = 0;  // the tour card sits over the top of the board: the routes move down to clear it
+new ResizeObserver(([e]) => {
+  const h = Math.round(e.contentRect.height);
+  if (Math.abs(h - lastTour) > 4) { lastTour = h; if (S.trace) drawTrace(true); else if (S.layout) drawTracks(layout(S.layoutCheck ?? S.check)); }
+}).observe($("tour"));
 
 function hover(e, f) {
   const card = $("hovercard");
@@ -604,6 +612,7 @@ const TITLES = { register: "PRECEDENTS · DECISION MEMORY", cover: "WHO CAN COVE
 async function openTab(tab, { quiet = false } = {}) {
   if (tab === "console") return toggleConsole(true);
   if (tab === "tour") return tour(0);
+  if (tab === "guide") return toggleGuide();
   if (!TITLES[tab]) return;
   S.tab = tab; remember();
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-pressed", String(b.dataset.tab === tab));
@@ -623,7 +632,7 @@ function closeDrawer() {
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-pressed", "false");
 }
 $("drawerClose").onclick = closeDrawer;
-for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => (b.getAttribute("aria-pressed") === "true" && b.dataset.tab !== "tour" ? (b.dataset.tab === "console" ? toggleConsole(false) : closeDrawer()) : openTab(b.dataset.tab));
+for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => (b.getAttribute("aria-pressed") === "true" && !["tour", "guide"].includes(b.dataset.tab) ? (b.dataset.tab === "console" ? toggleConsole(false) : closeDrawer()) : openTab(b.dataset.tab));
 
 function decisionsFor(check) {
   // the check's precedents, plus every decision in a tainted chain that touches them
@@ -1107,31 +1116,177 @@ async function base({ drawer = false } = {}) {
   if (S.trace || S.rewrite || S.proof || S.solved || S.limit != null) { clearSandbox(); S.limit = null; S.limitInfo = null; await refresh(); }
 }
 const STEPS = [
-  { text: "Priya Nair asks for Payment Approver, to cover Omar's leave. Relate finds every route from Priya to a forbidden pair, through nested teams. Blocked: Priya can already create suppliers, and this role would let Priya pay them too.", go: () => base() },
-  { text: "The last time this role was approved, DEC-0001, it went wrong. One query walks the whole chain: Lena set up a supplier, paid it six times just under $5,000, and two later decisions cited that approval. Click a step for its part of the query.", go: async () => { await base(); await openTrace("DEC-0001"); } },
-  { text: "The $5,000 second-approver line is draggable. At $4,700, all six of Lena's payments would have needed a second approver, and in this invented data no other payment would have. Relate re-counts as you drag.", go: async () => { await base(); await setLimit(4700); } },
-  { text: "Rewrite history: what if DEC-0001 had been denied? Relate makes that change inside a transaction, replays the year and rolls back. No one person could have set up Brightwater and paid it, and no later decision rests on a bad precedent.", go: async () => { await base({ drawer: true }); await rewriteHistory("DEC-0001"); } },
-  { text: "Back to today. Solve tries every set of up to 3 links on Priya's routes, each in a rolled-back transaction, and picks the one that takes access away from the fewest people. Or flip the CUT switches yourself.", go: async () => { await base(); await runSolve(); } },
-  { text: "An agent gets the same request. Every proposal is checked before anything is saved: a blind approval is refused by a rule, a team-wide workaround is blocked by a rolled-back scan of the company, and a safe cover is allowed but waits for a person.", go: async () => {
+  { kick: "The interlock", title: "A conflict hidden in nested teams",
+    text: "Priya Nair asks for Payment Approver, to cover Omar's leave. Relate finds every route from Priya to a forbidden pair, through nested teams. Blocked: Priya can already create suppliers, and this role would let Priya pay them too.",
+    try: "hover a CUT? switch to see what removing that link would take away; click it to rehearse it.", spot: () => $$("#tracks .lock"), go: () => base() },
+  { kick: "Decision memory", title: "The last approval, and what followed",
+    text: "The last time this role was approved, DEC-0001, it went wrong. One query walks the whole chain: Lena set up a supplier, paid it six times just under $5,000, and two later decisions cited that approval.",
+    try: "click a step in the chain for the part of the query that proves it.", spot: () => $$("#tracks .tr-step"), union: true, go: async () => { await base(); await openTrace("DEC-0001"); } },
+  { kick: "The payment strip", title: "Move the second-approver line",
+    text: "The $5,000 second-approver line is draggable. At $4,700, all six of Lena's payments would have needed a second approver, and in this invented data no other payment would have. Relate re-counts as you drag.",
+    try: "drag the dashed line up or down, or drag sideways to see the company on another date.", spot: () => [$("graph")], go: async () => { await base(); await setLimit(4700); } },
+  { kick: "Rewrite history", title: "What if DEC-0001 had been denied?",
+    text: "Relate makes that change inside a transaction, replays the year and rolls back. No one person could have set up Brightwater and paid it, and no later decision rests on a bad precedent.",
+    try: "in Precedents, press “What if this had been denied?” on any approval.", spot: () => [...$$("#readout > *"), ...$$("#drawerBody .thread, #drawerBody button")].filter((e) => /denied|REWRITE|rewrite/i.test(e.textContent)).slice(0, 2), go: async () => { await base({ drawer: true }); await rewriteHistory("DEC-0001"); } },
+  { kick: "Solve", title: "The smallest change that clears it",
+    text: "Back to today. Solve tries every set of up to 3 links on Priya's routes, each in a rolled-back transaction, and picks the one that takes access away from the fewest people.",
+    try: "flip the CUT? switches yourself, or press Copy proof link to share this exact result.", spot: () => [$("actions"), ...$$("#readout > .proof")].slice(0, 2), go: async () => { await base(); await runSolve(); } },
+  { kick: "Agent firewall", title: "An agent gets the same request",
+    text: "Every proposal is checked before anything is saved: a blind approval is refused by a rule, team-wide workarounds are blocked by a rolled-back scan of the company, and a safe cover is allowed but waits for a person.",
+    try: "press Run the agent again: each verdict is a real rolled-back transaction in this tab.", spot: () => [$("drawer")], go: async () => {
     await base({ drawer: true }); await openTab("agent");
     [...$("drawerBody").querySelectorAll("button")].find((b) => b.textContent === "Run the agent")?.click(); } },
-  { text: "Dana decides. The decision, its reasons and what it relied on go into the graph, and the working paper downloads for the ticket.", go: async () => { await base({ drawer: true }); await openTab("sign"); } },
+  { kick: "Decide", title: "A person signs, and the graph remembers",
+    text: "Dana decides. The decision, its reasons and what it relied on go into the graph with a SHA-256 seal chained to the decision before, and the working paper downloads for the ticket.",
+    try: "write a reason and conditions and save: the seal line updates, and the next check sees the decision.", spot: () => [$("drawer")], go: async () => { await base({ drawer: true }); await openTab("sign"); } },
+  { kick: "The whole company", title: "Audit, real AWS data, and raw Cypher",
+    text: "The company audit lists everyone who already holds a forbidden pair, with Solve: the cheapest plan to clear them all, proved in a rolled-back transaction, and the people whose admin rights let them grant themselves one. The switcher top left loads a real AWS IAM lab or your own files.",
+    try: "press Solve in the audit, switch the company to iam-vulnerable, or press ` for read-only Cypher with PROFILE.", spot: () => [$("drawer"), $("world"), document.querySelector('.tabs [data-tab="console"]')], go: async () => { await base({ drawer: true }); await openTab("survey"); } },
 ];
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+// the spotlight follows its targets (drawers slide, the board redraws), so it is re-placed while the tour is open
+let spotTimer = null;
+function spotlight(n) {
+  const box = $("spot");
+  clearInterval(spotTimer);
+  if (n == null) return fill(box);
+  const s = STEPS[n], place = () => {
+    let els = (s.spot?.() || []).filter((e) => e && e.getClientRects().length);
+    let rects = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 2 && r.height > 2);
+    if (s.union && rects.length) rects = [rects.reduce((a, r) => ({ left: Math.min(a.left, r.left), top: Math.min(a.top, r.top), right: Math.max(a.right, r.right), bottom: Math.max(a.bottom, r.bottom) }))];
+    fill(box, ...rects.map((r, i) => {
+      const pad = 6, top = Math.max(2, r.top - pad), left = Math.max(2, r.left - pad);
+      const w = Math.min(innerWidth - 4, r.right + pad) - left, h = Math.min(innerHeight - 4, r.bottom + pad) - top;
+      return el("div", { class: "f" + (top < 24 ? " low" : ""), style: `left:${left}px;top:${top}px;width:${w}px;height:${h}px` },
+        i ? null : el("span", { text: `Step ${n + 1} of ${STEPS.length} · ${s.kick}` }));
+    }));
+  };
+  place(); spotTimer = setInterval(() => { place(); placeTour(); }, 300);
+}
 async function jump(ticket, asOf) {
   if (S.asOf !== asOf) { S.asOf = asOf; $("today").hidden = asOf === S.today; await Promise.all([loadInbox(), loadTimeline()]); }
   await select(ticket, { animate: true });
 }
 async function tour(n) {
-  if (S.world !== "harbourline" || local) { location.search = `?step=${n}`; return; }
   const box = $("tour");
-  if (n == null || n >= STEPS.length) { box.classList.remove("on"); S.step = null; remember(); return; }
+  if (n == null || n >= STEPS.length) { box.classList.remove("on"); spotlight(null); S.step = null; remember(); return; }
+  if (S.world !== "harbourline" || local) { location.search = `?step=${n}`; return; }  // the story is Harbourline's
+  n = Math.max(0, n);
   S.step = String(n); remember();
   box.classList.add("on");
-  fill(box, el("p", { text: STEPS[n].text }), el("div", { class: "ctl" },
-    n > 0 ? el("button", { class: "ghost", onclick: () => tour(n - 1), text: "Back" }) : null,
-    el("button", { onclick: () => tour(n + 1), "data-tour": "next", text: n === STEPS.length - 1 ? "Explore" : "Next" }),
-    el("button", { class: "ghost", onclick: async () => { tour(null); await base(); }, text: "Skip" }), el("span", { class: "n", text: `${n + 1} / ${STEPS.length}` })));
+  const s = STEPS[n];
+  fill(box, el("div", { class: "ctl" }, el("span", { class: "kick", text: `Step ${n + 1} of ${STEPS.length} · ${s.kick}` }),
+      el("span", { class: "pills" }, ...STEPS.map((_, i) => el("button", { class: "ghost", text: String(i + 1), "aria-label": `Step ${i + 1}: ${STEPS[i].title}`, ...(i === n ? { "aria-current": "step" } : {}), onclick: () => tour(i) }))),
+      n > 0 ? el("button", { class: "ghost", onclick: () => tour(n - 1), text: "← Back" }) : null,
+      el("button", { onclick: () => tour(n + 1), "data-tour": "next", text: n === STEPS.length - 1 ? "Finish" : "Next →" }),
+      el("button", { class: "ghost", onclick: async () => { tour(null); await base(); }, text: "Skip" })),
+    el("h3", { text: s.title }), el("p", { text: s.text }), el("div", { class: "try" }, el("b", { text: "Try it:" }), s.try));
+  placeTour();
+  spotlight(n);
   await STEPS[n].go();
+  placeTour();
+}
+// the card docks under the legend and left of the Solve column when they are showing, else at the top of the board
+function placeTour() {
+  const box = $("tour"), legend = $("legend"), acts = $("actions"), stage = $("stage");
+  const top = legend.offsetParent && !S.trace ? legend.offsetTop + legend.offsetHeight + 8 : 12;
+  const right = acts.childElementCount && acts.offsetParent && !S.trace && innerWidth > 900 ? stage.clientWidth - acts.offsetLeft + 12 : 18;
+  if (Math.abs(parseFloat(box.style.top || 0) - top) > 2 || Math.abs(parseFloat(box.style.right || 0) - right) > 2) {
+    Object.assign(box.style, { top: `${top}px`, right: `${right}px` });
+    if (S.trace) drawTrace(true); else if (S.layout) drawTracks(layout(S.layoutCheck ?? S.check));
+  }
+}
+
+// ---- the board map (? Guide): seven numbered parts of the screen, each with what it does and one thing to try
+// a feature that lives on Harbourline's story opens as that tour step's link on any other company
+const demo = (n) => { closeGuide(); return S.world !== "harbourline" || local ? (location.search = `?step=${n}`) : STEPS[n].go(); };
+const ZONES = [
+  { at: () => [document.querySelector("header .plate")], side: "below", title: "Company and data",
+    text: "Harbourline Supplies (invented), a real public AWS IAM lab (iam-vulnerable), or your own CSVs or AWS IAM JSON. Your files are loaded into Relate in this tab; nothing is uploaded.",
+    chip: "Switch to real AWS IAM", go: () => { closeGuide(); location.search = "?world=iam-vulnerable"; } },
+  { at: () => [document.querySelector("header .pick")], side: "below", title: "Access requests",
+    text: "Twelve requests: conflicts through nested teams (Priya), two routes at once (Olga), a role risky by itself (Quinn), IT Admin (Dmitri), and clear ones.",
+    chip: "Try Olga's two routes", go: async () => { closeGuide(); if (S.inbox.some((r) => r.ticket === "AR-2050")) await select("AR-2050", { animate: true }); } },
+  { at: () => [$("tracks")], side: "inside", title: "Routes and CUT? switches",
+    text: "White: access already held. Amber: what the role would add. Red diamond: a forbidden pair. Each CUT? switch removes one link in a Relate transaction that is rolled back.",
+    chip: "Flip a CUT? switch", go: async () => { closeGuide(); const lever = document.querySelector("#tracks .lever"); if (lever) lever.dispatchEvent(new MouseEvent("click", { bubbles: true })); else await demo(0); } },
+  { at: () => [$("actions")], side: "left", title: "Solve and what-ifs",
+    text: "Solve finds the set of cuts that takes access from the fewest people and proves it clears the risk; Copy proof link shares that exact result. The menu rehearses a move or a team grant.",
+    chip: "Run Solve", go: async () => { if (S.check?.risks?.length) { closeGuide(); await runSolve(); } else await demo(4); } },
+  { at: () => ["register", "cover", "sign"].map((k) => document.querySelector(`.tabs [data-tab="${k}"]`)), side: "below", title: "Precedents, cover, decide",
+    text: "Past decisions on the same pair (vector plus keyword search, and the red CITES thread), what if one had been denied, colleagues proved safe to cover, and a signed decision with a SHA-256 seal.",
+    chip: "Rewrite DEC-0001", go: () => demo(3) },
+  { at: () => ["survey", "agent", "console"].map((k) => document.querySelector(`.tabs [data-tab="${k}"]`)), side: "below", title: "Audit, agent, Cypher",
+    text: "Everyone already holding a forbidden pair, with a proved company-wide plan and its remediation script; an agent's four proposals checked by the same rules; read-only Cypher with PROFILE.",
+    chip: "Run the agent firewall", go: () => demo(5) },
+  { at: () => [$("strip")], side: "above", title: "The year's payments",
+    text: "Drag sideways to see the company on any date; drag the $5,000 line up or down to test the second-approver limit; click a red dot to trace a breach.",
+    chip: "Test a $4,700 limit", go: () => demo(2) },
+];
+const union = (els) => els.filter((e) => e && e.getClientRects().length).map((e) => e.getBoundingClientRect())
+  .reduce((a, r) => (a ? { left: Math.min(a.left, r.left), top: Math.min(a.top, r.top), right: Math.max(a.right, r.right), bottom: Math.max(a.bottom, r.bottom) } : r), null);
+function openGuide() {
+  tour(null); hideTip();
+  const g = $("guide"), W = 268, gap = 10, placed = [];
+  fill(g);
+  g.classList.add("on");
+  document.querySelector('.tabs [data-tab="guide"]').setAttribute("aria-pressed", "true");
+  // the header's cards first, in a row under it; then the board's, which slide down past them
+  [0, 1, 4, 5, 3, 2, 6].forEach((i) => {
+    const z = ZONES[i], r = union(z.at());
+    if (!r) return;
+    g.append(el("div", { class: "zone", style: `left:${r.left + 2}px;top:${r.top + 2}px;width:${r.right - r.left - 4}px;height:${r.bottom - r.top - 4}px` }, el("i", { text: String(i + 1) })));
+    const card = el("div", { class: "card", onclick: (e) => e.stopPropagation() }, el("h4", { text: `${i + 1} · ${z.title}` }), el("p", { text: z.text }),
+      el("button", { text: `${z.chip} ▸`, onclick: () => z.go() }));
+    g.append(card);
+    const h = card.offsetHeight;
+    let x = { below: r.right - W, inside: (r.left + r.right - W) / 2, left: r.left - W - gap, above: r.left + 12 }[z.side];
+    let y = { below: r.bottom + gap, inside: (r.top + r.bottom - h) / 2, left: r.top, above: r.top - h - gap }[z.side];
+    if (z.side === "below" && i === 0) x = r.left;  // the leftmost card starts at its zone
+    x = Math.max(8, Math.min(innerWidth - W - 8, x)); y = Math.max(8, y);
+    // never on top of a card already placed: slide down past it
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const q of placed) if (x < q.x + W + gap && q.x < x + W + gap && y < q.y + q.h + gap && q.y < y + h + gap) { y = q.y + q.h + gap; moved = true; }
+    }
+    placed.push({ x, y, h });
+    Object.assign(card.style, { left: `${x}px`, top: `${y}px` });
+  });
+  g.append(el("div", { class: "bar", text: "Click anywhere or press Esc to close" }));
+}
+function closeGuide() {
+  $("guide").classList.remove("on");
+  document.querySelector('.tabs [data-tab="guide"]')?.setAttribute("aria-pressed", "false");
+}
+const toggleGuide = () => ($("guide").classList.contains("on") ? closeGuide() : openGuide());
+$("guide").onclick = closeGuide;
+
+// ---- instant tips: the header's and the Solve column's titles, shown at once and kept on screen
+function hideTip() { $("tip").classList.remove("on"); }
+document.addEventListener("pointerover", (e) => {
+  const t = e.target.closest?.("header [title], header [data-tip], #actions [title], #actions [data-tip]");
+  if (!t) return hideTip();  // also when the button it belonged to was redrawn under the pointer
+  if (t.title) { t.dataset.tip = t.title; t.removeAttribute("title"); }
+  const tip = $("tip"), r = t.getBoundingClientRect();
+  tip.textContent = t.dataset.tip; tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const below = r.bottom + 8 + h < innerHeight;
+  Object.assign(tip.style, { left: `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`, top: `${below ? r.bottom + 8 : r.top - h - 8}px` });
+});
+document.addEventListener("pointerout", (e) => { if (e.target.closest?.("header [data-tip], #actions [data-tip]")) hideTip(); });
+
+// ---- first visit to the bare address only: never on a link, a reload with state, or an automated browser (the video)
+function welcome() {
+  let seen = true;
+  try { seen = !!localStorage.getItem("eidetic_welcome_v1"); } catch {}
+  if (!bareStart || navigator.webdriver || seen) return;
+  const bar = $("welcome"), done = () => { try { localStorage.setItem("eidetic_welcome_v1", "1"); } catch {} bar.classList.remove("on"); };
+  fill(bar, el("span", { text: "First time here? Relate is running in this browser tab, so nothing you click can break anything." }),
+    el("button", { class: "lead", text: "▸ Take the tour", onclick: () => { done(); tour(0); } }),
+    el("button", { text: "? What does what", onclick: () => { done(); openGuide(); } }),
+    el("button", { text: "Try real AWS IAM", onclick: () => { done(); location.search = "?world=iam-vulnerable"; } }),
+    el("button", { text: "×", "aria-label": "Dismiss", onclick: done }));
+  bar.classList.add("on");
 }
 
 // ---- drop your own org: checked, then loaded into a fresh Relate database in this tab
@@ -1154,7 +1309,7 @@ async function loadFiles(all) {
   fill(body, el("p", { class: "note", text: `Reading ${files.length} files…` }));
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
-    const mod = await import("./api.js?v=7c3d70672a");
+    const mod = await import("./api.js?v=6431a98a99");
     const kit = await api("/api/kit"), json = files.find((f) => /\.json$/i.test(f.name));
     let tables, notes = [];
     if (json) {  // an AWS authorization-details dump: mapped to the same tables in this tab, nothing uploaded
@@ -1186,9 +1341,11 @@ async function loadFiles(all) {
 }
 
 addEventListener("keydown", (e) => {
+  if (e.key === "?" && !e.target.closest("input, textarea")) { e.preventDefault(); return toggleGuide(); }
   if (e.target.closest("input, textarea, select")) return;
   if (e.key === "`") { e.preventDefault(); toggleConsole(!$("console").classList.contains("open")); }  // or the backtick lands in the query box it focuses
-  if (e.key === "Escape") { toggleConsole(false); closeDrawer(); tour(null); }
+  if (e.key === "Escape") { if ($("guide").classList.contains("on")) return closeGuide(); toggleConsole(false); closeDrawer(); tour(null); }
+  if (S.step != null && !e.target.closest("#graph") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); tour(+S.step + (e.key === "ArrowRight" ? 1 : -1)); }
 });
 
 boot();

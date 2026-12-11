@@ -5,10 +5,29 @@
 **Before you grant access, see what it combines with and what you decided last time.** A
 separation-of-duties checker with a memory, on [Relate](https://github.com/relatedb/relate), Neo4j's embedded graph database.
 
-**[Open the live demo](https://siddkumdev.github.io/eidetic/demo/)**: Relate runs in your browser tab (relate-wasm), nothing to install.
-**[Judges: 1, 5 or 15 minutes](JUDGES.md)** · [graph model](docs/graph-model.md) · [eval](eval/RESULTS.md) · [hard eval](eval/HARD.md)
+**Try it live, nothing to install** (Relate runs in your browser tab):
+**[Live demo](https://siddkumdev.github.io/eidetic/demo/)** · [Guided tour](https://siddkumdev.github.io/eidetic/demo/?step=0) · [Real AWS IAM lab](https://siddkumdev.github.io/eidetic/demo/?world=iam-vulnerable&ticket=IAM-100) ·
+[Agent firewall](https://siddkumdev.github.io/eidetic/demo/?step=5) · **[Judges: 1, 5 or 15 minutes](JUDGES.md)**
+
+[Graph model](docs/graph-model.md) · [Eval](eval/RESULTS.md) · [Hard eval](eval/HARD.md) · [10,000 people](eval/FRONTIER.md) · [Agent run](eval/agent_incident.md)
 
 ![Priya's request for Payment Approver: two routes meet at a red lock on RISK-01 Fake supplier, with CUT switches on each link and the year's payments along the bottom](docs/hero.png)
+
+| | |
+|---|---|
+| [![The trace of DEC-0001: approved, supplier set up, paid six times for $29,375, cited by two later decisions, with the one Cypher query in the terminal](docs/shots/trace.png)](https://siddkumdev.github.io/eidetic/demo/?step=1) **The breach, traced.** One query follows DEC-0001 to the $29,375 paid to a supplier the same person set up, and to the two decisions that cited it. | [![Solve proves one change clears RISK-01, and the second-approver line is moved to $4,700](docs/shots/solve.png)](https://siddkumdev.github.io/eidetic/demo/?step=4) **Rehearsed, then rolled back.** Solve proves the smallest change that clears the risk; the $4,700 line shows six more payments would have needed a second approver. |
+| [![The agent firewall: four proposals refused, blocked, blocked, allowed for a person to sign](docs/shots/agent.png)](https://siddkumdev.github.io/eidetic/demo/?step=5) **An agent, checked.** Four proposals go through the same rules and a rolled-back scan of the company: refused, blocked, blocked, allowed for a person to sign. | [![The AWS lab: an escalation pair on the board and the company audit's 12-change plan, proved 12 to 0](docs/shots/aws.png)](https://siddkumdev.github.io/eidetic/demo/?world=iam-vulnerable&ticket=IAM-101&tab=survey) **Real AWS IAM.** On BishopFox/iam-vulnerable, the company audit proves a 12-change plan clears all 12 escalation pairs. |
+
+**One embedded graph, six jobs.** Times are from `python -m eidetic benchmark` on one laptop ([eval/FRONTIER.md](eval/FRONTIER.md)).
+
+| Job | Relate feature | Measured |
+|---|---|---|
+| Find a conflict inherited through nested teams | Quantified path `-[:MEMBER_OF]->{0,5}` from one person and one role | 2.3 ms at 300 people, 12 ms at 10,000 |
+| Recall what was decided, and what it led to | `CITES` paths between decisions, payments linked to suppliers | Tainted precedents in 0.7 ms |
+| Rehearse a change before making it | Explicit transactions, always rolled back (a read-only connection refuses to commit) | Every fix on Priya's routes proved in 38 ms at 300 people |
+| Clear the whole company | Exact search, then one rolled-back transaction that re-scans everyone | 0.5 s at 300 people; 12 → 0 on the AWS lab |
+| Find past reasons in other words | Vector index and full-text index, fused by `SEARCH` in one Cypher query | Same hits in Python and the browser ([tests](tests/test_web.py)) |
+| Let an agent read, but not decide | `relate serve --mcp --read-only=live`; writes only through `decide`'s rules | [A real Claude Code run](eval/agent_incident.md); [24 requests against Claude alone](eval/RESULTS.md) |
 
 ```
 pip install -r requirements.txt
@@ -225,7 +244,8 @@ that must never both be pulled. The words on it are plain English; only the look
   cites, and the working paper downloads as Markdown or JSON for the ticket.
 - **Cypher** (backtick key): any read-only Cypher, with `PROFILE`, plus the queries from
   [docs/explore.md](docs/explore.md).
-- **Tour** walks through all of it in seven steps; every step has its own link (`?step=3`).
+- **▸ Tour** walks through all of it in eight steps, each with a spotlight on the part it is about and a link of its own (`?step=3`).
+  **? Guide** (key `?`) labels the seven parts of the screen, each with one thing to try.
 - **Copy proof link** (next to Reset, once you rehearse something): the address then carries the request,
   the date, the pulled switches, the other change, the rewrite and the $ line. Whoever opens it gets the
   same rehearsal, re-run in a fresh rolled-back transaction in their own tab.

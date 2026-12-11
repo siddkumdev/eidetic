@@ -19,7 +19,7 @@ world comes from a public lab repo.
 
 ## 5 minutes
 
-- **[The tour](https://siddkumdev.github.io/eidetic/demo/?step=0)**: seven steps, each also a link.
+- **[The tour](https://siddkumdev.github.io/eidetic/demo/?step=0)**: eight steps, each also a link (`?step=0` to `?step=7`); `? Guide` labels every part of the screen.
 - **[The $5,000 line](https://siddkumdev.github.io/eidetic/demo/?step=2)**: drag the dashed line on the
   payment strip (or focus its handle and use the arrow keys). Relate re-counts what a different line would
   have caught, and what it would cost in second approvals.
