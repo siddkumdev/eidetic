@@ -265,14 +265,15 @@ def build():
     cue("SOLVED", t_solve + 0.035,  # the page logs it a frame before it paints
          pan_sweep(mixd(clear_tone(0.75), 0.5 * relay(0.5, 0.6, chatter=False)), -0.3, 0.3))
 
-    # the agent firewall: refused, blocked, allowed
+    # the agent firewall: refused, blocked (team grant), blocked (admin role), allowed
     t_agent = next(t for t, n, v in EV if n == "click" and 51.5 < t < 52.4)
     cue("run the agent", t_agent, click(0.9), pan=0.4)
     stamps = ev("stamp")
-    t_ref, t_blk, t_all = stamps[0][0], stamps[1][0], stamps[2][0]
+    t_ref, t_blk, t_blk2, t_all = stamps[0][0], stamps[1][0], stamps[2][0], stamps[-1][0]
     cue("REFUSED", t_ref, thud(0.9, 70, 0.2))
     cue("REFUSED 2", t_ref + 0.085, thud(0.7, 62, 0.22))
     cue("BLOCKED", t_blk, mixd(0.9 * relay(0.9, 1.0), 0.5 * thud(0.8, 50, 0.4)))
+    cue("BLOCKED 2", t_blk2, mixd(0.8 * relay(0.85, 0.9), 0.45 * thud(0.75, 46, 0.4)), pan=-0.15)
     cue("ALLOWED", t_all, pan_sweep(0.8 * mixd(glass(587.3, 0.7, 1.4), 0.7 * glass(880.0, 0.7, 1.6)), -0.2, 0.2))
 
     # decide: the clicks, the typing, the stamp (the cut plays this stretch at 1.4x)

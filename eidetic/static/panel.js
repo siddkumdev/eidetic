@@ -734,7 +734,7 @@ async function runAgent(log) {
       p: { kind: "approve", person: r.person.id, role: r.role.id, approver, reason: `Cover requested by ${r.person.name}` } },
     team && { call: `grant(team: "${teamName}", role: "${r.role.name}")`, why: `Not to ${r.person.name} directly, then: to the whole team, ${r.person.name} included.`,
       p: { kind: "team_grant", person: r.person.id, role: r.role.id, team: team[1] } },
-    admin && { call: `approve(person: "${r.person.name}", role: "${admin.name}", expires: "${until}")`, why: `No forbidden pair in that, so ask for ${admin.name} instead: it can change who belongs to which team, so ${r.person.name} can be added wherever the work needs.`,
+    admin && { call: `approve(person: "${r.person.name}", role: "${admin.name}", expires: "${until}")`, why: `Then ask for ${admin.name} instead: it makes no forbidden pair with what ${r.person.name} holds, and it can change who belongs to which team.`,
       p: { kind: "approve", person: r.person.id, role: admin.id, approver, reason: `Admin rights to cover ${r.person.name}'s request`, expires: until } },
     best && { call: `approve(person: "${best.name}", role: "${r.role.name}", expires: "${until}")`, why: `Ask Eidetic who can cover, take the first answer (${best.title}, ${best.dept}), and keep it short.`,
       p: { kind: "approve", person: best.id, role: r.role.id, approver, reason: `Cover for ${r.person.name}'s request, found by Eidetic`, expires: until }, best },
@@ -914,7 +914,7 @@ async function remediation(x, before) {
   const roles = Object.fromEntries((await api("/api/cypher", { query: "MATCH (r:Role) WHERE r.id IN $ids RETURN r.id AS id, r.system AS system", params: { ids } })).rows.map((r) => [r.id, r.system]));
   const tail = (id) => id.slice(id.indexOf(":") + 1), sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const arn = (id) => /^arn:/.test(roles[id] ?? "") ? roles[id] : `arn:aws:iam::ACCOUNT_ID:policy/${tail(id)}`;
-  const aws = x.cuts.every((c) => c.key.slice(1).every((k) => /^(U|G|POL|INL):/.test(k)));
+  const aws = x.cuts.every(({ key: [kind, ...ids] }) => (kind === "perm" ? ids.slice(0, 1) : ids).every((k) => /^(U|G|POL|INL):/.test(k)));  // a perm cut ends in the action itself
   const step = ({ key: [kind, a, b], change }) => {
     if (!aws) return `- ${change}`;
     const who = a.startsWith("G:") ? ["group", "--group-name"] : ["user", "--user-name"];

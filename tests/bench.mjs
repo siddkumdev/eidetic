@@ -17,7 +17,7 @@ for (const file of process.argv.slice(2)) {
   const load = Math.round(performance.now() - s);
   const asOf = world.as_of;
   const scan = best(() => api(`/api/scan?as_of=${asOf}`), 1);
-  const check = best(() => api(`/api/check?person=P-0219&role=ROLE-PAY-APPROVER&as_of=${asOf}`));
+  const check = best(() => api(`/api/check?person=Priya+Nair&role=Payment+Approver&as_of=${asOf}`));  // by name, as benchmark.py
   const solve = best(() => api(`/api/solve?as_of=${asOf}`), 1);
   console.log(JSON.stringify({ file, load, scan, check, solve }));
 }
