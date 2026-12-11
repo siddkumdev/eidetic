@@ -2,7 +2,7 @@
 import csv
 import shutil
 
-from . import db, queries
+from . import db, queries, seal
 
 LABELS = ("Person", "Team", "Role", "Permission", "Risk", "Request", "Decision", "Vendor", "Payment")
 
@@ -90,6 +90,7 @@ def build(target=db.SEED, csv_dir=db.CSV_DIR, force=False):
         conn.execute(queries.SEARCH_INDEX)
         conn.autocommit = False
         load(conn, tables)
+        seal.seal(conn)
         conn.commit()
         conn.flush()
     finally:
@@ -111,6 +112,7 @@ def reset(work=db.WORK, seed=db.SEED, csv_dir=db.CSV_DIR):
         try:
             conn.execute("MATCH (n) DETACH DELETE n")
             load(conn, tables)
+            seal.seal(conn)
             conn.commit()
         except Exception:
             conn.rollback()

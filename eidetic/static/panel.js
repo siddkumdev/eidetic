@@ -184,8 +184,9 @@ function verdict() {
       el("span", { text: `${p.label}. ${clear ? `That clears ${p.before.risks.join(", ")}` : `${p.after.risks.join(", ")} still stands`}. Made in a Relate transaction and rolled back: nothing was saved.` }),
       el("button", { onclick: () => resetLevers(), text: "Reset" }));
   }
-  if (!c.risks.length) return el("div", { class: "verdict green" }, el("b", { text: S.view ? "COVER: NO FORBIDDEN PAIR" : "CLEAR" }),
-    el("span", { text: `${first} would hold no forbidden pair with ${c.role.name}${c.holds_role ? " (and already holds it)" : ""}.` }), back);
+  const e = c.escalation, climb = e && ` Using ${e.rounds.map((x) => x.join(" and ")).join(", then ")} on ${first}'s own access (worst case: any team, any policy), tried in a rolled-back Relate transaction, reaches ${e.new.join(", ")}.`;
+  if (!c.risks.length) return el("div", { class: "verdict " + (e ? "amber" : "green") }, el("b", { text: S.view ? "COVER: NO FORBIDDEN PAIR" : e ? "CLEAR TODAY, BUT IT CAN GRANT MORE" : "CLEAR" }),
+    el("span", { text: `${first} would hold no forbidden pair with ${c.role.name}${c.holds_role ? " (and already holds it)" : ""}.${climb || ""}` }), back);
   const k = c.risks[0], more = c.risks.length > 1 ? ` (and ${c.risks.slice(1).map((x) => x.risk).join(", ")})` : "";
   const t = taintedIn(c), src = S.taint.find((x) => t.has(x.source));
   const word = decided && !S.view ? `DECIDED: ${decided.outcome.toUpperCase()}` : k.already_exists ? "ALREADY HOLDS BOTH" : "BLOCKED";
@@ -193,7 +194,8 @@ function verdict() {
     el("span", {}, k.toxic_role ? `${c.role.name} gives both halves of ${k.risk} ${k.name} by itself: ${k.why.toLowerCase()}.`
       : `With this role, ${first} would hold both halves of ${k.risk} ${k.name}${more}: ${k.why.charAt(0).toLowerCase() + k.why.slice(1)}.`,
       src ? el("span", { class: "then", text: ` The last approval of this kind, ${src.source}, was followed by ${money(src.total)} paid to a supplier ${src.name} set up.` }) : null,
-      src ? el("button", { onclick: () => openTrace(src.source), text: "See what happened" }) : null), back);
+      src ? el("button", { onclick: () => openTrace(src.source), text: "See what happened" }) : null,
+      climb ? el("span", { class: "then", text: climb }) : null), back);
 }
 
 function showEmpty(text) {
@@ -738,15 +740,22 @@ async function loadAudit() {
 }
 async function survey() {
   await loadAudit();
-  const s = S.scan;
+  const s = S.scan, climbs = await api(`/api/escalation?${q({ as_of: S.asOf })}`).catch(() => []);
   const out = el("div", {});
   const go = s.conflicts.length ? el("button", { class: "small", text: "Solve: fewest changes that clear them all", onclick: async () => {
-    go.disabled = true; go.textContent = "Trying every set of up to 3 links…";
+    go.disabled = true; go.textContent = "Searching for the cheapest plan…";
     const r = await api(`/api/solve?${q({ as_of: S.asOf })}`);
     go.textContent = "Solve again"; go.disabled = false;
-    hud(`company solve: ${r.tried} sets tried in ${fmtMs(r.ms)}, each in a rolled-back transaction`);
-    fill(out, el("p", { class: "note", text: r.apart ? `${r.apart} of the conflicts share no link with each other, so clearing them takes at least ${r.apart} changes, more than the ${r.most} Solve tries. Clear them one person at a time: click a name below.` : r.answers.length ? `Tried ${r.tried} sets of up to ${r.most} of the ${r.links} links on the conflict routes, each inside a rolled-back Relate transaction. ${r.found} clear every conflict; the best, by fewest people who lose access, then fewest changes:` : `No set of up to ${r.most} links clears every conflict.` }),
-      ...r.answers.slice(0, 3).map((a, i) => el("div", { class: "row" }, el("span", { class: "lamp " + (i ? "amber" : "green") }),
+    hud(`company solve: exact plan ${r.exact.proved ? "proved" : "best found"} after ${r.exact.nodes} search steps, checked in a rolled-back transaction`);
+    const x = r.exact, shownCuts = x.cuts.slice(0, 6), sig = (cuts) => cuts.map((c) => c.key.join("|")).sort().join("&");
+    const others = r.answers.filter((a) => sig(a.cuts) !== sig(x.cuts)).slice(0, 2);  // the exact plan is often among them: show it once
+    const plan = x.cuts.length ? [el("p", { class: "note", text: `${x.proved ? "The cheapest plan, proved" : "The best plan found"} by an exact search over every conflict route: ${x.cuts.length} ${x.cuts.length === 1 ? "change" : "changes"}, ${x.people.length} ${x.people.length === 1 ? "person loses" : "people lose"} access. Relate made it in one rolled-back transaction and re-scanned the company: conflicts ${r.before.conflicts} → ${x.conflicts_after}.` }),
+      el("div", { class: "row" }, el("span", { class: "lamp " + (x.conflicts_after ? "red" : "green") }),
+        el("div", {}, ...shownCuts.map((c) => el("div", { class: "who", text: c.change })), x.cuts.length > shownCuts.length ? el("div", { class: "sub", text: `and ${x.cuts.length - shownCuts.length} more` }) : null,
+          el("div", { class: "sub", text: `Loses access: ${x.people.slice(0, 6).join(", ")}${x.people.length > 6 ? ` and ${x.people.length - 6} more` : ""}` })),
+        el("div", { class: "pr", text: `${r.before.conflicts} → ${x.conflicts_after}` }))] : [];
+    fill(out, ...plan, el("p", { class: "note", text: r.apart ? `No set of ${r.most} changes is enough: ${r.apart} of the conflicts share no link with each other, so each needs its own change.` : others.length ? `Other ways, from trying every set of up to ${r.most} of the ${r.links} links, each in a rolled-back transaction (${r.found} clear everything):` : "" }),
+      ...others.map((a) => el("div", { class: "row" }, el("span", { class: "lamp amber" }),
         el("div", {}, ...a.cuts.map((c) => el("div", { class: "who", text: c.change })), el("div", { class: "sub", text: `${a.people.length} ${a.people.length === 1 ? "person loses" : "people lose"} access: ${a.people.join(", ")}` })),
         el("div", { class: "pr", text: `${r.before.conflicts} → ${a.conflicts_after}` }))));
   } }) : null;
@@ -757,7 +766,11 @@ async function survey() {
       el("div", { class: "pr", text: "USED" }))),
     ...s.conflicts.map((k) => el("div", { class: "row", "data-conflict": k.person.id + ":" + k.risk }, el("span", { class: "lamp " + (k.severity === "high" ? "red" : "amber") }),
       el("button", { class: "link", onclick: () => showConflict(k) }, el("div", { class: "who", text: k.person.name }), el("div", { class: "sub", text: `${k.risk} ${k.name} · ${k.routes.length} routes` })),
-      el("div", { class: "pr", text: (k.severity || "").toUpperCase() })))];
+      el("div", { class: "pr", text: (k.severity || "").toUpperCase() }))),
+    ...(climbs.length ? [el("p", { class: "note", style: "margin-top:16px", text: `${climbs.length} ${climbs.length === 1 ? "person holds" : "people hold"} a permission that changes access itself. For each, Eidetic used that permission on their own access, round after round, inside a rolled-back Relate transaction, and found forbidden pairs the scan above cannot see. Worst case on purpose: group admins can join any team, policy writers can attach any existing policy.` }),
+      ...climbs.map((x) => el("div", { class: "row" }, el("span", { class: "lamp amber" }),
+        el("div", {}, el("div", { class: "who", text: x.name }), el("div", { class: "sub", text: `${x.new.slice(0, 4).join(", ")}${x.new.length > 4 ? ` and ${x.new.length - 4} more` : ""} · via ${x.rounds.map((r) => r.join(" + ")).join(" → ")}` })),
+        el("div", { class: "pr", text: "CAN SELF-GRANT" })))] : [])];
 }
 function showConflict(k) {
   clearSandbox();
@@ -774,7 +787,9 @@ function sign() {
   const r = current(), c = S.check, m = taintMap();
   const decided = S.decided?.ticket === r.ticket ? S.decided.decision : r.decision;
   const paper = el("div", { style: "display:flex;gap:6px;margin-top:14px" }, el("button", { class: "small", type: "button", onclick: () => exportPaper("md"), text: "Download working paper (.md)" }), el("button", { class: "small", type: "button", onclick: () => exportPaper("json"), text: ".json" }));
-  if (decided) return [el("p", { class: "note", text: `Decided: ${decided.outcome} by ${decided.approver ?? "the approver"}${decided.decided_at ? ` on ${day(decided.decided_at)}` : ""}${decided.decision ? `. Saved in the graph as ${decided.decision}` : ""}.` }),
+  const sealed = el("p", { class: "note dim" });
+  api("/api/verify").then((v) => { sealed.textContent = v.ok ? `Decision chain: ${v.decisions} decisions, each sealed with SHA-256 over its facts and the seal before it. Every seal matches (head ${v.head.slice(0, 12)}…).` : `Decision chain broken at ${v.broken}: it, or a decision before it, was changed outside Eidetic.`; }).catch(() => {});
+  if (decided) return [sealed, el("p", { class: "note", text: `Decided: ${decided.outcome} by ${decided.approver ?? "the approver"}${decided.decided_at ? ` on ${day(decided.decided_at)}` : ""}${decided.decision ? `. Saved in the graph as ${decided.decision}` : ""}.` }),
     el("button", { class: "go", onclick: () => exportPaper("md"), text: "Download the working paper (Markdown)" }),
     el("button", { class: "go", style: "background:var(--panel2);color:var(--engrave);border:1px solid var(--rule2)", onclick: () => exportPaper("json"), text: "Download it as JSON" })];
   const precedents = c.risks.flatMap((k) => k.precedents);
@@ -815,7 +830,7 @@ function sign() {
       m.has(p.decision) ? el("span", { class: "mono", style: "color:var(--red)", text: p.outcome === "approved" ? " TAINTED" : " CITES A TAINTED DECISION" }) : null))) : null,
     el("div", { class: "err", role: "alert" }),
     el("button", { class: "go", type: "submit", text: "Save the decision to the graph" }), paper);
-  return form;
+  return [form, sealed];
 }
 
 // ---- the working paper: what was checked, what was proved, and what was decided, for the ticket

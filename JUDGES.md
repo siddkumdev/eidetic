@@ -31,7 +31,11 @@ world comes from a public lab repo.
   by a rule, a team-wide workaround is blocked by a rolled-back scan of the company, and a safe cover is
   allowed but waits for a person.
 - **[Company audit](https://siddkumdev.github.io/eidetic/demo/?ticket=AR-2051&tab=survey)**: who holds both
-  halves today, and Solve for the whole company. Drag across the payment strip to move the date.
+  halves today, and Solve for the whole company: an exact search proves the cheapest plan of any size, and
+  Relate makes it in a rolled-back transaction (on the AWS world, 12 changes where no 3 are enough). Below
+  it, who could grant themselves a forbidden pair through a permission that changes access itself
+  (`okta.groups.manage`, IAM attach/put policy). Drag across the payment strip to move the date. The Decide
+  drawer shows every decision's SHA-256 seal checked; `python -m eidetic verify` does the same.
 - **[Cypher](https://siddkumdev.github.io/eidetic/demo/?ticket=AR-2051&tab=console)**: any read-only
   Cypher, `PROFILE` included, and the queries from [docs/explore.md](docs/explore.md).
 - **[Real AWS IAM](https://siddkumdev.github.io/eidetic/demo/?world=iam-vulnerable&ticket=IAM-100)**:

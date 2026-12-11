@@ -1,7 +1,7 @@
 """Save a person's decision on a request. The only code that adds to the graph after loading."""
 from datetime import date
 
-from . import db
+from . import db, seal
 from .check import BadInput, check, find, rehearse
 
 MAX_DAYS = 365
@@ -88,6 +88,7 @@ def decide(conn, person_text, role_text, *, outcome, reason, approver_text, as_o
             write(conn, CITES, {"decision": ids["decision"], "ids": cites}, len(cites))
         if outcome == "approved":
             write(conn, GRANT, params, 1)
+        seal.seal(conn, {ids["decision"]})
         conn.commit()
     except Exception:
         conn.rollback()

@@ -34,7 +34,7 @@ There are 645 nodes and 987 relationships.
 | Permission | 22 | `id` (an SAP transaction code such as `FK01`, or a system right such as `okta.groups.manage`), `name`, `system` |
 | Risk | 6 | `id`, `name`, `severity` (`high` or `medium`), `why` |
 | Request | 10 | `id`, `at` (date), and `note` (the ticket) on requests recorded through Eidetic |
-| Decision | 10 | `id`, `outcome` (`approved` or `denied`), `reason`, `conditions`, `decided_at`, `expires` |
+| Decision | 10 | `id`, `outcome` (`approved` or `denied`), `reason`, `conditions`, `decided_at`, `expires`, `seal` (SHA-256 chain, see `eidetic/seal.py`) |
 | Vendor | 25 | `id`, `name`, `created_at` (date): a supplier set up in SAP with FK01 |
 | Payment | 214 | `id`, `amount` (whole dollars), `paid_at` (date): one line of a weekly F110 payment run |
 

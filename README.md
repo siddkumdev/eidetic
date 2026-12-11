@@ -170,9 +170,23 @@ that must never both be pulled. The words on it are plain English; only the look
 - **CUT switches** sit on each link a fix could remove. Hover one to see who would lose what; click it and
   Relate makes that cut inside a transaction, re-runs the check and rolls back. Switches stack into one
   transaction. **Solve** tries every set of up to 3 links, each in its own rolled-back transaction, and
-  picks the one that takes access away from the fewest people. **Rehearse another change** grants the
+  picks the one that takes access away from the fewest people. For the whole company (Company audit),
+  an exact branch-and-bound search over every conflict route finds the cheapest plan of any size and proves
+  it is cheapest; Relate then makes it in one rolled-back transaction and re-scans everyone. On the AWS
+  world, where no 3 changes are enough, that is a proved 12-change plan. **Rehearse another change** grants the
   role to a whole team, or moves the person to another team, and lists every new forbidden pair it would
   create anywhere in the company.
+- **Can grant themselves more:** some permissions change access itself (`okta.groups.manage`, AWS
+  `iam:AddUserToGroup`, `iam:AttachUserPolicy`, `iam:PutUserPolicy`). Eidetic has each holder use them on
+  their own access, round after round, inside a rolled-back transaction, and lists the forbidden pairs that
+  reaches. A static check cannot see these: on Harbourline all 10 IT admins could reach RISK-03 and RISK-06;
+  on AWS, `privesc10` gets there in two steps. It is a worst case on purpose (any team, any existing policy).
+- **Sealed decisions:** every decision carries a SHA-256 seal over its facts and the seal before it,
+  stored in the graph (Relate's Cypher has no hash function, so Python and the page compute it).
+  `python -m eidetic verify` names the first decision edited outside Eidetic, and prints the chain head. On a
+  fresh `data/work` (the seed's 10 decisions) the head is the seal on DEC-0010,
+  `a1463f924b6615af11dca34946c37eeff08e0b6385053d2e9a713599c7189065`: compare it, and a chain re-sealed
+  from scratch shows up too. `verify` itself only checks that the chain is consistent.
 - **See what happened** (**Trace**): one Cypher query walks from the approval that went wrong, DEC-0001,
   to the supplier Lena set up, the six payments, and the two later decisions that cited it. Click a step
   for the part of the query that proves it, or run the whole query in the terminal.
@@ -221,6 +235,7 @@ python -m eidetic whatif "Priya Nair" "Payment Approver" --cut member:P-0219:T-0
 python -m eidetic cover "Priya Nair" "Payment Approver"
 python -m eidetic taint
 python -m eidetic search "second approver"
+python -m eidetic verify
 ```
 
 ```

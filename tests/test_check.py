@@ -278,3 +278,110 @@ class HardEval(unittest.TestCase):
         found = hard.check_answers()
         self.assertEqual({k: (v["graph"], v["truth"]) for k, v in found.items() if not v["right"]}, {})
         self.assertEqual(len(found), len(hard.CHECKS))
+
+
+class ExactPlan(unittest.TestCase):
+    def test_plan_matches_brute_force(self):
+        """check.plan against trying every set of cuts, on small random companies (an independent count of who loses what)."""
+        import itertools
+        import random
+        from eidetic.check import plan
+        for seed in range(8):
+            rng = random.Random(seed)
+            people, teams, roles, perms = [f"P{i}" for i in range(4)], ["T0", "T1"], [f"R{i}" for i in range(4)], [f"X{i}" for i in range(5)]
+            role_perms = {r: rng.sample(perms, 2) for r in roles}
+            risks = {f"K{i}": rng.sample(perms, 2) for i in range(3)}
+            member = {p: rng.sample(teams, rng.randint(1, 2)) for p in people}
+            team_roles = {t: rng.sample(roles, 1) for t in teams}
+            own = {p: rng.sample(roles, rng.randint(0, 1)) for p in people}
+            routes = [{"person": p, "role": r, "ids": [p, t, r], "from_root": False} for p in people for t in member[p] for r in team_roles[t]]
+            routes += [{"person": p, "role": r, "ids": [p, r], "from_root": False} for p in people for r in own[p]]
+            paths = {}  # (person, item) -> list of link sets, written out separately from plan()
+            for x in routes:
+                links = ([("member", x["ids"][0], x["ids"][1])] if len(x["ids"]) > 2 else []) + [("grant", x["ids"][-2], x["ids"][-1])]
+                paths.setdefault((x["person"], "role:" + x["role"]), []).append(set(links))
+                for y in role_perms[x["role"]]:
+                    paths.setdefault((x["person"], "perm:" + y), []).append(set(links) | {("perm", x["role"], y)})
+            keys = sorted({k for ps in paths.values() for s in ps for k in s})
+            def holds(cut, person, item):
+                return any(not (s & cut) for s in paths.get((person, item), []))
+            def clear(cut):
+                return all(sum(holds(cut, p, "perm:" + y) for y in pair) < 2 for p in people for pair in risks.values())
+            best = None
+            for size in range(len(keys) + 1):
+                for combo in itertools.combinations(keys, size):
+                    cut = set(combo)
+                    if clear(cut):
+                        lost = len({p for (p, item) in paths if not holds(cut, p, item)})
+                        best = min(best or (lost, size), (lost, size))
+            found = plan(routes, role_perms, risks)
+            self.assertTrue(found["proved"], seed)
+            self.assertEqual((found["people"], len(found["cuts"])), best, seed)
+            self.assertTrue(clear(set(map(tuple, found["cuts"]))), seed)
+
+    def test_exact_company_plan(self):
+        """On both worlds the plan is proved, clears every conflict when Relate makes it, and Relate counts the same people."""
+        from eidetic.check import solve
+        for store, as_of, cuts in ((db.SEED, AS_OF, 2), (Path(db.ROOT, "data", "worlds", "iam-vulnerable", "seed"), "2025-09-11", 12)):
+            conn = db.connect(store, read_only=True)
+            try:
+                found = solve(conn, as_of)["exact"]
+            finally:
+                conn.close()
+            self.assertTrue(found["proved"])
+            self.assertEqual(found["conflicts_after"], 0)
+            self.assertEqual(len(found["cuts"]), cuts)
+            self.assertEqual(len(found["people"]), cuts)  # each conflict here has its own holder, and nobody else loses anything
+
+
+class Escalation(unittest.TestCase):
+    def test_climbs(self):
+        """Holders of graph-changing permissions reach pairs no static check sees; every climb is rolled back."""
+        from eidetic.check import check, escalations, scan_rows
+        conn = db.connect(db.SEED, read_only=True)
+        try:
+            before = scan_rows(conn, AS_OF)
+            found = escalations(conn, AS_OF)
+            self.assertEqual(len(found), 10)  # every IT admin, through okta.groups.manage
+            self.assertTrue(all(f["rounds"] == [["okta.groups.manage"]] and "RISK-06" in f["reached"] for f in found))
+            self.assertEqual(check(conn, "Priya Nair", "ROLE-IT-ADMIN", AS_OF)["escalation"]["new"], ["RISK-03", "RISK-06"])
+            self.assertNotIn("escalation", check(conn, "Priya Nair", "ROLE-PAY-APPROVER", AS_OF))
+            self.assertEqual(scan_rows(conn, AS_OF), before)
+        finally:
+            conn.close()
+        conn = db.connect(Path(db.ROOT, "data", "worlds", "iam-vulnerable", "seed"), read_only=True)
+        try:
+            two = {f["name"]: f["rounds"] for f in escalations(conn, "2025-09-11")}
+            self.assertEqual(two["privesc10-PutUserPolicy-user"], [["iam:PutUserPolicy"], ["iam:AddUserToGroup"]])
+        finally:
+            conn.close()
+
+
+class Seal(unittest.TestCase):
+    def test_tamper_is_caught(self):
+        """Every decision is sealed at build and on save; an edit made outside Eidetic breaks the chain at that decision."""
+        import subprocess
+        import sys
+        from eidetic import seal
+        from eidetic.decide import decide
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            store = Path(tmp, "s")
+            build(store)
+            conn = db.connect(store)
+            try:
+                self.assertTrue(seal.verify(conn)["ok"])
+                head = seal.verify(conn)["head"]
+                decide(conn, "Priya Nair", "Payment Approver", outcome="denied", reason="No second approver this week",
+                       approver_text="Dana Whitfield", as_of=AS_OF)
+                after = seal.verify(conn)
+                self.assertTrue(after["ok"])
+                self.assertEqual((after["decisions"], after["head"] != head), (11, True))
+                conn.autocommit = True  # decide() leaves the connection in a transaction
+                conn.execute("MATCH (d:Decision {id: 'DEC-0002'}) SET d.conditions = 'none'")
+                self.assertEqual(seal.verify(conn)["broken"], "DEC-0002")
+                conn.flush()
+            finally:
+                conn.close()
+            run = subprocess.run([sys.executable, "-m", "eidetic", "verify", "--store", str(store)], capture_output=True, text=True, cwd=db.ROOT)
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertIn("DEC-0002", run.stderr)

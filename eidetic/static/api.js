@@ -14,6 +14,35 @@ const loadEngine = () => (engine ??= import(globalThis.EIDETIC_RELATE ?? CDN).ca
   return m.RelateDb;
 }));
 
+// SHA-256 of a string as hex, synchronously: crypto.subtle is async and the API answers in one call (seal.digest needs it)
+function sha256(text) {
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const bytes = new TextEncoder().encode(text), n = ((bytes.length + 9 + 63) >> 6) << 6, m = new Uint8Array(n);
+  m.set(bytes); m[bytes.length] = 0x80;
+  const view = new DataView(m.buffer), bits = bytes.length * 8;
+  view.setUint32(n - 8, Math.floor(bits / 2 ** 32)); view.setUint32(n - 4, bits >>> 0);
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Uint32Array(64);
+  const r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) w[i] = (w[i - 16] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + w[i - 7] + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10))) >>> 0;
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      [k, g, f, e, d, c, b, a] = [g, f, e, (d + t1) >>> 0, c, b, a, (t1 + t2) >>> 0];
+    }
+    [a, b, c, d, e, f, g, k].forEach((x, i) => { h[i] = (h[i] + x) >>> 0; });
+  }
+  return h.map((x) => x.toString(16).padStart(8, "0")).join("");
+}
+// seal.digest: the facts as JSON with sorted keys and no spaces, as Python's json.dumps(sort_keys=True, separators=(",", ":"))
+const sealOf = (prev, facts) => sha256(prev + "\n" + JSON.stringify(Object.fromEntries(Object.keys(facts).filter((k) => k !== "seal").sort().map((k) => [k, facts[k]]))));
+
 // One world: a fresh in-memory Relate database loaded from `source` (a URL or the parsed JSON).
 export async function open(source) {
   const [data, RelateDb] = await Promise.all([typeof source === "string" ? fetch(source).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`No world called '${named()}' on this site. Open the page without ?world= for Harbourline Supplies.`)))) : source, loadEngine()]);
@@ -25,22 +54,31 @@ export async function open(source) {
     return out;
   };
   const rows = (query, params) => envelope(query, params).rows;
+  // seal.chain / seal / verify
+  const chain = () => { let prev = "0".repeat(64); return rows(Q.SEAL_FACTS).map((f) => [f, (prev = sealOf(prev, f))]); };
+  const seal = (only = null) => { const xs = chain().filter(([f]) => !only || only.has(f.id)).map(([f, s]) => ({ id: f.id, seal: s })); if (xs.length) rows(Q.SEAL_SET, { rows: xs }); return xs.length; };
+  const verify = () => { const found = chain(), bad = found.find(([f, s]) => f.seal !== s);
+    return { ok: !bad, decisions: found.length, broken: bad ? bad[0].id : null, head: found.length ? found.at(-1)[1] : "0".repeat(64) }; };
 
   // Load: one CREATE per label or link type, turning ISO strings back into dates.
   const started = performance.now();
   const dated = (keys, v) => keys.map((k) => `, ${v}.${k} = date(x.p.${k})`).join("");
   const groups = (items, key) => items.reduce((g, x) => ((g[key(x)] ??= []).push(x), g), {});
+  for (const label of Q.LABELS) rows(`CREATE CONSTRAINT IF NOT EXISTS FOR (n:${label}) REQUIRE n.id IS UNIQUE`);  // as build.build: ids are looked up, never scanned
   if (data.tables) {  // a dropped-in org: the same load statements as `python -m eidetic import` (build.STEPS)
     const prepared = prepare(data.tables);
     for (const [name, query] of data.steps) if (prepared[name].length) rows("UNWIND $rows AS r " + query, { rows: prepared[name] });
+    seal();  // as build.build
   } else {
     for (const ns of Object.values(groups(data.graph.nodes, (n) => n.l.join(":") + "|" + n.d))) {
-      rows(`UNWIND $xs AS x CREATE (n:${ns[0].l.join(":")}) SET n = x.p, n._k = x.k${dated(ns[0].d, "n")}`, { xs: ns });
+      rows(`UNWIND $xs AS x CREATE (n:${ns[0].l.join(":")}:_Load) SET n = x.p, n._k = x.k${dated(ns[0].d, "n")}`, { xs: ns });
     }
+    rows("CREATE INDEX load_key FOR (n:_Load) ON (n._k)");  // without it every link scans every node: 225 s for 10,000 people
     for (const rs of Object.values(groups(data.graph.rels, (r) => r.t + "|" + r.d))) {
-      rows(`UNWIND $xs AS x MATCH (a {_k: x.a}), (b {_k: x.b}) CREATE (a)-[r:${rs[0].t}]->(b) SET r = x.p${dated(rs[0].d, "r")}`, { xs: rs });
+      rows(`UNWIND $xs AS x MATCH (a:_Load {_k: x.a}), (b:_Load {_k: x.b}) CREATE (a)-[r:${rs[0].t}]->(b) SET r = x.p${dated(rs[0].d, "r")}`, { xs: rs });
     }
-    rows("MATCH (n) REMOVE n._k");
+    rows("MATCH (n:_Load) REMOVE n._k, n:_Load");
+    rows("DROP INDEX load_key");
   }
   rows(Q.SEARCH_INDEX);
   const loadMs = Math.round(performance.now() - started);
@@ -118,10 +156,47 @@ export async function open(source) {
       for (const past of risk.precedents) { past.cites.sort(cmp); past.cited_by.sort(cmp); }
     }
     if (list.length && fixes) addFixes(list, role, ask);
+    const climbs = fixes ? escalation(person.id, asOf, role.id) : null;
     const holds = rows(Q.Q3_HOLDS_ROLE, ask), owner = rows(Q.Q5_OWNER, { role: role.id });
     return { person, role, as_of: asOf, owner: owner[0] ?? null,
       holds_role: holds.length ? { route: holds[0].route, expires: holds[0].expires } : null,
-      risks: list, permissions: perms() };
+      risks: list, permissions: perms(), ...(climbs && climbs.new.length ? { escalation: climbs } : {}) };
+  }
+
+  // check.climb / escalation / escalations: the holder uses graph-changing permissions on themself, rolled back
+  function climb(person, asOf) {
+    const rounds = [], done = new Set();
+    for (let i = 0; i < 6; i++) {
+      const held = rows(Q.HELD_PERMS, { p: person, asOf })[0].perms;
+      const used = held.filter((x) => Q.META[x] && !done.has(Q.META[x])).sort(cmp);
+      if (!used.length) break;
+      for (const act of [...new Set(used.map((x) => Q.META[x]))].sort(cmp)) { rows(Q.ESCALATE[act], { p: person, asOf }); done.add(act); }
+      rounds.push(used);
+    }
+    return rounds;
+  }
+  function escalation(person, asOf, role = null) {
+    const riskIds = () => new Set(rows(Q.SCAN_ONE, { person, asOf }).map((r) => r.risk));
+    const t0 = performance.now();
+    let before, rounds, reached;
+    db.begin();
+    try {
+      before = riskIds();
+      if (role) { rows(Q.ADD_GRANT, { a: person, b: role, asOf }); riskIds().forEach((r) => before.add(r)); }
+      rounds = climb(person, asOf);
+      reached = rounds.length ? riskIds() : before;
+    } finally { db.rollback(); }
+    if (!rounds.length) return null;
+    return { rounds, new: [...reached].filter((r) => !before.has(r)).sort(cmp), reached: [...reached].sort(cmp), rolled_back: true,
+      ms: Math.round((performance.now() - t0) * 10) / 10 };
+  }
+  function escalations(asOf) {
+    const out = [];
+    for (const h of rows(Q.META_HOLDERS, { meta: Object.keys(Q.META), asOf })) {
+      const found = escalation(h.id, asOf);
+      if (found && found.new.length) out.push({ ...found, person: h.id, name: h.name });
+    }
+    return out;
   }
 
   // The single changes that would remove each risk, each tried in Relate and rolled back (as check.add_fixes).
@@ -212,9 +287,69 @@ export async function open(source) {
     for (let i = start; i < list.length; i++) yield* combinations(list, size, i + 1, [...head, list[i]]);
   }
   const keyCmp = (a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]) || cmp(a[2], b[2]);
+  // check.plan, line for line: links are "kind\0a\0b" strings, which sort as Python sorts the tuples
+  function plan(routes, rolePerms, riskPerms, budget = 200000) {
+    const K = (...k) => k.join("\u0000"), listCmp = (a, b) => { for (let i = 0; i < Math.min(a.length, b.length); i++) { const d = cmp(a[i], b[i]); if (d) return d; } return a.length - b.length; };
+    const reach = new Map(), add = (item, keys) => { const s = reach.get(item) ?? new Map(); const r = [...keys].sort(cmp); s.set(r.join("\u0001"), r); reach.set(item, s); };
+    for (const r of routes) {
+      const ids = r.ids, base = [...(ids.length > 2 && !r.from_root ? [K("member", ids[0], ids[1])] : []), K("grant", ids.at(-2), ids.at(-1))];
+      add(K(r.person, "role", r.role), base);
+      for (const x of rolePerms[r.role] ?? []) add(K(r.person, "perm", x), [...base, K("perm", r.role, x)]);
+    }
+    for (const [item, s] of reach) reach.set(item, [...s.values()].sort(listCmp));
+    const touches = new Map(), held = new Map();
+    for (const [item, rs] of reach) {
+      for (const ks of rs) for (const key of ks) (touches.get(key) ?? touches.set(key, new Set()).get(key)).add(item);
+      const [person, kind, x] = item.split("\u0000");
+      if (kind === "perm") (held.get(person) ?? held.set(person, new Set()).get(person)).add(x);
+    }
+    const conflicts = [];
+    for (const [p, xs] of held) for (const [k, perms] of Object.entries(riskPerms)) {
+      const have = perms.filter((x) => xs.has(x)).sort(cmp);
+      if (have.length >= 2) conflicts.push([p, k, have]);
+    }
+    conflicts.sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]));
+    const alive = (item, cut) => reach.get(item).some((ks) => !ks.some((k) => cut.has(k)));
+    const lost = (cut) => { const out = new Set(); for (const key of cut) for (const item of touches.get(key) ?? []) if (!alive(item, cut)) out.add(item.split("\u0000")[0]); return out; };
+    const scoreCmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]);
+    let best = null, bestCut = null, nodes = 0;
+    const search = (cut) => {
+      if (++nodes > budget) return;
+      const gone = lost(cut);
+      const open = conflicts.map(([p, k, xs]) => [p, k, xs.filter((x) => alive(K(p, "perm", x), cut))]).filter((c) => c[2].length >= 2);
+      const used = new Set(); let apart = 0;
+      for (const [p, , xs] of open) {
+        const links = new Set(xs.flatMap((x) => reach.get(K(p, "perm", x)).filter((ks) => !ks.some((k) => cut.has(k))).flat()));
+        if (![...links].some((k) => used.has(k))) { apart++; links.forEach((k) => used.add(k)); }
+      }
+      if (best && scoreCmp([new Set([...gone, ...open.map((c) => c[0])]).size, cut.size + apart], best) >= 0) return;
+      if (!open.length) { bestCut = [...cut].sort(cmp); best = [gone.size, cut.size]; return; }
+      const [p, , xs] = open.reduce((m, c) => (c[2].length < m[2].length ? c : m));
+      const tried = new Set();
+      for (const x of xs) {
+        const route = reach.get(K(p, "perm", x)).find((ks) => !ks.some((k) => cut.has(k)));
+        const order = route.map((key) => [lost(new Set([...cut, key])).size, key]).sort((a, b) => (a[0] - b[0]) || cmp(a[1], b[1]));
+        for (const [, key] of order) if (!tried.has(key)) { tried.add(key); search(new Set([...cut, key])); }
+      }
+    };
+    search(new Set());
+    return { cuts: (bestCut ?? []).map((k) => k.split("\u0000")), people: best ? best[0] : 0, conflicts: conflicts.length, nodes: Math.min(nodes, budget), proved: nodes <= budget };
+  }
+
+  function exact(asOf, names, held) {
+    const t0 = performance.now();
+    const found = plan(rows(Q.ROUTES, { asOf }), Object.fromEntries(rows(Q.ROLE_PERMS).map((r) => [r.role, r.perms])),
+      Object.fromEntries(rows(Q.RISK_PERMS).map((r) => [r.risk, r.perms])));
+    const cuts = found.cuts;
+    const lostBy = cuts.length ? whatif(asOf, { cuts, before: held }).lost : {};
+    const after = cuts.length ? whatif(asOf, { cuts, diff: false, probe: () => new Set(rows(Q.SCAN, { asOf }).map((r) => r.person + "|" + r.risk)).size }).probe : found.conflicts;
+    return { cuts: cuts.map((k) => ({ key: k, change: changeText(k, names) })), people: Object.keys(lostBy).map((p) => names[p] ?? p).sort(cmp),
+      conflicts_after: after, nodes: found.nodes, proved: found.proved, ms: Math.round((performance.now() - t0) * 10) / 10 };
+  }
+
   function solve(asOf, ask = null, most = 3, shown = 5) {
     const names = namesById(), t0 = performance.now();
-    let keys, cleared, before;
+    let keys, cleared, before, best;
     if (ask) {
       const found = check(ask.person, ask.role, asOf, false);
       keys = found.risks.flatMap((r) => [...(r.toxic_role ? r.would_gain.map((p) => ["perm", ask.role, p]) : []), ...r.routes.flatMap((x) => routeKeys(x.ids))]);
@@ -225,6 +360,7 @@ export async function open(source) {
       keys = all.flatMap((r) => routeKeys(r.route_ids));
       cleared = () => !people.some((p) => rows(Q.SCAN_ONE, { person: p, asOf }).length);
       before = { conflicts: new Set(all.map((r) => r.person + "|" + r.risk)).size };
+      best = exact(asOf, names, holdings(asOf));
       // conflicts that share no link need one cut each (check.solve): more than `most` of them, and no set is small enough
       let apart = 0; const used = new Set();
       const pairs = [...new Map(all.map((r) => [r.person + "\u0000" + r.risk, [r.person, r.risk]])).values()].sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]));  // Python's tuple order
@@ -232,7 +368,7 @@ export async function open(source) {
         const own = new Set(all.filter((r) => r.person === person && r.risk === risk).flatMap((r) => routeKeys(r.route_ids).map((k) => k.join("|"))));
         if (![...own].some((k) => used.has(k))) { apart++; own.forEach((k) => used.add(k)); }
       }
-      if (apart > most) return { scope: "company", as_of: asOf, before, links: new Set(keys.map((k) => k.join("|"))).size, tried: 0, most, found: 0, answers: [], apart, ms: Math.round((performance.now() - t0) * 10) / 10 };
+      if (apart > most) return { scope: "company", as_of: asOf, before, links: new Set(keys.map((k) => k.join("|"))).size, tried: 0, most, found: 0, answers: [], apart, exact: best, ms: Math.round((performance.now() - t0) * 10) / 10 };
     }
     keys = [...new Map(keys.map((k) => [k.join("|"), k])).values()].sort(keyCmp);
     const sets = [];
@@ -255,7 +391,7 @@ export async function open(source) {
     const top = answers.slice(0, shown);
     for (const a of top) a.conflicts_after = whatif(asOf, { cuts: a.cuts.map((c) => c.key), diff: false,
       probe: () => new Set(rows(Q.SCAN, { asOf }).map((r) => r.person + "|" + r.risk)).size }).probe;
-    return { scope: ask ? "request" : "company", as_of: asOf, before, links: keys.length, tried, most, found: answers.length, answers: top,
+    return { scope: ask ? "request" : "company", as_of: asOf, before, links: keys.length, tried, most, found: answers.length, answers: top, ...(ask ? {} : { exact: best }),
       ms: Math.round((performance.now() - t0) * 10) / 10 };
   }
 
@@ -374,6 +510,7 @@ export async function open(source) {
       if (risks.length) write(Q.TRIGGERS, { request: ids.request, ids: risks }, risks.length);
       if (cites.length) write(Q.CITES, { decision: ids.decision, ids: cites }, cites.length);
       if (outcome === "approved") write(Q.GRANT, params, 1);
+      seal(new Set([ids.decision]));
       db.commit();
       return { ...ids, person, role, approver, outcome, expires, risks, cites };
     } catch (e) {
@@ -435,6 +572,8 @@ export async function open(source) {
       case "/api/inbox": return inbox(ask.as_of || data.as_of);
       case "/api/check": return withQuery(check(need("person"), need("role"), need("as_of")));
       case "/api/cover": return cover(need("person"), need("role"), need("as_of"));
+      case "/api/verify": return verify();
+      case "/api/escalation": return escalations(ask.as_of || data.as_of);
       case "/api/taint": return rows(Q.TAINT, { asOf: ask.as_of || data.as_of });
       case "/api/search": { const w = (need("q").toLowerCase().match(/[\p{L}\p{N}_]+[*~]?/gu) || []).join(" "); return w ? rows(Q.SEARCH, { q: w }) : []; }  // plain words, as check.words
       case "/api/timeline": return timeline();

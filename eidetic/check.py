@@ -58,6 +58,7 @@ def check(conn, person_text, role_text, as_of, fixes=True):
 
     if risks and fixes:
         add_fixes(conn, list(risks.values()), role, ask)
+    climbs = escalation(conn, person["id"], as_of, role["id"]) if fixes else None
     holds = db.rows(conn, queries.Q3_HOLDS_ROLE, ask)
     owner = db.rows(conn, queries.Q5_OWNER, {"role": role["id"]})
     return {
@@ -67,6 +68,7 @@ def check(conn, person_text, role_text, as_of, fixes=True):
         "risks": [risks[key] for key in sorted(risks)],
         "permissions": {p["id"]: {"name": p["name"], "system": p["system"]}
                         for p in db.rows(conn, queries.PERMISSIONS)},
+        **({"escalation": climbs} if climbs and climbs["new"] else {}),
     }
 
 
@@ -348,6 +350,133 @@ def change_text(key, names):
             "perm": f"Take {b} out of the {names.get(a, a)} role"}[kind]
 
 
+def plan(routes, role_perms, risk_perms, budget=200_000):
+    """The cheapest set of cuts that clears every forbidden pair in the company, by branch and bound: fewest people who lose
+    any role or permission, then fewest cuts. Pure Python on the routes, so tests can check it against brute force; Relate
+    then scores the answer in a rolled-back transaction (solve). proved: the search finished inside the budget."""
+    reach = {}  # (person, ("role"|"perm", id)) -> one frozenset of cuttable links per route
+    for r in routes:
+        ids = r["ids"]
+        base = ([("member", ids[0], ids[1])] if len(ids) > 2 and not r["from_root"] else []) + [("grant", ids[-2], ids[-1])]
+        reach.setdefault((r["person"], ("role", r["role"])), set()).add(frozenset(base))
+        for x in role_perms.get(r["role"], ()):
+            reach.setdefault((r["person"], ("perm", x)), set()).add(frozenset(base + [("perm", r["role"], x)]))
+    reach = {k: sorted(v, key=sorted) for k, v in reach.items()}
+    touches = {}
+    for item, rs in reach.items():
+        for ks in rs:
+            for key in ks:
+                touches.setdefault(key, set()).add(item)
+    held = {}
+    for person, (kind, x) in reach:
+        if kind == "perm":
+            held.setdefault(person, set()).add(x)
+    conflicts = sorted((p, k, sorted(x for x in perms if x in held[p])) for p in held for k, perms in risk_perms.items()
+                       if sum(x in held[p] for x in perms) >= 2)
+
+    def alive(item, cut):
+        return any(not ks & cut for ks in reach[item])
+
+    def lost(cut):
+        return {item[0] for key in cut for item in touches.get(key, ()) if not alive(item, cut)}
+
+    best, nodes = {"cut": None, "score": None}, 0
+
+    def search(cut):
+        nonlocal nodes
+        nodes += 1
+        if nodes > budget:
+            return
+        gone = lost(cut)
+        open_ = [(p, k, live) for p, k, xs in conflicts if len(live := [x for x in xs if alive((p, ("perm", x)), cut)]) >= 2]
+        # clearing a conflict takes a permission from its holder, so each untouched holder costs one more person; conflicts
+        # whose remaining links are all different need one cut each
+        used, apart = set(), 0
+        for p, k, xs in open_:
+            links = {key for x in xs for ks in reach[(p, ("perm", x))] if not ks & cut for key in ks}
+            if not links & used:
+                apart, used = apart + 1, used | links
+        if best["score"] and (len(gone | {c[0] for c in open_}), len(cut) + apart) >= best["score"]:
+            return
+        if not open_:
+            best["cut"], best["score"] = sorted(cut), (len(gone), len(cut))
+            return
+        p, k, xs = min(open_, key=lambda c: len(c[2]))
+        tried = set()
+        for x in xs:  # all but one half must go: cut a link on a live route of each half in turn
+            route = next(ks for ks in reach[(p, ("perm", x))] if not ks & cut)
+            for key in sorted(route, key=lambda key: (len(lost(cut | {key})), key)):
+                if key not in tried:
+                    tried.add(key)
+                    search(cut | {key})
+
+    search(frozenset())
+    return {"cuts": best["cut"] or [], "people": best["score"][0] if best["score"] else 0, "conflicts": len(conflicts),
+            "nodes": min(nodes, budget), "proved": nodes <= budget}
+
+
+def exact(conn, as_of, names, held):
+    """plan() on today's routes, then the answer made inside a rolled-back Relate transaction and the company re-scanned."""
+    started = time.perf_counter()
+    found = plan(db.rows(conn, queries.ROUTES, {"asOf": as_of}), {r["role"]: r["perms"] for r in db.rows(conn, queries.ROLE_PERMS)},
+                 {r["risk"]: r["perms"] for r in db.rows(conn, queries.RISK_PERMS)})
+    cuts = [tuple(k) for k in found["cuts"]]
+    lost = whatif(conn, as_of, cuts=cuts, before=held)["lost"] if cuts else {}
+    after = whatif(conn, as_of, cuts=cuts, diff=False, probe=lambda c: len({(r["person"], r["risk"]) for r in scan_rows(c, as_of)}))["probe"] \
+        if cuts else found["conflicts"]
+    return {"cuts": [{"key": list(k), "change": change_text(k, names)} for k in cuts], "people": sorted(names.get(p, p) for p in lost),
+            "conflicts_after": after, "nodes": found["nodes"], "proved": found["proved"], "ms": round((time.perf_counter() - started) * 1000, 1)}
+
+
+def climb(conn, person, as_of):
+    """Inside an open transaction: the person uses every graph-changing permission they hold on themself, round after round,
+    until nothing new opens up. Returns the permissions used in each round; the caller rolls back."""
+    rounds, done = [], set()
+    for _ in range(6):
+        held = set(db.rows(conn, queries.HELD_PERMS, {"p": person, "asOf": as_of})[0]["perms"])
+        used = sorted(x for x in held if queries.META.get(x) and queries.META[x] not in done)
+        if not used:
+            break
+        for act in sorted({queries.META[x] for x in used}):
+            db.rows(conn, queries.ESCALATE[act], {"p": person, "asOf": as_of})
+            done.add(act)
+        rounds.append(used)
+    return rounds
+
+
+def escalation(conn, person, as_of, role=None):
+    """What a person could reach by changing access themself (after being given `role`, for a request), rolled back.
+    None when they hold no graph-changing permission; else the rounds and the forbidden pairs only that path reaches."""
+    risk_ids = lambda: {r["risk"] for r in db.rows(conn, queries.SCAN_ONE, {"person": person, "asOf": as_of})}
+    was = conn.autocommit
+    conn.autocommit = False
+    started = time.perf_counter()
+    try:
+        before = risk_ids()
+        if role:
+            db.rows(conn, queries.ADD_GRANT, {"a": person, "b": role, "asOf": as_of})
+            before |= risk_ids()
+        rounds = climb(conn, person, as_of)
+        reached = risk_ids() if rounds else before
+    finally:
+        conn.rollback()
+        conn.autocommit = was
+    if not rounds:
+        return None
+    return {"rounds": rounds, "new": sorted(reached - before), "reached": sorted(reached), "rolled_back": True,
+            "ms": round((time.perf_counter() - started) * 1000, 1)}
+
+
+def escalations(conn, as_of):
+    """Everyone holding a graph-changing permission, and the forbidden pairs they could hand themselves."""
+    out = []
+    for holder in db.rows(conn, queries.META_HOLDERS, {"meta": list(queries.META), "asOf": as_of}):
+        found = escalation(conn, holder["id"], as_of)
+        if found and found["new"]:
+            out.append(dict(found, person=holder["id"], name=holder["name"]))
+    return out
+
+
 def solve(conn, as_of, ask=None, most=3, shown=5):
     """The sets of cuts that clear every forbidden pair (for one request, or everyone holding one today), ranked by
     how many people lose access, then by how many changes. Every set of up to `most` links on the routes is tried
@@ -367,6 +496,7 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
         keys = [k for r in rows for k in route_keys(r["route_ids"])]
         cleared = lambda c: not any(db.rows(c, queries.SCAN_ONE, {"person": p, "asOf": as_of}) for p in people)
         before = {"conflicts": len({(r["person"], r["risk"]) for r in rows})}
+        best = exact(conn, as_of, names, holdings(conn, as_of))
         # cuts only remove links, so clearing a conflict needs a cut on one of its own links: conflicts that share
         # no link need one cut each, and more of them than `most` proves no set is small enough, before any search
         apart, used = 0, set()
@@ -376,7 +506,7 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
                 apart, used = apart + 1, used | own
         if apart > most:
             return {"scope": "company", "as_of": as_of, "before": before, "links": len(set(keys)), "tried": 0, "most": most,
-                    "found": 0, "answers": [], "apart": apart, "ms": round((time.perf_counter() - started) * 1000, 1)}
+                    "found": 0, "answers": [], "apart": apart, "exact": best, "ms": round((time.perf_counter() - started) * 1000, 1)}
     keys = sorted(set(keys))
     sets, tried = [], 0
     for size in range(1, most + 1):
@@ -398,7 +528,8 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
         a["conflicts_after"] = whatif(conn, as_of, cuts=[tuple(c["key"]) for c in a["cuts"]], diff=False,
                                       probe=lambda c: len({(r["person"], r["risk"]) for r in scan_rows(c, as_of)}))["probe"]
     return {"scope": "request" if ask else "company", "as_of": as_of, "before": before, "links": len(keys), "tried": tried,
-            "most": most, "found": len(answers), "answers": shown, "ms": round((time.perf_counter() - started) * 1000, 1)}
+            "most": most, "found": len(answers), "answers": shown, **({} if ask else {"exact": best}),
+            "ms": round((time.perf_counter() - started) * 1000, 1)}
 
 
 def replay(conn, as_of):

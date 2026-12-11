@@ -7,8 +7,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import db, queries
-from .check import BadInput, check, cover, limit, payment, profile, rehearse, rewrite, scan, search, solve, taint, timeline, trace
-from . import worlds
+from .check import BadInput, check, cover, limit, payment, profile, rehearse, rewrite, scan, search, solve, taint, escalations, timeline, trace
+from . import seal, worlds
 from .decide import decide, guard
 from .queries import Q1_RISKS, Q2_TOXIC_ROLE, SCAN, active
 
@@ -90,6 +90,8 @@ def kit():
     found = {k: v for k, v in vars(q).items() if k.isupper()}
     found |= {k: globals()[k] for k in ("NAMES", "DECIDED", "GRAPH_NODES", "GRAPH_LINKS")}
     found |= {k: getattr(decide_mod, k) for k in ("SAVE", "TRIGGERS", "CITES", "GRANT")}
+    found["LABELS"] = list(build.LABELS)
+    found |= {"SEAL_FACTS": seal.FACTS, "SEAL_SET": seal.SET}
     return {"columns": worlds.COLUMNS, "steps": build.STEPS, "queries": found}
 
 
@@ -208,6 +210,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, get(lambda c: rewrite(c, ask["decision"], ask["as_of"])))
             elif url.path == "/api/teams":
                 self.send(200, get(lambda c: db.rows(c, queries.TEAMS)))
+            elif url.path == "/api/verify":
+                self.send(200, get(lambda c: seal.verify(c)))
+            elif url.path == "/api/escalation":
+                self.send(200, get(lambda c, w: escalations(c, ask.get("as_of") or w["as_of"])))
             elif url.path == "/api/taint":
                 self.send(200, get(lambda c, w: taint(c, ask.get("as_of") or w["as_of"])))
             elif url.path == "/api/search":

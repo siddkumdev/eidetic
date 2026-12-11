@@ -220,6 +220,7 @@ class Parity(Served):
                   ("/api/whatif", {"person": "P-0219", "role": "ROLE-PAY-APPROVER", "as_of": "2026-12-10", "joins": [["P-0219", "T-001"]], "cuts": [["member", "P-0219", "T-004"]]})]
         # the browser keeps one database for every call: after all those rolled-back rewrites, guards and what-ifs it must
         # still answer exactly as the untouched Python store does ("rolled back, nothing saved" on screen depends on it)
+        calls += [("/api/verify", None), ("/api/escalation?as_of=2026-12-10", None), ("/api/check?person=Priya+Nair&role=ROLE-IT-ADMIN&as_of=2026-12-10", None)]
         calls += [("/api/taint?as_of=2026-12-10", None), ("/api/scan?as_of=2026-12-10", None),
                   ("/api/cypher", {"query": "MATCH (d:Decision) RETURN d.outcome AS outcome, count(d) AS n ORDER BY outcome"}),
                   ("/api/cypher", {"query": "MATCH ()-[h:HAS_ROLE]->() RETURN count(h) AS n, count(h.decision_id) AS from_decisions"}),
@@ -229,7 +230,10 @@ class Parity(Served):
                   ("/api/decide", {"person": "Priya Nair", "role": "Payment Approver", "outcome": "denied", "reason": "No second approver this week",
                                    "approver": "Dana Whitfield", "as_of": "2026-12-10", "cites": ["DEC-0002"], "note": "AR-2051"}),
                   ("/api/check?person=Priya+Nair&role=Payment+Approver&as_of=2026-12-10", None),
-                  ("/api/inbox?as_of=2026-12-10", None)]
+                  ("/api/inbox?as_of=2026-12-10", None), ("/api/verify", None),  # the new decision is sealed onto the chain
+                  ("/api/decide", {"person": "Olga Petrov", "role": "Controller", "outcome": "denied", "reason": 'Größe "quoted" <b>&amp;</b> \u2028 — no',
+                                   "approver": "Dana Whitfield", "as_of": "2026-12-10", "conditions": "émigré ✓"}),
+                  ("/api/verify", None)]  # the same seal from Python's json.dumps and the page's JSON.stringify
         with tempfile.TemporaryDirectory() as tmp:
             site = build_site(Path(tmp, "demo"))
             Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")
@@ -246,7 +250,8 @@ class Parity(Served):
         calls = [("/api/inbox", None), ("/api/scan", None), ("/api/names", None), ("/api/taint", None)]
         calls += [("/api/check?" + q(person=p, role=r, as_of=d), None) for _, p, r, d, _ in meta["inbox"]]
         calls += [("/api/cover?" + q(person=p, role=r, as_of=d), None) for _, p, r, d, _ in meta["inbox"][:2]]
-        calls += [("/api/solve?as_of=" + meta["inbox"][0][3], None)]  # twelve conflicts that share no link: proved unsolvable before any search
+        calls += [("/api/solve?as_of=" + meta["inbox"][0][3], None)]  # twelve conflicts that share no link: no set of 3, and an exact 12-cut plan
+        calls += [("/api/escalation?as_of=" + meta["inbox"][0][3], None), ("/api/scan", None), ("/api/verify", None)]  # the climbs roll back: the scan is unchanged
         with tempfile.TemporaryDirectory() as tmp:
             site = build_site(Path(tmp, "demo"))
             Path(tmp, "calls.json").write_text(json.dumps(calls), encoding="utf-8")
@@ -339,8 +344,11 @@ class Dropped(unittest.TestCase):
         self.assertEqual(self.run_node({k: v for k, v in csv_text.items() if k != "teams"})["problems"],
                          ["teams.csv is missing (columns: id, name, level, parent_id)"])
         got = self.run_node(csv_text, [("/api/check?person=Ada+Example&role=Change+Approver&as_of=2026-06-01", None),
-                                       ("/api/scan?as_of=2026-06-01", None)])
+                                       ("/api/scan?as_of=2026-06-01", None), ("/api/verify", None)])
         self.assertEqual(got["problems"], [])
+        self.assertTrue(got["answers"][2]["ok"]["ok"])  # loaded and sealed, as build.build does
+        dup = dict(csv_text, people=csv_text["people"] + csv_text["people"].splitlines()[1] + "\n")
+        self.assertTrue(any("people.csv" in x for x in self.run_node(dup)["problems"]))  # the checker names it before any constraint can
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(worlds, "WORLDS", Path(tmp, "worlds")):
             src = Path(tmp, "src"); src.mkdir()
             for name, text in csv_text.items():

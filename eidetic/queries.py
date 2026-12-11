@@ -127,6 +127,30 @@ WHERE {active('h')}
 OPTIONAL MATCH (r)-[:GRANTS]->(perm:Permission)
 RETURN p.id AS person, collect(DISTINCT r.id) AS roles, collect(DISTINCT perm.id) AS perms
 """
+# --- Exact plan: every route from a person to a role; a route through the company root survives a team cut (CUT member) ---
+ROUTES = f"""
+MATCH path = (p:Person)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->(r:Role)
+WHERE {active('h')}
+RETURN p.id AS person, r.id AS role, [n IN nodes(path) | n.id] AS ids, holder:Team AND NOT EXISTS {{ (holder)-[:MEMBER_OF]->() }} AS from_root
+ORDER BY person, role, ids
+"""
+ROLE_PERMS = "MATCH (r:Role)-[:GRANTS]->(x:Permission) RETURN r.id AS role, collect(x.id) AS perms"
+RISK_PERMS = "MATCH (k:Risk)<-[:PART_OF]-(x:Permission) RETURN k.id AS risk, collect(x.id) AS perms"
+# --- Self-escalation: permissions that change the access graph itself, and what the holder could do with them to themself.
+# Worst case on purpose: "join" is any team, "attach" is any existing role or policy. Other IAM writes are not modelled.
+META = {"okta.groups.manage": "join", "iam:AddUserToGroup": "join", "iam:AttachUserPolicy": "attach", "iam:PutUserPolicy": "attach"}
+ESCALATE = {
+    "join": "MATCH (p:Person {id: $p}), (t:Team) WHERE NOT (p)-[:MEMBER_OF]->(t) CREATE (p)-[:MEMBER_OF]->(t) RETURN count(*) AS n",
+    "attach": "MATCH (p:Person {id: $p}), (r:Role) WHERE NOT (p)-[:HAS_ROLE]->(r) CREATE (p)-[:HAS_ROLE]->(r) RETURN count(*) AS n",
+}
+HELD_PERMS = f"""
+MATCH (p:Person {{id: $p}})-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(:Role)-[:GRANTS]->(x:Permission)
+WHERE {active('h')} RETURN collect(DISTINCT x.id) AS perms
+"""
+META_HOLDERS = f"""
+MATCH (p:Person)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(:Role)-[:GRANTS]->(x:Permission)
+WHERE x.id IN $meta AND {active('h')} RETURN DISTINCT p.id AS id, p.name AS name ORDER BY id
+"""
 CUT = {
     # someone taken out of their only team stays in the company: they join its root and keep company-wide roles
     "member": """

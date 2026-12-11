@@ -66,6 +66,8 @@ def main(argv=None):
     find_ = commands.add_parser("search", help="search past decisions' reasons and conditions (Relate full-text index)")
     find_.add_argument("text")
     find_.add_argument("--store", type=Path, help="graph folder (default data/work)")
+    sealed = commands.add_parser("verify", help="check every decision's seal: was anything edited outside Eidetic?")
+    sealed.add_argument("--store", type=Path, help="graph folder (default data/work)")
     bring = commands.add_parser("import", help="check a folder of Eidetic CSVs and build it as another world")
     bring.add_argument("folder", type=Path)
     bring.add_argument("--world", required=True, help="a short name, like acme-iam")
@@ -205,6 +207,15 @@ def main(argv=None):
                 for label, rows in (("loses", run["lost"]), ("gains", run["gained"])):
                     for r in rows:
                         print(f"  {r['name']} {label} {', '.join(r['roles'] + r['perms'])}")
+                return 0
+            if args.command == "verify":
+                from .seal import verify
+                found = verify(conn)
+                print(f"{found['decisions']} decisions; chain head {found['head']}")
+                if not found["ok"]:
+                    print(f"Seal broken at {found['broken']}: it, or one before it, was changed outside Eidetic", file=sys.stderr)
+                    return 1
+                print("Every seal matches.")
                 return 0
             if args.command == "taint":
                 for t in taint(conn, args.as_of):
