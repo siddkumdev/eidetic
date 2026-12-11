@@ -1,4 +1,4 @@
-// The page's own help, in a real browser: every tour step keeps the proof box on screen and spotlights its subject,
+// The page's own help, in a real browser: the tour's steps each spotlight a control and click nothing, every old step link opens its view,
 // the guide opens with ? and closes with Escape, and the first-visit bar never shows on a link or to a script.
 // Usage: node tests/ui.mjs <url of docs/demo/>   (playwright-core from video/node_modules; Chrome from CHROME)
 import { createRequire } from "node:module";
@@ -19,16 +19,26 @@ const open = async (q) => {
 };
 const shown = (sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== "none" && r.height > 0 && r.bottom > 0 && r.top < innerHeight; });
 
-for (let n = 0; n <= 7; n++) {
-  await open(`?step=${n}`);
-  await page.waitForTimeout(2500);  // steps 2-4 run their what-if first
-  check(await page.$eval("#tour", (e) => e.classList.contains("on")), `step ${n}: tour card open`);
-  check(await page.$eval("#tour [aria-current]", (e) => e.textContent.trim()).catch(() => null) === String(n + 1), `step ${n}: pill ${n + 1} marked`);
-  check(await page.$$eval("#spot .f", (fs) => fs.length) > 0, `step ${n}: spotlight drawn`);
-  if (await page.$eval("#readout", (e) => e.textContent.trim().length > 0)) check(await shown("#readout"), `step ${n}: proof box on screen`);
+// ?step=0 is the tour: four steps, each spotlighting the control it names, the page left as the visitor has it
+await open("?step=0");
+for (let n = 0; n < 4; n++) {
+  if (n) { await page.click('#tour [data-tour="next"]'); await page.waitForTimeout(500); }
+  check(await page.$eval("#tour", (e) => e.classList.contains("on")), `tour ${n + 1}: card open`);
+  check((await page.$eval("#tour .kick", (e) => e.textContent)) === `${n + 1} of 4`, `tour ${n + 1}: numbered`);
+  check(await page.$$eval("#spot .f", (fs) => fs.length) > 0, `tour ${n + 1}: spotlight drawn`);
+  check(!(await page.$eval("#drawer", (e) => e.classList.contains("open"))), `tour ${n + 1}: opens nothing by itself`);
 }
 await page.keyboard.press("Escape");
 check(!(await page.$eval("#tour", (e) => e.classList.contains("on"))), "Escape closes the tour");
+// the old step links open their view directly, with no tour card
+const views = { 1: "#tracks .tr-step", 5: "#drawer.open", 6: "#drawer.open", 7: "#drawer.open" };
+for (let n = 1; n <= 7; n++) {
+  await open(`?step=${n}`);
+  await page.waitForTimeout(2500);  // 2-4 run their what-if first
+  check(!(await page.$eval("#tour", (e) => e.classList.contains("on"))), `?step=${n}: no tour card`);
+  if (views[n]) check(!!(await page.$(views[n])), `?step=${n}: its view is open`);
+  if (await page.$eval("#readout", (e) => e.textContent.trim().length > 0)) check(await shown("#readout"), `?step=${n}: proof box on screen`);
+}
 
 await open("?ticket=AR-2051");
 await page.locator("body").click({ position: { x: 5, y: 300 } });

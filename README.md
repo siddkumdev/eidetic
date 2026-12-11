@@ -244,7 +244,8 @@ that must never both be pulled. The words on it are plain English; only the look
   cites, and the working paper downloads as Markdown or JSON for the ticket.
 - **Cypher** (backtick key): any read-only Cypher, with `PROFILE`, plus the queries from
   [docs/explore.md](docs/explore.md).
-- **▸ Tour** walks through all of it in eight steps, each with a spotlight on the part it is about and a link of its own (`?step=3`).
+- **▸ Tour** is four short steps: each puts a spotlight on one control and says what clicking it does; you do the clicking.
+  Links such as `?step=3` open one view directly (1 the trace, 2 the $4,700 line, 3 rewrite history, 4 Solve, 5 the agent, 6 Decide, 7 the audit).
   **? Guide** (key `?`) labels the seven parts of the screen, each with one thing to try.
 - **Copy proof link** (next to Reset, once you rehearse something): the address then carries the request,
   the date, the pulled switches, the other change, the rewrite and the $ line. Whoever opens it gets the

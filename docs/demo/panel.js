@@ -91,7 +91,7 @@ async function boot() {
   loadAudit();
   await replayLink();
   if (S.tab) openTab(S.tab);
-  if (S.step != null) tour(+S.step);
+  if (S.step != null) { const n = +S.step; S.step = null; if (n === 0) await tour(0); else if (S.world === "harbourline" && !local) await VIEWS[n]?.(); remember(); }
   welcome();
 }
 
@@ -1115,33 +1115,32 @@ async function base({ drawer = false } = {}) {
   if (S.ticket !== "AR-2051" || S.asOf !== "2026-12-10" || S.view) await jump("AR-2051", "2026-12-10");
   if (S.trace || S.rewrite || S.proof || S.solved || S.limit != null) { clearSandbox(); S.limit = null; S.limitInfo = null; await refresh(); }
 }
-const STEPS = [
-  { kick: "The interlock", title: "A conflict hidden in nested teams",
-    text: "Priya Nair asks for Payment Approver, to cover Omar's leave. Relate finds every route from Priya to a forbidden pair, through nested teams. Blocked: Priya can already create suppliers, and this role would let Priya pay them too.",
-    try: "hover a CUT? switch to see what removing that link would take away; click it to rehearse it.", spot: () => $$("#tracks .lock"), go: () => base() },
-  { kick: "Decision memory", title: "The last approval, and what followed",
-    text: "The last time this role was approved, DEC-0001, it went wrong. One query walks the whole chain: Lena set up a supplier, paid it six times just under $5,000, and two later decisions cited that approval.",
-    try: "click a step in the chain for the part of the query that proves it.", spot: () => $$("#tracks .tr-step"), union: true, go: async () => { await base(); await openTrace("DEC-0001"); } },
-  { kick: "The payment strip", title: "Move the second-approver line",
-    text: "The $5,000 second-approver line is draggable. At $4,700, all six of Lena's payments would have needed a second approver, and in this invented data no other payment would have. Relate re-counts as you drag.",
-    try: "drag the dashed line up or down, or drag sideways to see the company on another date.", spot: () => [$("graph")], go: async () => { await base(); await setLimit(4700); } },
-  { kick: "Rewrite history", title: "What if DEC-0001 had been denied?",
-    text: "Relate makes that change inside a transaction, replays the year and rolls back. No one person could have set up Brightwater and paid it, and no later decision rests on a bad precedent.",
-    try: "in Precedents, press “What if this had been denied?” on any approval.", spot: () => [...$$("#readout > *"), ...$$("#drawerBody .thread, #drawerBody button")].filter((e) => /denied|REWRITE|rewrite/i.test(e.textContent)).slice(0, 2), go: async () => { await base({ drawer: true }); await rewriteHistory("DEC-0001"); } },
-  { kick: "Solve", title: "The smallest change that clears it",
-    text: "Back to today. Solve tries every set of up to 3 links on Priya's routes, each in a rolled-back transaction, and picks the one that takes access away from the fewest people.",
-    try: "flip the CUT? switches yourself, or press Copy proof link to share this exact result.", spot: () => [$("actions"), ...$$("#readout > .proof")].slice(0, 2), go: async () => { await base(); await runSolve(); } },
-  { kick: "Agent firewall", title: "An agent gets the same request",
-    text: "Every proposal is checked before anything is saved: a blind approval is refused by a rule, team-wide workarounds are blocked by a rolled-back scan of the company, and a safe cover is allowed but waits for a person.",
-    try: "press Run the agent again: each verdict is a real rolled-back transaction in this tab.", spot: () => [$("drawer")], go: async () => {
-    await base({ drawer: true }); await openTab("agent");
-    [...$("drawerBody").querySelectorAll("button")].find((b) => b.textContent === "Run the agent")?.click(); } },
-  { kick: "Decide", title: "A person signs, and the graph remembers",
-    text: "Dana decides. The decision, its reasons and what it relied on go into the graph with a SHA-256 seal chained to the decision before, and the working paper downloads for the ticket.",
-    try: "write a reason and conditions and save: the seal line updates, and the next check sees the decision.", spot: () => [$("drawer")], go: async () => { await base({ drawer: true }); await openTab("sign"); } },
-  { kick: "The whole company", title: "Audit, real AWS data, and raw Cypher",
-    text: "The company audit lists everyone who already holds a forbidden pair, with Solve: the cheapest plan to clear them all, proved in a rolled-back transaction, and the people whose admin rights let them grant themselves one. The switcher top left loads a real AWS IAM lab or your own files.",
-    try: "press Solve in the audit, switch the company to iam-vulnerable, or press ` for read-only Cypher with PROFILE.", spot: () => [$("drawer"), $("world"), document.querySelector('.tabs [data-tab="console"]')], go: async () => { await base({ drawer: true }); await openTab("survey"); } },
+// views a link (?step=N, N >= 1) or a guide chip opens on Harbourline; the numbers are the old tour's, kept for links
+const VIEWS = [
+  () => base(),                                                                   // 0 Priya's request
+  async () => { await base(); await openTrace("DEC-0001"); },                     // 1 what happened after DEC-0001
+  async () => { await base(); await setLimit(4700); },                            // 2 the $4,700 line
+  async () => { await base({ drawer: true }); await rewriteHistory("DEC-0001"); },  // 3 rewrite history
+  async () => { await base(); await runSolve(); },                                // 4 Solve
+  async () => { await base({ drawer: true }); await openTab("agent");             // 5 the agent firewall
+    [...$("drawerBody").querySelectorAll("button")].find((b) => b.textContent === "Run the agent")?.click(); },
+  async () => { await base({ drawer: true }); await openTab("sign"); },           // 6 decide
+  async () => { await base({ drawer: true }); await openTab("survey"); },         // 7 company audit
+];
+// the tour points at a control and says what it does; the visitor does the clicking
+const TOUR = [
+  { title: "Blocked: a conflict hidden in nested teams",
+    text: "White is what Priya already holds through two nested teams; amber is what the requested role adds. Where they meet, one person could create a supplier and pay it.",
+    spot: () => $$("#tracks .lock") },
+  { title: "It happened before",
+    text: "This role was approved once before, and $29,375 went to a fake supplier. Click See what happened to trace it.",
+    spot: () => $$(".verdict button").filter((b) => /See what happened/.test(b.textContent)) },
+  { title: "Find the smallest fix",
+    text: "Click Solve. Relate tries each cut in a transaction it rolls back, and picks the one that affects the fewest people.",
+    spot: () => $$('#actions [data-act="solve"]') },
+  { title: "Decide, and everything else",
+    text: "Decide records the decision so the next check sees it. ? Guide explains every other part of the screen.",
+    spot: () => ["sign", "guide"].map((k) => document.querySelector(`.tabs [data-tab="${k}"]`)) },
 ];
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 // the spotlight follows its targets (drawers slide, the board redraws), so it is re-placed while the tour is open
@@ -1150,15 +1149,12 @@ function spotlight(n) {
   const box = $("spot");
   clearInterval(spotTimer);
   if (n == null) return fill(box);
-  const s = STEPS[n], place = () => {
-    let els = (s.spot?.() || []).filter((e) => e && e.getClientRects().length);
-    let rects = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 2 && r.height > 2);
-    if (s.union && rects.length) rects = [rects.reduce((a, r) => ({ left: Math.min(a.left, r.left), top: Math.min(a.top, r.top), right: Math.max(a.right, r.right), bottom: Math.max(a.bottom, r.bottom) }))];
-    fill(box, ...rects.map((r, i) => {
+  const place = () => {
+    const rects = TOUR[n].spot().filter((e) => e && e.getClientRects().length).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 2 && r.height > 2);
+    fill(box, ...rects.map((r) => {
       const pad = 6, top = Math.max(2, r.top - pad), left = Math.max(2, r.left - pad);
       const w = Math.min(innerWidth - 4, r.right + pad) - left, h = Math.min(innerHeight - 4, r.bottom + pad) - top;
-      return el("div", { class: "f" + (top < 24 ? " low" : ""), style: `left:${left}px;top:${top}px;width:${w}px;height:${h}px` },
-        i ? null : el("span", { text: `Step ${n + 1} of ${STEPS.length} · ${s.kick}` }));
+      return el("div", { class: "f", style: `left:${left}px;top:${top}px;width:${w}px;height:${h}px` });
     }));
   };
   place(); spotTimer = setInterval(() => { place(); placeTour(); }, 300);
@@ -1169,22 +1165,21 @@ async function jump(ticket, asOf) {
 }
 async function tour(n) {
   const box = $("tour");
-  if (n == null || n >= STEPS.length) { box.classList.remove("on"); spotlight(null); S.step = null; remember(); return; }
-  if (S.world !== "harbourline" || local) { location.search = `?step=${n}`; return; }  // the story is Harbourline's
+  if (n == null || n >= TOUR.length) { box.classList.remove("on"); spotlight(null); S.tour = null; return; }
+  if (S.world !== "harbourline" || local) { location.search = "?step=0"; return; }  // the story is Harbourline's
   n = Math.max(0, n);
-  S.step = String(n); remember();
+  S.tour = n;
+  if (S.ticket !== "AR-2051" || !TOUR[n].spot().some((e) => e && e.getClientRects().length)) await base({ drawer: true });
+  const s = TOUR[n];
+  fill(box, el("div", { class: "ctl" }, el("span", { class: "kick", text: `${n + 1} of ${TOUR.length}` }),
+      el("span", { class: "n" },
+        n > 0 ? el("button", { class: "ghost", onclick: () => tour(n - 1), text: "← Back" }) : null,
+        el("button", { onclick: () => tour(n + 1), "data-tour": "next", text: n === TOUR.length - 1 ? "Done" : "Next →" }),
+        el("button", { class: "ghost", "aria-label": "Close the tour", onclick: () => tour(null), text: "✕" }))),
+    el("h3", { text: s.title }), el("p", { text: s.text }));
   box.classList.add("on");
-  const s = STEPS[n];
-  fill(box, el("div", { class: "ctl" }, el("span", { class: "kick", text: `Step ${n + 1} of ${STEPS.length} · ${s.kick}` }),
-      el("span", { class: "pills" }, ...STEPS.map((_, i) => el("button", { class: "ghost", text: String(i + 1), "aria-label": `Step ${i + 1}: ${STEPS[i].title}`, ...(i === n ? { "aria-current": "step" } : {}), onclick: () => tour(i) }))),
-      n > 0 ? el("button", { class: "ghost", onclick: () => tour(n - 1), text: "← Back" }) : null,
-      el("button", { onclick: () => tour(n + 1), "data-tour": "next", text: n === STEPS.length - 1 ? "Finish" : "Next →" }),
-      el("button", { class: "ghost", onclick: async () => { tour(null); await base(); }, text: "Skip" })),
-    el("h3", { text: s.title }), el("p", { text: s.text }), el("div", { class: "try" }, el("b", { text: "Try it:" }), s.try));
   placeTour();
   spotlight(n);
-  await STEPS[n].go();
-  placeTour();
 }
 // the card docks under the legend and left of the Solve column when they are showing, else at the top of the board
 function placeTour() {
@@ -1199,7 +1194,7 @@ function placeTour() {
 
 // ---- the board map (? Guide): seven numbered parts of the screen, each with what it does and one thing to try
 // a feature that lives on Harbourline's story opens as that tour step's link on any other company
-const demo = (n) => { closeGuide(); return S.world !== "harbourline" || local ? (location.search = `?step=${n}`) : STEPS[n].go(); };
+const demo = (n) => { closeGuide(); return S.world !== "harbourline" || local ? (location.search = `?step=${n}`) : VIEWS[n](); };
 const ZONES = [
   { at: () => [document.querySelector("header .plate")], side: "below", title: "Company and data",
     text: "Harbourline Supplies (invented), a real public AWS IAM lab (iam-vulnerable), or your own CSVs or AWS IAM JSON. Your files are loaded into Relate in this tab; nothing is uploaded.",
@@ -1309,7 +1304,7 @@ async function loadFiles(all) {
   fill(body, el("p", { class: "note", text: `Reading ${files.length} files…` }));
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
-    const mod = await import("./api.js?v=6431a98a99");
+    const mod = await import("./api.js?v=7a0162c5f1");
     const kit = await api("/api/kit"), json = files.find((f) => /\.json$/i.test(f.name));
     let tables, notes = [];
     if (json) {  // an AWS authorization-details dump: mapped to the same tables in this tab, nothing uploaded
@@ -1345,7 +1340,7 @@ addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select")) return;
   if (e.key === "`") { e.preventDefault(); toggleConsole(!$("console").classList.contains("open")); }  // or the backtick lands in the query box it focuses
   if (e.key === "Escape") { if ($("guide").classList.contains("on")) return closeGuide(); toggleConsole(false); closeDrawer(); tour(null); }
-  if (S.step != null && !e.target.closest("#graph") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); tour(+S.step + (e.key === "ArrowRight" ? 1 : -1)); }
+  if (S.tour != null && !e.target.closest("#graph") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); tour(S.tour + (e.key === "ArrowRight" ? 1 : -1)); }
 });
 
 boot();
