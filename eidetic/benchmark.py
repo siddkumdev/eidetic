@@ -44,6 +44,7 @@ def measure(n, tmp):
         check.check(conn, *ask)  # warm up: the first call pays for planning
         found, scan_ms = best(lambda: check.scan_rows(conn, generate.AS_OF), 1)
         asked, check_ms = best(lambda: check.check(conn, *ask))
+        _, bare_ms = best(lambda: check.check(conn, *ask, fixes=False))  # the risks and routes alone, no rehearsed fixes
         _, taint_ms = best(lambda: check.taint(conn, generate.AS_OF))
         solved, solve_ms = best(lambda: check.solve(conn, generate.AS_OF), 1)
         _, verify_ms = best(lambda: seal.verify(conn))
@@ -54,7 +55,7 @@ def measure(n, tmp):
     path = tmp / f"world{n}.json"
     path.write_text(json.dumps(world, separators=(",", ":")), encoding="utf-8")
     return {"people": n, "nodes": size["nodes"], "links": size["links"], "csv_kb": round(csv_bytes / 1024),
-            "build_s": built, "conflicts": len({(r["person"], r["risk"]) for r in found}), "blocked": [k["risk"] for k in asked["risks"]], "scan_ms": scan_ms, "check_ms": check_ms,
+            "build_s": built, "conflicts": len({(r["person"], r["risk"]) for r in found}), "blocked": [k["risk"] for k in asked["risks"]], "scan_ms": scan_ms, "check_ms": check_ms, "bare_ms": bare_ms,
             "taint_ms": taint_ms, "solve_ms": solve_ms, "exact_ms": solved["exact"]["ms"], "exact_cuts": len(solved["exact"]["cuts"]),
             "exact_after": solved["exact"]["conflicts_after"], "proved": solved["exact"]["proved"], "verify_ms": verify_ms, "world": str(path)}
 
@@ -78,22 +79,24 @@ def report(rows, web_rows):
              "up by name, and it is blocked by the same risk each time. Times are the best of three runs (one for the company scan "
              "and Solve). Nothing here involves a language model.", "",
              "## Python (relate-db)", "",
-             "| People | Nodes | Links | CSV | Build | Priya's request | Company scan | Tainted precedents | Company Solve (exact part) | Exact plan | Verify seals |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| People | Nodes | Links | CSV | Build | Priya's request: risks and routes | With every fix rehearsed | Company scan | Tainted precedents | Company Solve (exact part) | Exact plan | Verify seals |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        lines.append(f"| {r['people']:,} | {r['nodes']:,} | {r['links']:,} | {r['csv_kb']:,} KB | {r['build_s']} s | {r['check_ms']} ms ({', '.join(r['blocked']) or 'clear'}) | "
+        lines.append(f"| {r['people']:,} | {r['nodes']:,} | {r['links']:,} | {r['csv_kb']:,} KB | {r['build_s']} s | {r['bare_ms']:,} ms ({', '.join(r['blocked']) or 'clear'}) | {r['check_ms']:,} ms | "
                      f"{r['scan_ms']:,} ms ({r['conflicts']} {'conflict' if r['conflicts'] == 1 else 'conflicts'}) | {r['taint_ms']} ms | {r['solve_ms']:,} ms ({r['exact_ms']:,} ms) | "
                      f"{r['exact_cuts']} {'cut' if r['exact_cuts'] == 1 else 'cuts'}, conflicts after: {r['exact_after']}{', proved' if r['proved'] else ''} | {r['verify_ms']} ms |")
     if web_rows:
         lines += ["", "## Browser (relate-wasm 1.6.0, in Node)", "",
-                  "| People | Load | Priya's request | Company scan | Company Solve |", "|---|---|---|---|---|"]
+                  "| People | Load | Priya's request, every fix rehearsed | Company scan | Company Solve |", "|---|---|---|---|---|"]
         for r in rows:
             w = web_rows.get(r["world"])
             if w:
-                lines.append(f"| {r['people']:,} | {w['load']:,} ms | {w['check']} ms | {w['scan']:,} ms | {w['solve']:,} ms |")
+                lines.append(f"| {r['people']:,} | {w['load']:,} ms | {w['check']:,} ms | {w['scan']:,} ms | {w['solve']:,} ms |")
     lines += ["", "## What these numbers show, and what they do not", "",
-              "- **One request check stays in milliseconds** as the company grows: it starts from one person and one role, and Relate's "
-              "constraints find them directly. It includes the rolled-back rehearsal of every fix, which is most of its time.",
+              "- **Finding a request's risks and routes stays in milliseconds** as the company grows: it starts from one person and one "
+              "role, and Relate's constraints find them directly.",
+              "- **Proving the fixes grows with the company**: each CUT switch is rehearsed in a rolled-back transaction and the whole "
+              "company re-scanned, to say who else would lose access. That is the page's full check, and it is the slower column.",
               "- **The conflict count falls from 2 to 1 above 300 people**: one planted case (Ibrahim Nasser, RISK-06) depends on the "
               "random draw of colleagues and does not come up in the larger companies. Marcus Bell's RISK-02 is there at every size.",
               "- **The company scan grows with the company**: it walks every person's nested teams. It is the slowest thing here, in "
@@ -103,7 +106,7 @@ def report(rows, web_rows):
               "Solve time is the older search that also lists alternatives (every set of up to 3 links, each in a rolled-back "
               "transaction); the exact plan, in brackets, is mostly the rolled-back re-scan that proves it.",
               "- **The browser loader needed an index.** Before it, every link was matched by scanning every node: loading the "
-              "10,000-person company took 225 s; with a temporary index on the load key it takes about 1.25 s (both measured on this "
+              "10,000-person company took 225 s; with a temporary index on the load key it takes about 1.5 s (both measured on this "
               "machine on 11 Dec 2026; today's 300-person demo went from 1.35 s to 0.22 s).",
               f"- **Size in a prompt:** the {rows[-1]['people']:,}-person CSVs are about "
               f"{rows[-1]['csv_kb']:,} KB, roughly {rows[-1]['csv_kb'] * 1024 // 4 // 1000:,}k tokens at four characters a token. That still "

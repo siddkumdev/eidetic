@@ -410,9 +410,10 @@ is written back into the graph, so the next check sees it.
 
 `python -m eidetic benchmark` builds generated companies of 300 to 10,000 people and times Eidetic's own
 queries in Relate, and in relate-wasm when Node is installed; it writes [eval/FRONTIER.md](eval/FRONTIER.md).
-On this machine one request check took 17 ms at 10,000 people (25 ms in the browser engine) and the
-whole-company scan 3.2 s (10.9 s). Loading 10,000 people into the browser took 225 s until the loader got a
-temporary index; it now takes 1.3 s, and today's demo loads in about 0.2 s. These companies have only one or
+On this machine, at 10,000 people, finding a request's risks and routes took 12 ms; the page's full check,
+which also proves every fix with a rolled-back re-scan of the whole company, took 1.4 s (2.1 s in the browser
+engine), and the whole-company scan 3.5 s (12.4 s). Loading 10,000 people into the browser took 225 s until
+the loader got a temporary index; it now takes about 1.5 s, and today's demo loads in about 0.2 s. These companies have only one or
 two conflicts each, so this measures scale, not a hard optimisation; no language model was run at this size.
 
 `python -m eidetic vault my-vault` writes the graph as a Markdown vault with Relate's own

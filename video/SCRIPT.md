@@ -18,7 +18,7 @@ dark backdrop, the whole panel always in frame; each beat's line is a subtitle u
 | 9 | rewrite | Precedents → What if DEC-0001 had been denied? Amber circles on the six payments. | What if that approval had been denied? Relate replays the year, then rolls back. | 6 |
 | 10 | what-if | A CUT switch: the lock turns green, proved in a rolled-back transaction. | Flip a switch: Relate cuts the link in a transaction, re-checks, rolls back. | 4.5 |
 | 11 | solve | Solve: every set of up to 3 links tried; the best takes access from 1 person. | Solve finds the change that takes access from the fewest people. | 4.3 |
-| 12 | agent firewall | Run the agent: refused by a rule, blocked (16 new pairs), allowed (Aisha Patel), waiting for a person. | An agent proposes. Relate checks every change before anything is saved. | 8.5 |
+| 12 | agent firewall | Run the agent: refused by a rule, blocked (16 new pairs), blocked again (IT Admin's group rights reach two forbidden pairs), allowed (Aisha Patel), waiting for a person. | An agent proposes. Relate checks every change before anything is saved. | 8.5 |
 | 13 | decide | Deny, a reason, cite DEC-0001, sign (1.4×). | The reviewer denies, cites the decision that went wrong, and signs it into the graph. | 6.5 |
 | 14 | on Relate | The terminal: the graph's shape and a docs/explore.md query, with Relate's timings. | Every answer is Cypher on Relate, running here in the browser tab. | 5 |
 | 15 | real data | The iam-vulnerable world: IAM-100 locks on ESC-11. | The same panel on a real AWS IAM lab, from a public repo. | 4.6 |

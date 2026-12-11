@@ -20,7 +20,7 @@ plain, like explaining a case to a colleague; about 150 words a minute. Pause wh
 | 0:37 | Rewrite history | What if that approval had been denied? Relate replays the year, then rolls back. |
 | 0:43 | A CUT switch, then green | Flip a switch. Relate cuts the link, re-checks, and rolls back. |
 | 0:48 | Solve | Solve finds the fix that affects the fewest people. |
-| 0:52 | The agent firewall | An agent gets the request. A blind approval: refused. A workaround: blocked. A safe cover: allowed, for a person to sign. |
+| 0:52 | The agent firewall | An agent gets the request. A blind approval: refused. A workaround: blocked. Admin rights instead: blocked. A safe cover: allowed, for a person to sign. |
 | 1:01 | Decide | The reviewer denies, cites the decision that went wrong, and signs it into the graph. |
 | 1:07 | The Cypher terminal | Every answer is Cypher on Relate, running in this browser tab. |
 | 1:12 | The AWS world | And the same panel runs on a real AWS IAM lab. |
