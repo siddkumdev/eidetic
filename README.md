@@ -6,7 +6,7 @@
 separation-of-duties checker with a memory, on [Relate](https://github.com/relatedb/relate), Neo4j's embedded graph database.
 
 **Try it live, nothing to install** (Relate runs in your browser tab):
-**[Live demo](https://siddkumdev.github.io/eidetic/demo/)** · [Guided tour](https://siddkumdev.github.io/eidetic/demo/?step=0) · [Real AWS IAM lab](https://siddkumdev.github.io/eidetic/demo/?world=iam-vulnerable&ticket=IAM-100) ·
+**[Live demo](https://siddkumdev.github.io/eidetic/demo/)** · **[Video (1:44)](https://youtu.be/BbFthOAnzTw)** · [Guided tour](https://siddkumdev.github.io/eidetic/demo/?step=0) · [Real AWS IAM lab](https://siddkumdev.github.io/eidetic/demo/?world=iam-vulnerable&ticket=IAM-100) ·
 [Agent firewall](https://siddkumdev.github.io/eidetic/demo/?step=5) · **[Judges: 1, 5 or 15 minutes](JUDGES.md)**
 
 [Graph model](docs/graph-model.md) · [Eval](eval/RESULTS.md) · [Hard eval](eval/HARD.md) · [10,000 people](eval/FRONTIER.md) · [Agent run](eval/agent_incident.md)
