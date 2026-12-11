@@ -76,19 +76,24 @@ ALL_NAMES = {"person": "MATCH (n:Person) RETURN n.name AS name", "role": "MATCH 
 
 # Every active route from every person to every role: what each fix would take away, and from whom.
 ALL_ROUTES = f"""
-MATCH path = (p:Person)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->(r:Role)
+MATCH path = (r:Role)<-[h:HAS_ROLE]-(holder:Person|Team)<-[:MEMBER_OF]-{{0,5}}(p:Person)
 WHERE {active('h')}
-RETURN p.id AS person, [n IN nodes(path) | n.id] AS ids, [n IN nodes(path) | n.name] AS names
+RETURN p.id AS person, reverse([n IN nodes(path) | n.id]) AS ids, reverse([n IN nodes(path) | n.name]) AS names
 """
 ROLE_GRANTS = "MATCH (r:Role)-[:GRANTS]->(p:Permission) RETURN r.id AS role, p.id AS perm"
 
-# Everyone who holds both halves of a forbidden pair today, with every route to each half.
+# Everyone who holds both halves of a forbidden pair today, with every route to each half. Anchored on the small end:
+# risks, their permissions and the active grants of them; then down the team tree to people (written from the grantee,
+# so the planner walks down from ~20 grantees, not up from every person); routes only for people who reach both halves.
 SCAN = f"""
-MATCH (risk:Risk)<-[:PART_OF]-(perm:Permission)
-MATCH path = (p:Person)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->(via:Role)-[:GRANTS]->(perm)
+MATCH (risk:Risk)<-[:PART_OF]-(half:Permission)<-[:GRANTS]-(:Role)<-[g:HAS_ROLE]-(grantee:Person|Team)
+WHERE {active('g')}
+MATCH (grantee)<-[:MEMBER_OF]-{{0,5}}(p:Person)
+WITH risk, p, count(DISTINCT half) AS halves
+WHERE halves > 1
+MATCH (risk)<-[:PART_OF]-(perm:Permission)
+MATCH path = (p)-[:MEMBER_OF]->{{0,5}}(holder:Person|Team)-[h:HAS_ROLE]->(via:Role)-[:GRANTS]->(perm)
 WHERE {active('h')}
-  AND EXISTS {{ MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[other:HAS_ROLE]->(:Role)-[:GRANTS]->(half:Permission)-[:PART_OF]->(risk)
-               WHERE half <> perm AND {active('other')} }}
 OPTIONAL MATCH (gd:Decision {{id: h.decision_id}})
 RETURN p.id AS person, p.name AS name, p.title AS title, p.dept AS dept,
   risk.id AS risk, risk.name AS risk_name, risk.why AS why, risk.severity AS severity, perm.id AS perm,
@@ -122,7 +127,7 @@ RETURN pay.id AS id, pay.amount AS amount, toString(pay.paid_at) AS paid_at, v.n
 
 # Every role and permission each person holds on $asOf, through any team: compared before and after a change.
 HOLDS = f"""
-MATCH (p:Person)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(r:Role)
+MATCH (r:Role)<-[h:HAS_ROLE]-(:Person|Team)<-[:MEMBER_OF]-{{0,5}}(p:Person)  // down from each grant, not up from each person
 WHERE {active('h')}
 OPTIONAL MATCH (r)-[:GRANTS]->(perm:Permission)
 RETURN p.id AS person, collect(DISTINCT r.id) AS roles, collect(DISTINCT perm.id) AS perms
@@ -149,7 +154,7 @@ WHERE {active('h')} RETURN collect(DISTINCT x.id) AS perms
 """
 META_ROLES = "MATCH (r:Role)-[:GRANTS]->(x:Permission) WHERE x.id IN $meta RETURN DISTINCT r.id AS id, r.name AS name ORDER BY id"
 META_HOLDERS = f"""
-MATCH (p:Person)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(:Role)-[:GRANTS]->(x:Permission)
+MATCH (x:Permission)<-[:GRANTS]-(:Role)<-[h:HAS_ROLE]-(:Person|Team)<-[:MEMBER_OF]-{{0,5}}(p:Person)
 WHERE x.id IN $meta AND {active('h')} RETURN DISTINCT p.id AS id, p.name AS name ORDER BY id
 """
 CUT = {
@@ -163,10 +168,11 @@ RETURN count(*) AS n
 """,
     "grant": "MATCH (:Person|Team {id: $a})-[h:HAS_ROLE]->(:Role {id: $b}) DELETE h RETURN count(*) AS n",
     "perm": "MATCH (:Role {id: $a})-[g:GRANTS]->(:Permission {id: $b}) DELETE g RETURN count(*) AS n",
-    # rewrite history: approval $a becomes a denial, and the grant it made is gone ($b unused)
+    # rewrite history: approval $a becomes a denial, and the grant it made is gone ($b unused). The grant is found from the
+    # decision's request (its role's few grants), not by scanning every HAS_ROLE for the stamp.
     "decision": """
 MATCH (d:Decision {id: $a, outcome: 'approved'}) SET d.outcome = 'denied'
-WITH d OPTIONAL MATCH ()-[h:HAS_ROLE]->() WHERE h.decision_id = d.id DELETE h
+WITH d OPTIONAL MATCH (d)-[:ON]->(:Request)-[:FOR]->(:Role)<-[h:HAS_ROLE]-() WHERE h.decision_id = d.id DELETE h
 RETURN count(*) AS n
 """,
 }
@@ -194,7 +200,7 @@ RETURN collect(DISTINCT risk) AS risks
 COVER = f"""
 MATCH (asked:Role {{id: $role}}), (me:Person {{id: $person}})
 MATCH (me)-[:MEMBER_OF]->{{1,5}}(division:Team {{level: 1}})
-MATCH (p:Person)-[:MEMBER_OF]->{{1,5}}(division)
+MATCH (division)<-[:MEMBER_OF]-{{1,5}}(p:Person)
 WHERE p <> me AND NOT EXISTS {{ (asked)-[:OWNED_BY]->(p) }}
   AND NOT EXISTS {{ MATCH (p)-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[h:HAS_ROLE]->(asked) WHERE {active('h')} }}
   AND NOT EXISTS {{ MATCH (asked)-[:GRANTS]->(a:Permission)-[:PART_OF]->(:Risk)<-[:PART_OF]-(b:Permission)<-[:GRANTS]-(asked) WHERE a <> b }}
@@ -211,7 +217,14 @@ RETURN p.id AS id, p.name AS name, p.title AS title, p.dept AS dept, teams, divi
 ORDER BY self_paid, same_team DESC, name
 """
 # One person's forbidden pairs on $asOf: SCAN for a single person, used to prove a cover inside a what-if.
-SCAN_ONE = SCAN.replace("MATCH path = (p:Person)", "MATCH path = (p:Person {id: $person})", 1)
+# The same rows for one person: anchored on that person, walking up.
+SCAN_ONE = f"""
+MATCH (p:Person {{id: $person}})-[:MEMBER_OF]->{{0,5}}(:Person|Team)-[g:HAS_ROLE]->(:Role)-[:GRANTS]->(half:Permission)-[:PART_OF]->(risk:Risk)
+WHERE {active('g')}
+WITH risk, p, count(DISTINCT half) AS halves
+WHERE halves > 1
+""" + SCAN[SCAN.index("MATCH (risk)<-[:PART_OF]-(perm:Permission)"):]
+assert SCAN_ONE != SCAN and "$person" in SCAN_ONE
 
 # --- Tainted precedent: an approval whose grantee later paid a supplier they set up, and every decision citing it ---
 TAINT = f"""

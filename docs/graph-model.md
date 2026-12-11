@@ -63,6 +63,8 @@ There are 645 nodes and 987 relationships.
 
 **An approval writes the access it grants.** Approving creates the `HAS_ROLE` relationship with `decision_id` on it, in the same transaction as the decision. Every grant made through Eidetic therefore points to why it exists and when it ends. Expired grants stay in the graph with their dates, and every query asks what was in force on a given day.
 
+**Why a stamp and not an edge.** A relationship cannot point at another relationship, so linking the decision to the grant it made would need a `Grant` node between holder and role, and every route query would gain a hop. The grant carries the decision's id instead. Queries that follow it start from the decision's request and its role (`CUT["decision"]` in `eidetic/queries.py`), so they look at that role's few grants rather than every `HAS_ROLE` in the store.
+
 **Transactions sit next to access.** A `Payment` points to its supplier and to who released it, and the supplier points to who created it. "Used both halves" is then a closed loop, `(p)<-[:RUN_BY]-(:Payment)-[:TO]->(:Vendor)-[:CREATED_BY]->(p)`, and "who could have made this payment alone" is the company-wide scan run on the payment's date. Only supplier and payment records are loaded, so this covers RISK-01; journal, payroll or Okta logs would cover the others the same way.
 
 **Dates are dates.** `since`, `expires` and `decided_at` are stored as Cypher `date` values and compared with `date($asOf)`. That makes the sample company's "today", 10 December 2026, a parameter, so the same question gives the same answer whenever it is asked.
@@ -74,6 +76,6 @@ Relate runs inside the Python process, so it needs no server, account or API key
 The store is a directory, not a single `.rl` file, for two reasons:
 
 - **It can be read while it is being written.** `.mcp.json` starts Relate's own MCP server on `data/work` with `--read-only=live`. Claude can explore the graph while the page or `decide` records new decisions, and it sees them without a restart. A single file would be locked by the writer.
-- **It is readable on GitHub.** `RELATE_SNAPSHOT_FORMAT=json` makes `data/seed/graph.json` plain JSON, so judges can open the committed graph in the browser and see exactly what Eidetic runs on.
+- **It is plain JSON.** `RELATE_SNAPSHOT_FORMAT=json` makes `data/seed/graph.json` a JSON file (one 186 KB line, so use a JSON viewer or `python -m json.tool`), and `git diff` shows what a change did to the graph.
 
 The source data is in `data/csv`. `python -m eidetic build --force` rebuilds the store from it, and `python -m eidetic reset` copies `data/seed` to `data/work`, the copy the page and commands write to.

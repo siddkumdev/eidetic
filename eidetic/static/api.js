@@ -368,7 +368,7 @@ export async function open(source) {
   }
 
   function solve(asOf, ask = null, most = 3, shown = 5) {
-    const names = namesById(), t0 = performance.now();
+    const names = namesById(), t0 = performance.now(), held = holdings(asOf);
     let keys, cleared, before, best;
     if (ask) {
       const found = check(ask.person, ask.role, asOf, false);
@@ -376,11 +376,11 @@ export async function open(source) {
       cleared = () => !rows(Q.RISK_IDS, ask)[0].risks.length;
       before = { risks: found.risks.map((r) => r.risk).sort(cmp) };
     } else {
-      const all = rows(Q.SCAN, { asOf }), people = [...new Set(all.map((r) => r.person))].sort(cmp);
+      const all = rows(Q.SCAN, { asOf });
       keys = all.flatMap((r) => routeKeys(r.route_ids));
-      cleared = () => !people.some((p) => rows(Q.SCAN_ONE, { person: p, asOf }).length);
+      cleared = () => !rows(Q.SCAN, { asOf }).length;  // check.solve: cuts only take access away, so one company scan decides it
       before = { conflicts: new Set(all.map((r) => r.person + "|" + r.risk)).size };
-      best = exact(asOf, names, holdings(asOf));
+      best = exact(asOf, names, held);
       // conflicts that share no link need one cut each (check.solve): more than `most` of them, and no set is small enough
       let apart = 0; const used = new Set();
       const pairs = [...new Map(all.map((r) => [r.person + "\u0000" + r.risk, [r.person, r.risk]])).values()].sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]));  // Python's tuple order
@@ -399,9 +399,10 @@ export async function open(source) {
       tried++;
       if (whatif(asOf, { cuts: combo, probe: cleared, diff: false }).probe) sets.push(combo);
     }
-    const held = holdings(asOf);
-    const answers = sets.map((combo) => ({ cuts: combo.map((k) => ({ key: k, change: changeText(k, names) })),
-      people: Object.keys(whatif(asOf, { cuts: combo, before: held }).lost).map((p) => names[p] ?? p).sort(cmp) }));
+    const answers = sets.map((combo) => {  // check.solve: losses and the company re-scan in one rolled-back transaction
+      const run = whatif(asOf, { cuts: combo, before: held, probe: () => new Set(rows(Q.SCAN, { asOf }).map((r) => r.person + "|" + r.risk)).size });
+      return { cuts: combo.map((k) => ({ key: k, change: changeText(k, names) })), people: Object.keys(run.lost).map((p) => names[p] ?? p).sort(cmp), conflicts_after: run.probe };
+    });
     const keyList = (a) => a.cuts.map((c) => c.key);
     answers.sort((a, b) => (a.people.length - b.people.length) || (a.cuts.length - b.cuts.length) || (() => {
       const x = keyList(a), y = keyList(b);
@@ -409,8 +410,6 @@ export async function open(source) {
       return x.length - y.length;
     })());
     const top = answers.slice(0, shown);
-    for (const a of top) a.conflicts_after = whatif(asOf, { cuts: a.cuts.map((c) => c.key), diff: false,
-      probe: () => new Set(rows(Q.SCAN, { asOf }).map((r) => r.person + "|" + r.risk)).size }).probe;
     return { scope: ask ? "request" : "company", as_of: asOf, before, links: keys.length, tried, most, found: answers.length, answers: top, ...(ask ? {} : { exact: best }),
       ms: Math.round((performance.now() - t0) * 10) / 10 };
   }

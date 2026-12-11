@@ -484,6 +484,7 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
     and the final full re-scan of each answer checks that)."""
     names = {p["id"]: p["name"] for p in db.rows(conn, queries.ALL_NAMES_IDS)}
     started = time.perf_counter()
+    held = holdings(conn, as_of)
     if ask:
         found = check(conn, ask["person"], ask["role"], as_of, fixes=False)
         keys = [k for r in found["risks"] for k in ([("perm", ask["role"], p) for p in r["would_gain"]] if r["toxic_role"] else [])
@@ -492,11 +493,10 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
         before = {"risks": sorted(r["risk"] for r in found["risks"])}
     else:
         rows = scan_rows(conn, as_of)
-        people = sorted({r["person"] for r in rows})
         keys = [k for r in rows for k in route_keys(r["route_ids"])]
-        cleared = lambda c: not any(db.rows(c, queries.SCAN_ONE, {"person": p, "asOf": as_of}) for p in people)
+        cleared = lambda c: not db.rows(c, queries.SCAN, {"asOf": as_of})  # cuts only take access away: no new conflict can appear
         before = {"conflicts": len({(r["person"], r["risk"]) for r in rows})}
-        best = exact(conn, as_of, names, holdings(conn, as_of))
+        best = exact(conn, as_of, names, held)
         # cuts only remove links, so clearing a conflict needs a cut on one of its own links: conflicts that share
         # no link need one cut each, and more of them than `most` proves no set is small enough, before any search
         apart, used = 0, set()
@@ -516,17 +516,13 @@ def solve(conn, as_of, ask=None, most=3, shown=5):
             tried += 1
             if whatif(conn, as_of, cuts=combo, probe=cleared, diff=False)["probe"]:
                 sets.append(combo)
-    held = holdings(conn, as_of)
     answers = []
-    for combo in sets:
-        lost = whatif(conn, as_of, cuts=combo, before=held)["lost"]
+    for combo in sets:  # who loses what, and the whole company re-scanned with these cuts made, in one rolled-back transaction
+        run = whatif(conn, as_of, cuts=combo, before=held, probe=lambda c: len({(r["person"], r["risk"]) for r in scan_rows(c, as_of)}))
         answers.append({"cuts": [{"key": list(k), "change": change_text(k, names)} for k in combo],
-                        "people": sorted(names.get(p, p) for p in lost)})
+                        "people": sorted(names.get(p, p) for p in run["lost"]), "conflicts_after": run["probe"]})
     answers.sort(key=lambda a: (len(a["people"]), len(a["cuts"]), [c["key"] for c in a["cuts"]]))
     shown = answers[:shown]
-    for a in shown:  # the whole company re-scanned with these cuts made: no forbidden pair left anywhere?
-        a["conflicts_after"] = whatif(conn, as_of, cuts=[tuple(c["key"]) for c in a["cuts"]], diff=False,
-                                      probe=lambda c: len({(r["person"], r["risk"]) for r in scan_rows(c, as_of)}))["probe"]
     return {"scope": "request" if ask else "company", "as_of": as_of, "before": before, "links": len(keys), "tried": tried,
             "most": most, "found": len(answers), "answers": shown, **({} if ask else {"exact": best}),
             "ms": round((time.perf_counter() - started) * 1000, 1)}

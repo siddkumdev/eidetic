@@ -1,5 +1,7 @@
 # Eidetic
 
+[![tests](https://github.com/siddkumdev/eidetic/actions/workflows/ci.yml/badge.svg)](https://github.com/siddkumdev/eidetic/actions/workflows/ci.yml)
+
 **Before you grant access, see what it combines with and what you decided last time.** A
 separation-of-duties checker with a memory, on [Relate](https://github.com/relatedb/relate), Neo4j's embedded graph database.
 
@@ -36,6 +38,16 @@ inherited through nested teams, and keeps every decision, who made it and why, i
 The reviewer still decides; Eidetic never recommends an outcome. Built for the Relate by Neo4j
 Hackathon (December 2026).
 
+**One embedded graph holds the whole context:** who belongs to which team and holds which role, the
+payments that already went out, and every decision with its reason, its conditions and the older
+decisions it `CITES`. The route walk, the precedent search (vector and full-text), the rolled-back
+what-ifs and the decision history are all Cypher on that one store, in Python or in the browser, with
+no server and no second database. Because decisions are written back, the next reviewer, and an AI
+agent reading the graph through Relate's MCP server, start from what was decided last time instead of
+from nothing. An agent can also propose: its proposals go through the same checks as a person's, and
+on the page four of them are refused, blocked or sent to a person to sign
+([the agent firewall](https://siddkumdev.github.io/eidetic/demo/?step=5)).
+
 **Why not paste the CSVs into Claude?** On our [hard eval](eval/HARD.md) Claude got all 13 questions right
 from the raw files, so the graph is not here because a model fails. It is here because a check that runs on every
 request has to be the same every time, offline, in under half a second, for no tokens; because the rules
@@ -52,8 +64,8 @@ browser on `@relate/relate-wasm`, loaded from the same seed.
   running read-only and live (`--read-only=live` in `.mcp.json`) while the page or `decide` writes
   new decisions; Claude sees each one without a restart. A single `.rl` file is locked by its writer.
 - **You can inspect it without running anything.** With `RELATE_SNAPSHOT_FORMAT=json`, the
-  committed graph is `data/seed/graph.json`, plain JSON you can open on GitHub or with any JSON
-  tool.
+  committed graph is `data/seed/graph.json`, plain JSON you can open with any JSON tool (it is one
+  long line, so GitHub's viewer is not much help).
 
 **What the graph models**
 
@@ -254,9 +266,11 @@ DEC-0001: Lena Fischer then paid Brightwater Freight Services, a supplier Lena F
   relied on it: DEC-0003 -> DEC-0002 -> DEC-0001
 ```
 
-**Search by meaning, with no model and no key.** Each decision's reason and conditions get a 256-number
-vector made by hashing its words and three-letter pieces (`check.embed`, the same 25 lines in Python and
-the page), stored in a Relate vector index. One Cypher query runs `SEARCH … VECTOR INDEX` and
+**Fuzzy vector search plus keyword search, in one query, with no model and no key.** Each decision's
+reason and conditions get a 256-number vector made by hashing its words and three-letter pieces
+(`check.embed`, the same 25 lines in Python and the page), stored in a Relate vector index. These
+vectors capture shared spelling, not meaning: they catch inflections, typos and overlapping phrasing.
+The query is the same one you would feed real model embeddings into; only `check.embed` would change. One Cypher query runs `SEARCH … VECTOR INDEX` and
 `SEARCH … FULLTEXT INDEX`, fuses the two rankings (reciprocal rank fusion, written out in Cypher) and
 returns each hit with what found it, so "approval" also finds "approvals" and "approver". Relate 1.5.0 in
 Python has this fusion built in (`COMBINE … USING WRRF`), but only behind `RELATE_PREVIEW=hybrid-search`;
@@ -410,9 +424,11 @@ is written back into the graph, so the next check sees it.
 
 `python -m eidetic benchmark` builds generated companies of 300 to 10,000 people and times Eidetic's own
 queries in Relate, and in relate-wasm when Node is installed; it writes [eval/FRONTIER.md](eval/FRONTIER.md).
-On this machine, at 10,000 people, finding a request's risks and routes took 12 ms; the page's full check,
-which also proves every fix with a rolled-back re-scan of the whole company, took 1.4 s (2.1 s in the browser
-engine), and the whole-company scan 3.5 s (12.4 s). Loading 10,000 people into the browser took 225 s until
+On this machine, at 10,000 people, finding a request's risks and routes took 12 ms; the whole-company scan
+23 ms (76 ms in the browser engine); the page's full check, which also proves every fix with a rolled-back
+re-scan of the whole company, 1.0 s (1.4 s); and Company Solve 2.6 s (3.8 s). The scan took 3.5 s until
+`PROFILE` showed it walking up from every person (2.1 million db hits); it now starts from the few active
+grants of risky permissions and walks down the team tree, with the same rows. Loading 10,000 people into the browser took 225 s until
 the loader got a temporary index; it now takes about 1.5 s, and today's demo loads in about 0.2 s. These companies have only one or
 two conflicts each, so this measures scale, not a hard optimisation; no language model was run at this size.
 
@@ -426,11 +442,21 @@ two conflicts each, so this measures scale, not a hard optimisation; no language
 - `data/csv/` is the source data. `python -m eidetic generate` and
   `python -m eidetic build --force` recreate the CSV files and the store.
 
-## Tools
+## Tools and disclosure
 
-Built during the hackathon with Relate 1.5.0 (Python), relate-wasm 1.6.0 (the live demo), the B612 and
-Newsreader typefaces (SIL Open Font License, bundled from Fontsource in `eidetic/static/fonts`), and, on the classic page, force-graph 1.52.1 and IBM Plex, with substantial help from Claude Code
-(Anthropic), which wrote much of the code under my direction.
+- **New work:** built during the hackathon; the first commit is 8 December 2026.
+- **Relate:** `relate-db` 1.5.0 (Python, a directory store with JSON snapshots) and `@relate/relate-wasm`
+  1.6.0 (the live demo, in the browser). Cypher 25 quantified path patterns and label expressions,
+  `EXISTS` and `COUNT` subqueries, uniqueness constraints, a vector index and a full-text index queried
+  with `SEARCH` in one statement, `PROFILE`, explicit transactions rolled back for every what-if,
+  `relate serve --mcp stdio --read-only=live` for Claude Code, and
+  `relate clone --to-snapshot-format markdown` for `eidetic vault`.
+- **Third-party code and data:** [BishopFox/iam-vulnerable](https://github.com/BishopFox/iam-vulnerable)
+  (MIT) for the AWS world; the B612, Newsreader and IBM Plex typefaces (SIL Open Font License, bundled
+  in `eidetic/static/fonts`); force-graph 1.52.1 (MIT) on the classic page; the video's outro and easing
+  adapted from video-shotcraft (Apache-2.0, see below).
+- **AI:** Claude Code (Anthropic) wrote much of the code under my direction. The evals call Claude
+  (`claude-sonnet-5-5`) as the baseline; the transcripts of the two scored evals are in `eval/out/`.
 
 The demo video is real footage of the page, driven by `video/record.mjs` (Playwright) and edited
 in Remotion, with an original score and signal-box sound effects synthesised in `video/score.py` and `video/sfx.py`, mixed and mastered by `video/mix.py`. Its outro and easing are adapted from

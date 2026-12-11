@@ -99,12 +99,16 @@ def report(rows, web_rows):
               "company re-scanned, to say who else would lose access. That is the page's full check, and it is the slower column.",
               "- **The conflict count falls from 2 to 1 above 300 people**: one planted case (Ibrahim Nasser, RISK-06) depends on the "
               "random draw of colleagues and does not come up in the larger companies. Marcus Bell's RISK-02 is there at every size.",
-              "- **The company scan grows with the company**: it walks every person's nested teams. It is the slowest thing here, in "
-              "the browser most of all.",
+              "- **The company scan stays in milliseconds** because it starts from the small end: the risks, their permissions and "
+              "the few active grants of them, then walks down the team tree to the people under each grant. Written the other way, "
+              "up from every person, `PROFILE` showed 2.1 million db hits at 10,000 people and it took 3.5 s in Python and 12.4 s "
+              "in the browser engine (measured on this machine on 11 Dec 2026, same rows either way).",
+              "- **The conflict count shapes Solve more than the headcount does**: 300 people have two conflicts, so Solve tries "
+              "96 sets of links, against 5 at 1,000 people with one conflict; that is why 300 is slower than 1,000.",
               "- **The exact Solve stays small** because these generated companies have few conflicts: the extra people are placed "
               "without new forbidden pairs. This measures the plumbing at scale, not a hard optimisation problem. Most of the Company "
-              "Solve time is the older search that also lists alternatives (every set of up to 3 links, each in a rolled-back "
-              "transaction); the exact plan, in brackets, is mostly the rolled-back re-scan that proves it.",
+              "Solve time is listing the alternatives and, for each, who in the whole company would lose access (one rolled-back "
+              "transaction each); the exact plan, in brackets, is mostly the rolled-back re-scan that proves it.",
               "- **The browser loader needed an index.** Before it, every link was matched by scanning every node: loading the "
               "10,000-person company took 225 s; with a temporary index on the load key it takes about 1.5 s (both measured on this "
               "machine on 11 Dec 2026; today's 300-person demo went from 1.35 s to 0.22 s).",

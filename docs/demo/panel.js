@@ -1154,7 +1154,7 @@ async function loadFiles(all) {
   fill(body, el("p", { class: "note", text: `Reading ${files.length} files…` }));
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
-    const mod = await import("./api.js?v=cb352c0900");
+    const mod = await import("./api.js?v=7c3d70672a");
     const kit = await api("/api/kit"), json = files.find((f) => /\.json$/i.test(f.name));
     let tables, notes = [];
     if (json) {  // an AWS authorization-details dump: mapped to the same tables in this tab, nothing uploaded
