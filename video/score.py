@@ -4,13 +4,14 @@ locked to the cut. Writes public/audio/score.wav.
     python score.py        (needs numpy, scipy, numba)
 
 D minor. Each act has its own bar grid, fitted so its first downbeat lands on the act's first frame: the tempo drifts
-from 92 to 95 BPM as the story speeds up, and every chord change falls on a bar line.
+from 92 to 95 BPM as the story speeds up (times FAST, below), and every chord change falls on a bar line.
   Act 1, cold open: a drone, a heartbeat, three piano notes as the three records land, a riser, an impact on EIDETIC.
   Act 2, request and trace: a quiet broken-chord ostinato, soft ticks.
   Act 3, the line, rewrite, switches, Solve: bass eighths, sixteenth ticks, a top line; the pad opens up.
   Act 4, agent firewall and the Claude run: pared back to pad, pulse and downbeats.
   Act 5, scoreboard and outro: the harmony lifts (Bb F C) and resolves to D major, with the three-note signature.
 """
+from itertools import cycle
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,7 @@ from timeline import FPS, HERE, sections
 
 S, _ = sections()
 END = S["end"]
+FAST = 2  # tempo multiplier: every act gets FAST times as many bars in the same time
 MOTIF = [74, 81, 88]  # D5 A5 E6: the signature (title, outro); sfx.py uses the same notes for "clear"
 CHORDS = {"Dm": [50, 57, 62, 65], "Bb": [46, 53, 58, 62], "Gm": [43, 50, 55, 58], "A": [45, 52, 57, 61], "F": [41, 48, 53, 57],
           "C": [48, 55, 60, 64], "D": [50, 57, 62, 66], "Asus": [45, 52, 57, 62]}
@@ -107,6 +109,7 @@ def impact():
 
 def bars(start, stop, n):
     """n equal bars from start to stop; returns (bar starts, beat length) for 4/4."""
+    n *= FAST
     bar = (stop - start) / n
     return [start + i * bar for i in range(n)], bar / 4
 
@@ -120,11 +123,11 @@ def build():
     title = S["title"]
     open_cut = lambda t: 260 + 500 * min(1, t / S["stat"]) + 1600 * max(0, (t - S["stat"]) / (title - S["stat"])) ** 2
     place(wash, 0, pad([38, 45, 53], 0.0, title, open_cut, gain=0.16, attack=2.5, release=0.6))
-    t, gap = 0.5, 1.0
+    t, gap = 0.5, 1.0 / FAST
     while t < title - 0.2:  # 60 BPM, quickening through the statistic card into the title
         place(dry, t, heartbeat(0.32 if t < S["stat"] else 0.45))
         if t > S["stat"]:
-            gap = max(0.55, gap * 0.88)
+            gap = max(0.55 / FAST, gap * 0.88)
         t += gap
     for i, m in enumerate((62, 65, 69)):  # one note per record card as it lands (frames 10, 40, 70 + settle)
         place(keys, (16 + 30 * i) / FPS, piano(m, 0.42, 1.6), pan=-0.35 + 0.35 * i)
@@ -145,7 +148,7 @@ def build():
     a3, a4 = act["The $5,000 line"], act["Agent firewall"]  # Act 3 starts on the line beat, Act 4 on the agent
     starts, beat = bars(S["main"], a3, 6)
     prog = ["Dm", "Dm", "Bb", "Bb", "Gm", "A"]
-    for b, name in zip(starts, prog):
+    for b, name in zip(starts, cycle(prog)):
         ch = CHORDS[name]
         place(wash, b, pad(ch[:3], b, b + 4 * beat, lambda t: 850 + 150 * np.sin(t * 0.7), gain=0.10, attack=0.6, release=1.2))
         pat = [ch[3] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12]
@@ -160,7 +163,7 @@ def build():
     starts, beat = bars(a3, a4, 8)
     prog = ["Dm", "Bb", "F", "C", "Dm", "Bb", "Gm", "A"]
     top = [74, 74, 72, 72, 77, 74, 70, 73]
-    for k, (b, name) in enumerate(zip(starts, prog)):
+    for k, (b, name) in enumerate(zip(starts, cycle(prog))):
         ch = CHORDS[name]
         span = (b - a3) / (a4 - a3)
         place(wash, b, pad(ch[:3], b, b + 4 * beat, lambda t, s=span: 1000 + 1400 * s, gain=0.10, attack=0.4, release=1.0))
@@ -170,12 +173,12 @@ def build():
             place(dry, b + e * beat / 2, bass(ch[0] - 12, beat * 0.42))
         for s in range(16):
             place(keys, b + s * beat / 4 + RNG.normal(0, 0.003), tick(0.6 if s % 4 == 0 else 0.3 if s % 2 == 0 else 0.18), pan=0.35 * (1 if s % 2 else -1))
-        place(keys, b, piano(top[k], 0.4, 3 * beat), pan=0.15)
+        place(keys, b, piano(top[k % len(top)], 0.4, 3 * beat), pan=0.15)
 
     # ---- Act 4: the agent firewall and the Claude run -----------------------------------------------------------------
     starts, beat = bars(a4, S["score"], 14)
     prog = ["Dm", "Dm", "Bb", "Bb", "Gm", "Gm", "A", "A", "Dm", "Dm", "Bb", "Bb", "Gm", "Asus"]
-    for b, name in zip(starts, prog):
+    for b, name in zip(starts, cycle(prog)):
         ch = CHORDS[name]
         quiet = b >= S["proof"]
         place(wash, b, pad(ch[:3], b, b + 4 * beat, lambda t: 650, gain=0.09, attack=0.5, release=1.2))
@@ -188,7 +191,7 @@ def build():
 
     # ---- Act 5: the scoreboard lifts; the outro resolves --------------------------------------------------------------
     starts, beat = bars(S["score"], S["outro"], 3)
-    for b, name in zip(starts, ["Bb", "F", "C"]):
+    for b, name in zip(starts, cycle(["Bb", "F", "C"])):
         ch = CHORDS[name]
         place(wash, b, pad(ch[:3], b, b + 4 * beat, lambda t: 1800, gain=0.11, attack=0.4, release=1.0))
         arp = [ch[0], ch[1], ch[2], ch[3], ch[2] + 12, ch[3] + 12, ch[1] + 24, ch[2] + 12]
