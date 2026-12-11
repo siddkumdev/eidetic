@@ -721,6 +721,7 @@ async function runAgent(log) {
         ? `Made inside a Relate transaction: ${g.new.length} new forbidden ${g.new.length === 1 ? "pair" : "pairs"} (${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""}); company conflicts ${g.conflicts[0]} → ${g.conflicts[1]}. Rolled back in ${fmtMs(g.ms)}.`
         : `Made inside a Relate transaction: no new forbidden pair anywhere in the company (conflicts ${g.conflicts[0]} → ${g.conflicts[1]}). Rolled back in ${fmtMs(g.ms)}; nothing saved.` }),
       g.verdict === "allowed" && s.best ? el("button", { class: "small", style: "margin-top:6px", onclick: () => preview(s.best), text: `Show ${s.best.name} on the board` }) : null].filter(Boolean));
+    li.scrollIntoView({ block: "nearest", behavior: "smooth" });  // the last verdict is the point; keep it in view on a short drawer
     hud(`agent proposal checked: ${g.verdict}${g.ms ? `, ${fmtMs(g.ms)}, rolled back` : ""}`);
   }
 }
@@ -1081,7 +1082,7 @@ async function loadFiles(all) {
   fill(body, el("p", { class: "note", text: `Reading ${files.length} files…` }));
   try {
     if (!window.EIDETIC_API) globalThis.EIDETIC_NO_AUTOSTART = true;  // under the Python server: load the engine only, no world file
-    const mod = await import("./api.js?v=7b7a2060c0");
+    const mod = await import("./api.js?v=1e5270a7fd");
     const tables = Object.fromEntries(await Promise.all(files.map(async (f) => [f.name.replace(/\.csv$/i, "").toLowerCase(), mod.parseCsv(await f.text())])));
     const kit = await api("/api/kit");
     const found = mod.problems(tables, kit.columns);

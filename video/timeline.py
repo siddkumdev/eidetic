@@ -36,8 +36,9 @@ def to_video(t_raw, cuts):
     """A second of run/raw.mp4 to a second of the video, or None when that moment was cut out."""
     for c in cuts:
         rate = c.get("rate", 1.0)
-        if c["from"] <= t_raw < c["from"] + (c["end"] - c["start"]) * rate:
-            return c["start"] + (t_raw - c["from"]) / rate
+        # events.txt keeps hundredths, so a cut can start up to 10 ms after the screen change it is anchored on
+        if c["from"] - 0.01 <= t_raw < c["from"] + (c["end"] - c["start"]) * rate:
+            return c["start"] + max(0.0, t_raw - c["from"]) / rate
     return None
 
 

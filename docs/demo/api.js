@@ -469,7 +469,7 @@ export async function open(source) {
 }
 
 const named = () => (new URLSearchParams(globalThis.location?.search).get("world") || "harbourline").replace(/[^a-z0-9-]/g, "");
-export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json?v=7b7a2060c0`);
+export const ready = globalThis.EIDETIC_NO_AUTOSTART ? null : open(`worlds/${named()}.json?v=1e5270a7fd`);
 
 // ---- a dropped-in org: CSV text to rows, and every problem named by file and line (the same checks as worlds.problems)
 export function parseCsv(text) {
